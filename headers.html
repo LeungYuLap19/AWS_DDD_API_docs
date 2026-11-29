@@ -102,6 +102,11 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
       </section>
 
       <section class="header-guide-section">
+        <h2>Bug report file uploads</h2>
+        <p>The bug report presign response provides <code>Content-Type</code>, <code>x-amz-checksum-sha256</code>, <code>x-amz-meta-sha256</code>, and <code>x-amz-meta-artifact-id</code> for each pending file. Copy the returned headers verbatim into the PUT to its signed S3 URL.</p>
+      </section>
+
+      <section class="header-guide-section">
         <h2>Other headers and browser CORS</h2>
         <p><code>Idempotency-Key</code> has no <code>X-</code> prefix. Send it only where the endpoint defines it. Standard headers such as <code>Content-Type</code> and cookies also follow each operation's request contract.</p>
         <p>Browser requests have an additional CORS preflight check. The current API template and shared CORS handler allow <code>Authorization</code>, <code>X-Request-Id</code>, <code>X-Checkout-Token</code>, <code>x-api-key</code>, and <code>Idempotency-Key</code>. They do not currently allow the acting-context, device-signature, or PHealthOS-trigger headers above; browser calls using those headers need the deployed CORS allowlist updated. Server-to-server requests are not subject to browser CORS.</p>

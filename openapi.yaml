@@ -13050,14 +13050,16 @@ paths:
       - support
       summary: List Bug Reports
       operationId: R221
-      description: Support review list of all submitted bug reports, paginated.
+      description: >-
+        Lists submitted reports across accounts. Deployment ID and app version match exactly. Submitted date
+        bounds are inclusive. Defaults to newest created first.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/support/src/router.ts
       responses:
         '200':
-          description: List Bug Reports succeeded.
+          description: Matching report summaries with pagination.
           content:
             application/json:
               schema:
@@ -13157,8 +13159,9 @@ paths:
                           format: date-time
                         display:
                           type: object
-                          description: List-only reference labels; null for missing, hard-deleted, closed or unavailable references.
-                            Stored IDs remain unchanged. No contact fields.
+                          description: >-
+                            List-only reference labels; null for missing, hard-deleted, closed or unavailable
+                            references. Stored IDs remain unchanged. No contact fields.
                           required:
                           - submittedByName
                           - submittedByOrganizationName
@@ -13199,7 +13202,7 @@ paths:
                       - display
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -13228,12 +13231,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A filter, sort, or pagination value is invalid, or submittedFrom is after submittedTo.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -13262,12 +13266,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -13297,10 +13302,18 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -13312,18 +13325,24 @@ paths:
         in: query
         schema:
           type: string
-          enum: [createdAt, submittedAt, updatedAt, status]
+          enum:
+          - createdAt
+          - submittedAt
+          - updatedAt
+          - status
           default: createdAt
       - name: sortOrder
         in: query
         schema:
           type: string
-          enum: [asc, desc]
+          enum:
+          - asc
+          - desc
           default: desc
       - name: page
         in: query
         required: false
-        schema: &id141
+        schema:
           default: 1
           type: integer
           minimum: 1
@@ -13331,7 +13350,7 @@ paths:
       - name: limit
         in: query
         required: false
-        schema: &id142
+        schema:
           default: 30
           type: integer
           minimum: 1
@@ -13339,7 +13358,7 @@ paths:
       - name: status
         in: query
         required: false
-        schema: &id143
+        schema:
           type: string
           enum:
           - new
@@ -13349,21 +13368,21 @@ paths:
       - name: deploymentId
         in: query
         required: false
-        schema: &id144
+        schema:
           type: string
           minLength: 1
           maxLength: 128
       - name: appVersion
         in: query
         required: false
-        schema: &id145
+        schema:
           type: string
           minLength: 1
           maxLength: 64
       - name: submitterRole
         in: query
         required: false
-        schema: &id146
+        schema:
           type: string
           enum:
           - user
@@ -13373,38 +13392,44 @@ paths:
       - name: assignedDeveloperId
         in: query
         required: false
-        schema: &id147
+        schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: submittedFrom
         in: query
         required: false
-        schema: &id148
+        schema:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
       - name: submittedTo
         in: query
         required: false
-        schema: &id149
+        schema:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires support.bug_report.list_all. Reaches all submitted reports.
   /devices/support/bug-reports/presign:
     post:
       tags:
       - support
       summary: Presign Bug Report
       operationId: R219
-      description: Starts a bug report for the signed-in user, optionally for a device they currently own, and returns
-        presigned upload URLs for its artifacts. A retry with the same manifest from the same account context reuses
-        the report.
+      description: >-
+        Starts a report and returns 15-minute upload URLs. PUT each artifact with every returned header. An
+        unchanged manifest and clientRequestId reuse a pending report in the same account context.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/support/src/router.ts
       responses:
         '200':
-          description: Presign Bug Report succeeded.
+          description: Report and upload instructions. Already verified items need no upload.
           content:
             application/json:
               schema:
@@ -13431,46 +13456,80 @@ paths:
                         type: string
                       status:
                         type: string
+                        const: new
                       expiresIn:
-                        type: number
+                        type: integer
+                        const: 900
                       uploads:
                         type: array
                         items:
-                          type: object
-                          required:
-                          - clientId
-                          - artifactId
-                          - kind
-                          - method
-                          - uploadUrl
-                          - expiresIn
-                          - headers
-                          properties:
-                            clientId: &id007
-                              type: string
-                            artifactId: *id007
-                            kind:
-                              type: string
-                              enum:
-                              - diagnostic_bundle
-                              - screenshot
-                            method:
-                              type: string
-                              const: PUT
-                            uploadUrl:
-                              type: string
-                              format: uri
-                            expiresIn:
-                              type: integer
-                            headers:
-                              type: object
-                              additionalProperties: *id007
+                          oneOf:
+                          - type: object
+                            required:
+                            - clientId
+                            - artifactId
+                            - kind
+                            - method
+                            - uploadUrl
+                            - expiresIn
+                            - headers
+                            properties:
+                              clientId:
+                                type: string
+                              artifactId:
+                                type: string
+                              kind:
+                                type: string
+                                enum:
+                                - diagnostic_bundle
+                                - screenshot
+                              method:
+                                type: string
+                                const: PUT
+                              uploadUrl:
+                                type: string
+                                format: uri
+                              expiresIn:
+                                type: integer
+                                const: 900
+                              headers:
+                                type: object
+                                required:
+                                - Content-Type
+                                - x-amz-checksum-sha256
+                                - x-amz-meta-sha256
+                                - x-amz-meta-artifact-id
+                                properties:
+                                  Content-Type:
+                                    type: string
+                                  x-amz-checksum-sha256:
+                                    type: string
+                                  x-amz-meta-sha256:
+                                    type: string
+                                  x-amz-meta-artifact-id:
+                                    type: string
+                          - type: object
+                            required:
+                            - clientId
+                            - artifactId
+                            - kind
+                            - verified
+                            properties:
+                              clientId:
+                                type: string
+                              artifactId:
+                                type: string
+                              kind:
+                                type: string
+                                enum:
+                                - diagnostic_bundle
+                                - screenshot
+                              verified:
+                                const: true
+                            additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams,
-            support.errors.artifactTooLarge, support.errors.diagnosticBundleRequired, support.errors.duplicateArtifactClientId,
-            support.errors.invalidArtifactType, support.errors.reportTooLarge, support.errors.runtimeSnapshotTooLarge,
-            support.errors.tooManyScreenshots.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -13494,7 +13553,6 @@ paths:
                     - support.errors.invalidArtifactType
                     - support.errors.reportTooLarge
                     - support.errors.runtimeSnapshotTooLarge
-                    - support.errors.tooManyScreenshots
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -13508,66 +13566,69 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 support_errors_artifactTooLarge:
                   summary: support.errors.artifactTooLarge
+                  description: A screenshot exceeds 10 MiB.
                   value:
                     success: false
                     errorKey: support.errors.artifactTooLarge
                     error: An artifact exceeds its size limit
                 support_errors_diagnosticBundleRequired:
                   summary: support.errors.diagnosticBundleRequired
+                  description: Supply exactly one diagnostic bundle.
                   value:
                     success: false
                     errorKey: support.errors.diagnosticBundleRequired
                     error: Exactly one diagnostic bundle is required
                 support_errors_duplicateArtifactClientId:
                   summary: support.errors.duplicateArtifactClientId
+                  description: Each manifest artifact needs a distinct clientId.
                   value:
                     success: false
                     errorKey: support.errors.duplicateArtifactClientId
                     error: Artifact client IDs must be unique
                 support_errors_invalidArtifactType:
                   summary: support.errors.invalidArtifactType
+                  description: The declared content type does not match the artifact kind.
                   value:
                     success: false
                     errorKey: support.errors.invalidArtifactType
                     error: Artifact type does not match its content type
                 support_errors_reportTooLarge:
                   summary: support.errors.reportTooLarge
+                  description: The combined artifact sizes exceed 150 MiB.
                   value:
                     success: false
                     errorKey: support.errors.reportTooLarge
                     error: The bug report exceeds its total size limit
                 support_errors_runtimeSnapshotTooLarge:
                   summary: support.errors.runtimeSnapshotTooLarge
+                  description: The runtime snapshot exceeds 64 KiB as serialized UTF-8 JSON.
                   value:
                     success: false
                     errorKey: support.errors.runtimeSnapshotTooLarge
                     error: Runtime snapshot is too large
-                support_errors_tooManyScreenshots:
-                  summary: support.errors.tooManyScreenshots
-                  value:
-                    success: false
-                    errorKey: support.errors.tooManyScreenshots
-                    error: Too many screenshots were supplied
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -13596,12 +13657,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired, support.errors.deploymentNotOwned.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -13632,18 +13694,27 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
                 support_errors_deploymentNotOwned:
                   summary: support.errors.deploymentNotOwned
+                  description: The deployment is missing or is outside the acting account's current ownership.
                   value:
                     success: false
                     errorKey: support.errors.deploymentNotOwned
                     error: The deployment does not belong to this account
         '409':
-          description: 'HTTP 409. Possible error keys: support.errors.alreadySubmitted, support.errors.requestConflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -13673,18 +13744,22 @@ paths:
               examples:
                 support_errors_alreadySubmitted:
                   summary: support.errors.alreadySubmitted
+                  description: This unchanged manifest already belongs to a submitted report.
                   value:
                     success: false
                     errorKey: support.errors.alreadySubmitted
                     error: This bug report was already submitted
                 support_errors_requestConflict:
                   summary: support.errors.requestConflict
+                  description: >-
+                    This request ID is already associated with different manifest data or another account context
+                    for this user.
                   value:
                     success: false
                     errorKey: support.errors.requestConflict
                     error: This request ID was already used with different report data
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -13713,12 +13788,19 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         '502':
-          description: 'HTTP 502. Possible error keys: support.errors.storageUnavailable.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -13747,6 +13829,7 @@ paths:
               examples:
                 support_errors_storageUnavailable:
                   summary: support.errors.storageUnavailable
+                  description: 'Artifact storage or the requested upload, verification, or download step is unavailable.'
                   value:
                     success: false
                     errorKey: support.errors.storageUnavailable
@@ -13778,20 +13861,28 @@ paths:
             schema:
               $ref: '#/components/schemas/support_src_zodSchema_bugReportSchema_ts_bugReportPresignSchema'
       x-request-schema-source: functions/support/src/zodSchema/bugReportSchema.ts#bugReportPresignSchema
+      x-permission-rule: >-
+        Requires support.bug_report.create. If deploymentId is supplied for a new report, its current owner must
+        match the acting account.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /devices/support/bug-reports/{reportId}:
     get:
       tags:
       - support
       summary: Read Bug Report
       operationId: R222
-      description: Support review of one submitted bug report with its artifact metadata.
+      description: >-
+        Returns a submitted report, including its summary, diagnostic snapshot, status history, and artifact
+        metadata.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/support/src/router.ts
       responses:
         '200':
-          description: Read Bug Report succeeded.
+          description: Report detail.
           content:
             application/json:
               schema:
@@ -13808,6 +13899,85 @@ paths:
                   data:
                     type: object
                     properties:
+                      reportId:
+                        type: string
+                      clientRequestId:
+                        type: string
+                      submittedBy:
+                        type: object
+                        properties:
+                          userId:
+                            type: string
+                          accountClass:
+                            type: string
+                            enum:
+                            - personal
+                            - organization_staff
+                            - internal_staff
+                          organizationId:
+                            type:
+                            - string
+                            - 'null'
+                        required:
+                        - userId
+                        - accountClass
+                        - organizationId
+                      description:
+                        type:
+                        - string
+                        - 'null'
+                      appVersion:
+                        type: string
+                      backendVersion:
+                        type:
+                        - string
+                        - 'null'
+                      deploymentId:
+                        type:
+                        - string
+                        - 'null'
+                      deviceId:
+                        type:
+                        - string
+                        - 'null'
+                      deploymentVerified:
+                        oneOf:
+                        - type: boolean
+                          const: false
+                        - type: boolean
+                          const: true
+                      collectedAt:
+                        type: string
+                        format: date-time
+                      status:
+                        type: string
+                        enum:
+                        - new
+                        - resolved
+                        - seen
+                        - released
+                      statusChangedAt:
+                        type: string
+                        format: date-time
+                      submittedAt:
+                        type:
+                        - string
+                        - 'null'
+                        format: date-time
+                      assignedDeveloperUserId:
+                        type:
+                        - string
+                        - 'null'
+                      artifactCount:
+                        type: number
+                      screenshotCount:
+                        type: number
+                      createdAt:
+                        type: string
+                        format: date-time
+                      updatedAt:
+                        type: string
+                        format: date-time
                       diagnosticSchemaVersion:
                         type: string
                       redactionVersion:
@@ -13815,13 +13985,11 @@ paths:
                       runtimeSnapshot:
                         type: object
                         additionalProperties: true
-                        description: Open diagnostic JSON object; its keys are supplied by the client or support
-                          workflow.
+                        description: Open diagnostic JSON object; its keys are supplied by the client or support workflow.
                       internalDiagnostics:
                         type: object
                         additionalProperties: true
-                        description: Open diagnostic JSON object; its keys are supplied by the client or support
-                          workflow.
+                        description: Open diagnostic JSON object; its keys are supplied by the client or support workflow.
                       history:
                         type: array
                         items:
@@ -13905,11 +14073,7 @@ paths:
                               filename:
                                 type: 'null'
                               verified:
-                                oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
+                                const: false
                               artifactId:
                                 type: string
                               clientId:
@@ -13925,8 +14089,27 @@ paths:
                             - artifactId
                             - clientId
                             - kind
+                            additionalProperties: false
                     additionalProperties: true
                     required:
+                    - reportId
+                    - clientRequestId
+                    - submittedBy
+                    - description
+                    - appVersion
+                    - backendVersion
+                    - deploymentId
+                    - deviceId
+                    - deploymentVerified
+                    - collectedAt
+                    - status
+                    - statusChangedAt
+                    - submittedAt
+                    - assignedDeveloperUserId
+                    - artifactCount
+                    - screenshotCount
+                    - createdAt
+                    - updatedAt
                     - diagnosticSchemaVersion
                     - redactionVersion
                     - runtimeSnapshot
@@ -13935,7 +14118,7 @@ paths:
                     - artifacts
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -13965,18 +14148,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -14005,12 +14190,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -14040,12 +14226,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -14074,12 +14268,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: support.errors.notReady.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -14108,6 +14303,7 @@ paths:
               examples:
                 support_errors_notReady:
                   summary: support.errors.notReady
+                  description: The report has not been submitted.
                   value:
                     success: false
                     errorKey: support.errors.notReady
@@ -14124,19 +14320,25 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires support.bug_report.read. Reaches any submitted report.
     patch:
       tags:
       - support
       summary: Patch Bug Report
       operationId: R223
-      description: 'Support review: moves a submitted bug report to its next status. Invalid transitions are rejected.'
+      description: >-
+        Advances a submitted report from new to seen to resolved to released. Sending the current status succeeds
+        without a change.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/support/src/router.ts
       responses:
         '200':
-          description: Patch Bug Report succeeded.
+          description: Requested report status. updatedAt is present after a transition.
           content:
             application/json:
               schema:
@@ -14162,14 +14364,16 @@ paths:
                         - resolved
                         - seen
                         - released
+                      updatedAt:
+                        type: string
+                        format: date-time
                     additionalProperties: true
                     required:
                     - reportId
                     - status
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -14201,30 +14405,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -14253,12 +14461,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -14288,12 +14497,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -14322,13 +14539,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict, support.errors.invalidStatusTransition,
-            support.errors.notReady.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -14359,18 +14576,21 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The report status changed concurrently. Reload it before retrying.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
                 support_errors_invalidStatusTransition:
                   summary: support.errors.invalidStatusTransition
+                  description: The requested status skips a step or moves backward.
                   value:
                     success: false
                     errorKey: support.errors.invalidStatusTransition
                     error: The requested status transition is invalid
                 support_errors_notReady:
                   summary: support.errors.notReady
+                  description: The report has not been submitted.
                   value:
                     success: false
                     errorKey: support.errors.notReady
@@ -14386,7 +14606,7 @@ paths:
         content:
           application/json:
             example:
-              status: new
+              status: seen
             schema:
               $ref: '#/components/schemas/support_src_zodSchema_bugReportSchema_ts_bugReportPatchSchema'
       x-request-schema-source: functions/support/src/zodSchema/bugReportSchema.ts#bugReportPatchSchema
@@ -14396,21 +14616,26 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires support.bug_report.update. Reaches any submitted report.
   /devices/support/bug-reports/{reportId}/complete:
     post:
       tags:
       - support
       summary: Complete Bug Report
       operationId: R220
-      description: Submits a bug report after all of its uploaded artifacts are verified. Only the original submitter,
-        in the same account context, can complete it; others get 404. A repeated identical completion is accepted.
+      description: >-
+        Submits the report after checking every upload. A repeat returns the recorded submission timestamp and
+        current status. Omit the body or send {}.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/support/src/router.ts
       responses:
         '200':
-          description: Complete Bug Report succeeded.
+          description: Report submitted.
           content:
             application/json:
               schema:
@@ -14446,7 +14671,7 @@ paths:
                     - submittedAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -14477,24 +14702,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -14523,12 +14751,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -14558,12 +14787,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -14592,13 +14829,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The report is missing or belongs to a different submitting user or account context.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: support.errors.artifactMismatch, support.errors.artifactMissing,
-            support.errors.notReady.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -14629,24 +14866,31 @@ paths:
               examples:
                 support_errors_artifactMismatch:
                   summary: support.errors.artifactMismatch
+                  description: >-
+                    A linked artifact does not match its stored file requirements or is unavailable for
+                    verification.
                   value:
                     success: false
                     errorKey: support.errors.artifactMismatch
                     error: An uploaded artifact does not match its declared metadata
                 support_errors_artifactMissing:
                   summary: support.errors.artifactMissing
+                  description: A manifest artifact is still awaiting upload.
                   value:
                     success: false
                     errorKey: support.errors.artifactMissing
                     error: An expected bug report artifact has not been uploaded
                 support_errors_notReady:
                   summary: support.errors.notReady
+                  description: >-
+                    The report changed during submission without becoming submitted. Reload its state before
+                    retrying.
                   value:
                     success: false
                     errorKey: support.errors.notReady
                     error: This bug report is not ready for download
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -14675,12 +14919,19 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         '502':
-          description: 'HTTP 502. Possible error keys: support.errors.storageUnavailable.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -14709,6 +14960,7 @@ paths:
               examples:
                 support_errors_storageUnavailable:
                   summary: support.errors.storageUnavailable
+                  description: 'Artifact storage or the requested upload, verification, or download step is unavailable.'
                   value:
                     success: false
                     errorKey: support.errors.storageUnavailable
@@ -14725,21 +14977,28 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires support.bug_report.create. Only the original user in the recorded account class and organization
+        scope can complete a report.
   /devices/support/bug-reports/{reportId}/downloads/presign:
     post:
       tags:
       - support
       summary: Presign Bug Report Downloads
       operationId: R224
-      description: 'Support review: returns short-lived download URLs for selected verified artifacts of one report.
-        Each download is audited.'
+      description: >-
+        Returns five-minute download URLs for one to six verified artifacts on a submitted report. The server
+        audits URL issuance.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/support/src/router.ts
       responses:
         '200':
-          description: Presign Bug Report Downloads succeeded.
+          description: Audited download URLs.
           content:
             application/json:
               schema:
@@ -14759,7 +15018,8 @@ paths:
                       reportId:
                         type: string
                       expiresIn:
-                        type: number
+                        type: integer
+                        const: 300
                       downloads:
                         type: array
                         items:
@@ -14768,7 +15028,8 @@ paths:
                             downloadUrl:
                               type: string
                             expiresIn:
-                              type: number
+                              type: integer
+                              const: 300
                             filename:
                               type:
                               - string
@@ -14778,11 +15039,7 @@ paths:
                             size:
                               type: number
                             verified:
-                              oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                              const: true
                             uploadedAt:
                               type:
                               - string
@@ -14812,8 +15069,7 @@ paths:
                     - downloads
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams, support.errors.duplicateArtifactId.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -14846,36 +15102,41 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 support_errors_duplicateArtifactId:
                   summary: support.errors.duplicateArtifactId
+                  description: Select each artifact ID at most once.
                   value:
                     success: false
                     errorKey: support.errors.duplicateArtifactId
                     error: Artifact IDs must be unique
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -14904,12 +15165,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -14939,12 +15201,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound, support.errors.artifactNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -14974,18 +15244,20 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
                 support_errors_artifactNotFound:
                   summary: support.errors.artifactNotFound
+                  description: A selected artifact ID is absent from the report.
                   value:
                     success: false
                     errorKey: support.errors.artifactNotFound
                     error: One or more artifacts were not found in this report
         '409':
-          description: 'HTTP 409. Possible error keys: support.errors.notReady.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -15014,12 +15286,13 @@ paths:
               examples:
                 support_errors_notReady:
                   summary: support.errors.notReady
+                  description: The report is unsubmitted or a selected artifact is unavailable or unverified.
                   value:
                     success: false
                     errorKey: support.errors.notReady
                     error: This bug report is not ready for download
         '502':
-          description: 'HTTP 502. Possible error keys: support.errors.storageUnavailable.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -15048,6 +15321,7 @@ paths:
               examples:
                 support_errors_storageUnavailable:
                   summary: support.errors.storageUnavailable
+                  description: 'Artifact storage or the requested upload, verification, or download step is unavailable.'
                   value:
                     success: false
                     errorKey: support.errors.storageUnavailable
@@ -15074,6 +15348,10 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires support.bug_report.download. Reaches verified artifacts linked to the selected submitted report.
   /devices/upload/behavior-batch:
     post:
       tags:
@@ -84313,7 +84591,8 @@ components:
         clientRequestId:
           type: string
           format: uuid
-          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          pattern: >-
+            ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
         description:
           type: string
           maxLength: 4000
@@ -84336,7 +84615,8 @@ components:
         collectedAt:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         schemaVersion:
           type: string
           minLength: 1
@@ -84351,6 +84631,7 @@ components:
             type: string
             maxLength: 128
           additionalProperties: {}
+          description: JSON object up to 64 KiB when serialized as UTF-8.
         artifacts:
           minItems: 1
           maxItems: 6
@@ -84362,7 +84643,7 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               kind:
                 type: string
                 enum:
@@ -84372,6 +84653,7 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 255
+                pattern: '^[^\\/\r\n]+$'
               contentType:
                 type: string
                 enum:
@@ -84386,7 +84668,8 @@ components:
                 maximum: 104857600
               sha256:
                 type: string
-                pattern: ^[0-9a-f]{64}$
+                pattern: '^[0-9a-fA-F]{64}$'
+                description: Hex SHA-256 of the exact bytes to upload.
             required:
             - clientId
             - kind
@@ -84395,6 +84678,33 @@ components:
             - size
             - sha256
             additionalProperties: false
+            oneOf:
+            - properties:
+                kind:
+                  const: diagnostic_bundle
+                contentType:
+                  enum:
+                  - application/zip
+                  - application/x-zip-compressed
+            - properties:
+                kind:
+                  const: screenshot
+                contentType:
+                  enum:
+                  - image/png
+                  - image/jpeg
+                  - image/webp
+                size:
+                  maximum: 10485760
+          description: Exactly one ZIP diagnostic bundle and up to five screenshots. Each clientId must be unique.
+          contains:
+            properties:
+              kind:
+                const: diagnostic_bundle
+            required:
+            - kind
+          minContains: 1
+          maxContains: 1
       required:
       - clientRequestId
       - appVersion
@@ -84404,6 +84714,9 @@ components:
       - runtimeSnapshot
       - artifacts
       additionalProperties: false
+      description: >-
+        Use an unchanged clientRequestId and manifest to resume pending uploads. Artifacts together cannot exceed
+        150 MiB.
     support_src_zodSchema_bugReportSchema_ts_bugReportPatchSchema:
       type: object
       properties:
@@ -84427,7 +84740,9 @@ components:
           items:
             type: string
             format: uuid
-            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+            pattern: >-
+              ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          uniqueItems: true
       required:
       - artifactIds
       additionalProperties: false
@@ -88212,18 +88527,65 @@ components:
     support_src_zodSchema_bugReportSchema_ts_bugReportListQuerySchema:
       type: object
       properties:
-        page: *id141
-        limit: *id142
-        status: *id143
-        deploymentId: *id144
-        appVersion: *id145
-        submitterRole: *id146
-        assignedDeveloperId: *id147
-        submittedFrom: *id148
-        submittedTo: *id149
-      required:
-      - page
-      - limit
+        page:
+          default: 1
+          type: integer
+          minimum: 1
+          maximum: 10000
+        limit:
+          default: 30
+          type: integer
+          minimum: 1
+          maximum: 100
+        status:
+          type: string
+          enum:
+          - new
+          - seen
+          - resolved
+          - released
+        deploymentId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        appVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+        submitterRole:
+          type: string
+          enum:
+          - user
+          - ngo
+          - hotel
+          - clinic
+        assignedDeveloperId:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+        submittedFrom:
+          type: string
+          format: date-time
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        submittedTo:
+          type: string
+          format: date-time
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        sortBy:
+          type: string
+          enum:
+          - createdAt
+          - submittedAt
+          - updatedAt
+          - status
+          default: createdAt
+        sortOrder:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
       additionalProperties: false
     notifications_src_zodSchema_inboxQuerySchema_ts_inboxQuerySchema:
       type: object
