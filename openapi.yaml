@@ -43798,25 +43798,20 @@ paths:
       operationId: R096
       x-public: true
       description: >-
-        Public list of active lost and found reports with page/limit pagination, kind/district filters,
-        search and sorting. Optional from/to filter the lost/found event date, never report creation time.
-        Accept YYYY-MM-DD or ISO 8601 datetime with a timezone. Date-only bounds include the whole UTC day;
-        datetime bounds are inclusive instants. Either bound may be omitted; from must not exceed to.
-        Timestamp reports use occurredAt. Date-only reports use occurredDate against the UTC calendar days
-        of the bounds, preserving day precision even for a partial-day datetime range. Unknown event dates
-        are excluded only when filtering by date. Search combines with all filters. Reporter identity and
-        pet links are not returned; verified photos come as short-lived URLs.
+        Lists active lost and found cases. Date filters use the reported occurrence and exclude cases with no
+        known occurrence. Reporter identity and pet links are omitted.
       security: []
       x-source-router: functions/pet-recovery/src/router.ts
       responses:
         '200':
-          description: List Public Cases succeeded.
+          description: Public cases and pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -43839,11 +43834,14 @@ paths:
                                 properties:
                                   assetId:
                                     type: string
+                                    pattern: '^[0-9a-fA-F]{24}$'
                                   url:
                                     type: string
+                                    format: uri
                                 required:
                                 - assetId
                                 - url
+                              description: Verified photos in saved order. Each URL expires after five minutes.
                             caseId:
                               type: string
                             kind:
@@ -43953,7 +43951,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -43982,12 +43980,15 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: >-
+                    A filter or sort input is invalid, from is later than to, or an unsupported parameter was
+                    supplied.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -44016,10 +44017,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s request limit.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -44028,17 +44036,23 @@ paths:
       - name: page
         in: query
         required: false
-        schema: &id123
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
-        schema: &id124
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: kind
         in: query
         required: false
-        schema: &id125
+        schema:
           type: string
           enum:
           - lost
@@ -44046,18 +44060,22 @@ paths:
       - name: district
         in: query
         required: false
-        schema: &id126
+        schema:
           type: string
           minLength: 1
           maxLength: 120
+        description: 'Exact district match, ignoring case.'
       - name: search
         in: query
         required: false
-        schema: &id127 {}
+        schema:
+          type: string
+          maxLength: 100
+        description: 'Case-insensitive substring of species, name, breed, description, district, or location.'
       - name: from
         in: query
         required: false
-        description: Inclusive event-date lower bound; a date starts at 00:00:00 UTC.
+        description: 'Inclusive event bound. A date starts at 00:00 UTC. For date-only records, compares the UTC calendar day.'
         schema:
           type: string
           oneOf:
@@ -44067,7 +44085,9 @@ paths:
       - name: to
         in: query
         required: false
-        description: Inclusive event-date upper bound; a date ends at 23:59:59.999 UTC.
+        description: >-
+          Inclusive event bound. A date ends at 23:59:59.999 UTC. For date-only records, compares the UTC calendar
+          day.
         schema:
           type: string
           oneOf:
@@ -44077,7 +44097,7 @@ paths:
       - name: sortBy
         in: query
         required: false
-        schema: &id128
+        schema:
           default: createdAt
           type: string
           enum:
@@ -44087,33 +44107,35 @@ paths:
       - name: sortOrder
         in: query
         required: false
-        schema: &id129
+        schema:
           default: desc
           type: string
           enum:
           - asc
           - desc
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
     post:
       tags:
       - pet-recovery
       summary: '[PUBLIC] Create Case'
       operationId: R098
       x-public: true
-      description: Creates a lost or found report. Anyone may report without signing in; with a valid bearer token
-        the reporter is recorded, and only the pet's current owner may link a `petId`. `species` is a required animal
-        species catalog key and `breed` must belong to it. Send JSON, or multipart form data with a `payload` JSON
-        field and one to three `photos` files. Photos must be JPEG, PNG, GIF, or WebP, at most 4 MiB each.
+      description: >-
+        Creates an active lost or found report. Omit Authorization for a guest report. A signed-in caller may link
+        a pet they currently own. Use GET for photo URLs.
       security: []
       x-source-router: functions/pet-recovery/src/router.ts
       responses:
         '201':
-          description: Create Case succeeded.
+          description: Case created.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -44218,7 +44240,7 @@ paths:
                     - recoveryCase
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -44249,24 +44271,64 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The body, photo, or species/breed selection is invalid. New species and breed selections must
+                    be active.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -44295,12 +44357,15 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: >-
+                    The signed-in acting context is invalid, or a pet link was requested without current
+                    ownership.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -44329,12 +44394,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The linked pet is missing or deleted.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '413':
-          description: 'HTTP 413. Possible error keys: common.requestBodyTooLarge.'
+          description: File size rejected.
           content:
             application/json:
               schema:
@@ -44363,12 +44429,13 @@ paths:
               examples:
                 common_requestBodyTooLarge:
                   summary: common.requestBodyTooLarge
+                  description: The decoded request exceeds 4 MiB plus 64 KiB, or a photo exceeds 4 MiB.
                   value:
                     success: false
                     errorKey: common.requestBodyTooLarge
                     error: Request body is too large
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -44397,12 +44464,19 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the create limit of 15 requests per minute.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         '503':
-          description: 'HTTP 503. Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -44431,6 +44505,7 @@ paths:
               examples:
                 common_serviceUnavailable:
                   summary: common.serviceUnavailable
+                  description: Photo storage is unavailable. Retry the upload when storage is available.
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
@@ -44445,8 +44520,8 @@ paths:
           application/json:
             example:
               kind: lost
-              species: example
-              district: example
+              species: dog
+              district: Central
             schema:
               $ref: '#/components/schemas/pet_recovery_src_zodSchema_caseSchemas_ts_createCaseSchema'
           multipart/form-data:
@@ -44454,8 +44529,15 @@ paths:
               $ref: '#/components/schemas/PetRecoveryCreateMultipart'
             encoding:
               photos:
-                contentType: image/jpeg, image/png, image/gif, image/webp
+                contentType: 'image/jpeg, image/png, image/gif, image/webp'
       x-request-schema-source: functions/pet-recovery/src/zodSchema/caseSchemas.ts#createCaseSchema
+      x-permission-keys: []
+      x-permission-rule: >-
+        No IAM permission key is required. A supplied Authorization header must contain a valid bearer token.
+        Acting context selects and verifies the signed-in reporter.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /pets/recovery-cases/{caseId}:
     get:
       tags:
@@ -44463,19 +44545,19 @@ paths:
       summary: '[PUBLIC] Read Public Case'
       operationId: R099
       x-public: true
-      description: Public read of one recovery case that has not been withdrawn, with the same public fields and
-        photo URLs as the list.
+      description: Reads one active or resolved case. Reporter identity and pet links are omitted.
       security: []
       x-source-router: functions/pet-recovery/src/router.ts
       responses:
         '200':
-          description: Read Public Case succeeded.
+          description: Public case and verified photos.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -44496,11 +44578,14 @@ paths:
                               properties:
                                 assetId:
                                   type: string
+                                  pattern: '^[0-9a-fA-F]{24}$'
                                 url:
                                   type: string
+                                  format: uri
                               required:
                               - assetId
                               - url
+                            description: Verified photos in saved order. Each URL expires after five minutes.
                           caseId:
                             type: string
                           kind:
@@ -44593,7 +44678,7 @@ paths:
                     - recoveryCase
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -44623,18 +44708,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -44663,12 +44750,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The case does not exist or has been withdrawn.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -44697,10 +44785,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s request limit.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -44711,34 +44806,31 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
     patch:
       tags:
       - pet-recovery
       summary: Patch Case
       operationId: R100
       description: >-
-        Edits an active recovery case for its linked pet's current owner or an authorized internal caller;
-        writes an audit event. JSON edits description fields, catalog species/breed, retained mediaAssetIds,
-        or status (withdrawn). Multipart accepts a JSON payload string plus one to three repeated photos files
-        (JPEG, PNG, GIF, WebP; at most 4 MiB each). Use payload {"mediaAssetIds": []} to replace all photos;
-        omit mediaAssetIds to keep existing photos and append verified uploads. A supplied mediaAssetIds list
-        must be a unique subset of this case's current IDs, in the desired retained order. New photos follow
-        that order. Payload {} is allowed when files supply the change. Unknown or unrelated asset IDs are
-        rejected. Unlinking never deletes shared assets or S3 objects. GET the case for fresh photo URLs.
-        Species is null on imported cases whose animal is unknown; such cases require a species with a breed.
+        Edits or withdraws an active case and audits the write. Send JSON for field edits and photo retention, or
+        multipart to add photos. Use GET for fresh photo URLs.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-recovery/src/router.ts
       responses:
         '200':
-          description: Patch Case succeeded.
+          description: Case updated.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -44843,8 +44935,7 @@ paths:
                     - recoveryCase
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -44876,30 +44967,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The update, species/breed combination, or uploaded photo is invalid, or a retained photo ID is
+                    duplicated or outside this case.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -44928,12 +45025,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -44963,12 +45061,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required key or reach for this pet or case.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -44997,12 +45103,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The recovery case does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -45031,12 +45138,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The case is no longer active or changed before the update could complete.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '413':
-          description: 'HTTP 413. Possible error keys: common.requestBodyTooLarge.'
+          description: File size rejected.
           content:
             application/json:
               schema:
@@ -45065,12 +45173,13 @@ paths:
               examples:
                 common_requestBodyTooLarge:
                   summary: common.requestBodyTooLarge
+                  description: The decoded request exceeds 4 MiB plus 64 KiB, or a photo exceeds 4 MiB.
                   value:
                     success: false
                     errorKey: common.requestBodyTooLarge
                     error: Request body is too large
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -45099,12 +45208,19 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s request limit.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         '503':
-          description: 'HTTP 503. Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -45133,6 +45249,7 @@ paths:
               examples:
                 common_serviceUnavailable:
                   summary: common.serviceUnavailable
+                  description: Photo storage is unavailable. Retry the upload when storage is available.
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
@@ -45149,7 +45266,7 @@ paths:
         content:
           application/json:
             example:
-              species: example
+              description: Seen near the park entrance.
             schema:
               $ref: '#/components/schemas/pet_recovery_src_zodSchema_caseSchemas_ts_patchCaseSchema'
           multipart/form-data:
@@ -45157,7 +45274,7 @@ paths:
               $ref: '#/components/schemas/PetRecoveryUpdateMultipart'
             encoding:
               photos:
-                contentType: image/jpeg, image/png, image/gif, image/webp
+                contentType: 'image/jpeg, image/png, image/gif, image/webp'
       x-request-schema-source: functions/pet-recovery/src/zodSchema/caseSchemas.ts#patchCaseSchema
       parameters:
       - name: caseId
@@ -45165,27 +45282,33 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.recovery_case.update_any, or pet.recovery_case.update with current ownership of the linked
+        pet.
   /pets/recovery-cases/{caseId}/resolve:
     post:
       tags:
       - pet-recovery
       summary: Resolve Case
       operationId: R101
-      description: Marks an active recovery case as resolved. Allowed for the linked pet's current owner or an internal
-        caller; writes an audit event.
+      description: Resolves an active case and audits the write. Omit the body or send an empty JSON object.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-recovery/src/router.ts
       responses:
         '200':
-          description: Resolve Case succeeded.
+          description: Case resolved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -45290,8 +45413,7 @@ paths:
                     - recoveryCase
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -45309,7 +45431,6 @@ paths:
                     - common.invalidBodyParams
                     - common.invalidPathParam
                     - common.invalidQueryParams
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -45323,30 +45444,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body is present and is not an empty JSON object or null.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -45375,12 +45493,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -45410,12 +45529,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required key or reach for this pet or case.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -45444,12 +45571,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The recovery case does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -45478,12 +45606,48 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The case is no longer active or changed before the update could complete.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
+        '413':
+          description: File size rejected.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.requestBodyTooLarge
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_requestBodyTooLarge:
+                  summary: common.requestBodyTooLarge
+                  description: The decoded request exceeds 4 MiB plus 64 KiB.
+                  value:
+                    success: false
+                    errorKey: common.requestBodyTooLarge
+                    error: Request body is too large
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -45512,10 +45676,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s request limit.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -45529,6 +45700,12 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.recovery_case.resolve_any, or pet.recovery_case.resolve with current ownership of the linked
+        pet.
   /pets/{petId}:
     delete:
       tags:
@@ -56148,21 +56325,23 @@ paths:
       - pet-recovery
       summary: List Pet Cases
       operationId: R097
-      description: Lists recovery cases linked to one pet, optionally filtered by `kind`, paginated. Only the pet's
-        current owner or an internal caller may list them.
+      description: >-
+        Lists linked cases for one pet. Filter by kind or status. Omitting status includes active, resolved, and
+        withdrawn cases.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-recovery/src/router.ts
       responses:
         '200':
-          description: List Pet Cases succeeded.
+          description: Linked cases and pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -56185,11 +56364,14 @@ paths:
                                 properties:
                                   assetId:
                                     type: string
+                                    pattern: '^[0-9a-fA-F]{24}$'
                                   url:
                                     type: string
+                                    format: uri
                                 required:
                                 - assetId
                                 - url
+                              description: Verified photos in saved order. Each URL expires after five minutes.
                             caseId:
                               type: string
                             kind:
@@ -56299,7 +56481,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -56329,18 +56511,22 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: >-
+                    A kind, status, pagination, or sort input is invalid, or an unsupported parameter was
+                    supplied.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -56369,12 +56555,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -56404,12 +56591,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required key or reach for this pet or case.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -56438,12 +56633,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The pet does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -56472,10 +56668,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s request limit.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -56488,42 +56691,59 @@ paths:
         in: query
         schema:
           type: string
-          enum: [active, resolved, withdrawn]
+          enum:
+          - active
+          - resolved
+          - withdrawn
       - name: sortBy
         in: query
         schema:
           type: string
-          enum: [createdAt, occurredAt]
+          enum:
+          - createdAt
+          - occurredAt
           default: createdAt
       - name: sortOrder
         in: query
         schema:
           type: string
-          enum: [asc, desc]
+          enum:
+          - asc
+          - desc
           default: desc
       - name: petId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
         required: false
-        schema: &id130
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
-        schema: &id131
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: kind
         in: query
         required: false
-        schema: &id132
+        schema:
           type: string
           enum:
           - lost
           - found
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: 'Requires pet.recovery_case.list_any, or pet.recovery_case.list with current ownership of the linked pet.'
   /pets/{petId}/source:
     get:
       tags:
@@ -87896,9 +88116,10 @@ components:
         species:
           type: string
           maxLength: 64
-          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+          pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
         petId:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
         name:
           anyOf:
           - type: string
@@ -87909,7 +88130,7 @@ components:
           anyOf:
           - type: string
             maxLength: 64
-            pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+            pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
           - type: 'null'
         sex:
           anyOf:
@@ -87943,11 +88164,13 @@ components:
           anyOf:
           - type: string
             format: date-time
-            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
           - type: string
+            format: date
           - type: 'null'
         remarks:
           anyOf:
@@ -87960,13 +88183,14 @@ components:
       - species
       - district
       additionalProperties: false
+      description: Supply at most one of occurredAt and occurredDate. A species and district are required.
     pet_recovery_src_zodSchema_caseSchemas_ts_patchCaseSchema:
       type: object
       properties:
         species:
           type: string
           maxLength: 64
-          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+          pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
         name:
           anyOf:
           - type: string
@@ -87977,7 +88201,7 @@ components:
           anyOf:
           - type: string
             maxLength: 64
-            pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+            pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
           - type: 'null'
         sex:
           anyOf:
@@ -88013,11 +88237,13 @@ components:
           anyOf:
           - type: string
             format: date-time
-            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
           - type: string
+            format: date
           - type: 'null'
         remarks:
           anyOf:
@@ -88029,10 +88255,17 @@ components:
           type: array
           items:
             type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+          uniqueItems: true
+          description: 'Retain or reorder existing photos by ID. Use [] to remove all links. IDs must be unique ignoring case.'
         status:
           type: string
           const: withdrawn
       additionalProperties: false
+      minProperties: 1
+      description: >-
+        Supply at least one change and at most one non-null occurrence field. A new species and any changed or
+        retained breed must be compatible.
     pet_access_src_zodSchema_accessSchemas_ts_requestBodySchema:
       type: object
       properties:
@@ -89264,14 +89497,17 @@ components:
         payload:
           type: string
           description: JSON encoded createCaseSchema payload.
+          maxLength: 8192
         photos:
           type: array
           minItems: 1
           maxItems: 3
-          description: One to three image files; JPEG, PNG, GIF, or WebP, at most 4 MiB per file.
+          description: 'One to three image files; JPEG, PNG, GIF, or WebP, at most 4 MiB per file.'
           items:
             type: string
             format: binary
+      additionalProperties: false
+      description: The decoded request is limited to 4 MiB plus 64 KiB. Each photo is limited to 4 MiB.
     PetRecoveryUpdateMultipart:
       type: object
       required:
@@ -89283,17 +89519,20 @@ components:
           type: string
           maxLength: 8192
           description: >-
-            JSON encoded patchCaseMultipartSchema. Use {"mediaAssetIds": []} to replace all attachments,
-            a retained-ID list to keep or reorder selected current attachments, or {} to append photos.
+            JSON encoded patchCaseMultipartSchema. Use {"mediaAssetIds": []} to replace all attachments, a
+            retained-ID list to keep or reorder selected current attachments, or {} to append photos.
           example: '{"mediaAssetIds": []}'
         photos:
           type: array
           minItems: 1
           maxItems: 3
-          description: Repeated image files in upload order; JPEG, PNG, GIF, or WebP, at most 4 MiB per file.
+          description: 'Repeated image files in upload order; JPEG, PNG, GIF, or WebP, at most 4 MiB per file.'
           items:
             type: string
             format: binary
+      description: >-
+        The decoded request is limited to 4 MiB plus 64 KiB. Each photo is limited to 4 MiB. Unlinking a photo
+        leaves the stored file intact.
     UserUpdateMultipart:
       type: object
       additionalProperties: false
@@ -90801,11 +91040,28 @@ components:
     pet_recovery_src_zodSchema_listQuerySchema_ts_recoveryListQuerySchema:
       type: object
       properties:
-        page: *id123
-        limit: *id124
-        kind: *id125
-        district: *id126
-        search: *id127
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        kind:
+          type: string
+          enum:
+          - lost
+          - found
+        district:
+          type: string
+          minLength: 1
+          maxLength: 120
+        search:
+          type: string
+          maxLength: 100
         from:
           type: string
           oneOf:
@@ -90816,24 +91072,56 @@ components:
           oneOf:
           - format: date
           - format: date-time
-        sortBy: *id128
-        sortOrder: *id129
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
+        sortBy:
+          default: createdAt
+          type: string
+          enum:
+          - createdAt
+          - occurredAt
+          - occurredDate
+        sortOrder:
+          default: desc
+          type: string
+          enum:
+          - asc
+          - desc
       additionalProperties: false
     pet_recovery_src_zodSchema_listQuerySchema_ts_petRecoveryListQuerySchema:
       type: object
       properties:
-        page: *id130
-        limit: *id131
-        kind: *id132
-      required:
-      - page
-      - limit
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        kind:
+          type: string
+          enum:
+          - lost
+          - found
+        status:
+          type: string
+          enum:
+          - active
+          - resolved
+          - withdrawn
+        sortBy:
+          type: string
+          enum:
+          - createdAt
+          - occurredAt
+          default: createdAt
+        sortOrder:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
       additionalProperties: false
     pet_ownership_src_zodSchema_historyQuerySchema_ts_historyQuerySchema:
       type: object
