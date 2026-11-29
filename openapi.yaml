@@ -6,7 +6,8 @@ info:
   version: 2026-11-29.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
-    permission keys, and response payloads. Handler errors use stable errorKey values and localized messages.
+    permission keys, and response payloads. Use errorKey for client logic. The error message is localized and
+    may fall back to the key when a translation is unavailable.
     API Gateway and upstream providers can return different payloads. Public operations require neither an
     account access token nor an API key. Other route-specific checks still apply. Replace sample IDs, tokens,
     codes, and catalog selections with values from your environment before sending a request.

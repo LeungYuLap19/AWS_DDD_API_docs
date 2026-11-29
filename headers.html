@@ -27,13 +27,13 @@
     <main class="header-guide-main">
       <span class="eyebrow">Integration guide</span>
       <h1>Request headers</h1>
-        <p class="header-guide-lede">Use the headers listed for each endpoint. <code>X-</code> is a naming convention. Each endpoint defines which headers it accepts and how it validates them.</p>
+      <p class="header-guide-lede">Use the headers listed for each endpoint. <code>X-</code> is a naming convention. Each endpoint defines which headers it accepts and how it validates them.</p>
       <div class="header-guide-callout">Check each endpoint's <strong>Security</strong>, header parameters, and <strong>Permission keys</strong> separately. Credentials, context selectors, permission keys, and signatures are different checks. Do not send a header just because another endpoint uses it.</div>
       <p>OpenAPI fields such as <code>x-permission-keys</code>, <code>x-permission-rule</code> and <code>x-source-router</code> describe the API. They are not HTTP headers; do not send them.</p>
 
       <section class="header-guide-section">
         <h2>Credentials</h2>
-        <p>Send a credential only when the endpoint's OpenAPI Security list requires its scheme.</p>
+        <p>Send the credentials listed under <strong>Security</strong>. Also check the endpoint for optional sign-in, cookie, or signature requirements.</p>
         <div class="header-guide-table-wrap">
           <table class="header-guide-table">
             <thead><tr><th>Header</th><th>When to send</th><th>What it does</th></tr></thead>
@@ -77,7 +77,7 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
             <tbody>
               <tr><td><code>x-deployment-id</code></td><td>Selects the registered deployment used to resolve the device secret.</td></tr>
               <tr><td><code>x-device-id</code></td><td>Signed device identifier; currently informational after signature verification.</td></tr>
-              <tr><td><code>x-timestamp</code></td><td>Signed request time; must be within five minutes of server time.</td></tr>
+              <tr><td><code>x-timestamp</code></td><td>Signed request time. Send ISO 8601 UTC, 10-digit Unix seconds, or 13-digit Unix milliseconds within five minutes of server time.</td></tr>
               <tr><td><code>x-nonce</code></td><td>Unique signed value; reusing a nonce for a deployment is rejected.</td></tr>
               <tr><td><code>x-signature</code></td><td>Hex HMAC-SHA256 using the registered device secret.</td></tr>
             </tbody>
@@ -93,7 +93,7 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
           <table class="header-guide-table">
             <thead><tr><th>Header</th><th>Purpose</th></tr></thead>
             <tbody>
-              <tr><td><code>x-phealthos-timestamp</code></td><td>Timestamp included in the signature; must pass the freshness check.</td></tr>
+              <tr><td><code>x-phealthos-timestamp</code></td><td>Send ISO 8601 UTC, 10-digit Unix seconds, or 13-digit Unix milliseconds within five minutes of server time. Sign the exact timestamp sent.</td></tr>
               <tr><td><code>x-phealthos-signature</code></td><td>Hex HMAC-SHA256 over <code>outboxId + newline + timestamp + newline + raw request body</code>.</td></tr>
               <tr><td><code>x-phealthos-trigger-id</code></td><td>Optional, currently ignored; do not use it as authentication or idempotency.</td></tr>
             </tbody>
@@ -109,7 +109,8 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
       <section class="header-guide-section">
         <h2>Other headers and browser CORS</h2>
         <p><code>Idempotency-Key</code> has no <code>X-</code> prefix. Send it only where the endpoint defines it. Standard headers such as <code>Content-Type</code> and cookies also follow each operation's request contract.</p>
-        <p>Browser preflight checks the server’s CORS allowlist. The API template and shared handler allow <code>Content-Type</code>, <code>Authorization</code>, <code>X-Request-Id</code>, <code>X-Checkout-Token</code>, <code>x-api-key</code>, and <code>Idempotency-Key</code>. Use server-to-server requests for acting-context, device-signature, and PHealthOS trigger headers unless the deployment permits them in browser preflight.</p>
+        <p>Browser preflight checks the server’s CORS allowlist. The API template and shared handler allow <code>Content-Type</code>, <code>Authorization</code>, <code>X-Request-Id</code>, <code>X-Checkout-Token</code>, <code>x-api-key</code>, and <code>Idempotency-Key</code>. Clients can omit <code>X-Request-Id</code>. The API assigns the response <code>requestId</code>.</p>
+        <p>Use server-to-server requests for acting-context, device-signature, and PHealthOS trigger headers unless the deployment permits them in browser preflight.</p>
       </section>
     </main>
   </body>
