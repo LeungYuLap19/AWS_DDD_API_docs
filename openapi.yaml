@@ -2663,17 +2663,9 @@ paths:
       - iam-bootstrap
       summary: Create Internal Membership
       operationId: R012
-      description: |-
-        Creates an internal staff account in the pending verification state with an active internal membership
-        and role. The new user proves the email through the login code flow to activate the account. A
-        `reason` is required when the role is an administrator role (`internal_admin`, `internal_developer`);
-        without it the request returns 400 `common.invalidBodyParams`.
-
-        Override grantKeys must exclude the selected default-policy baseline. Redundant grants return HTTP 422
-        `iam.bootstrap.invalidPolicy`. Revokes must belong to the baseline; withdraw an extra grant by
-        removing it from grantKeys.
-        Both givenName and familyName are required (1-100 characters each after sanitization).
-        Invalid names return 400 common.invalidBodyParams before account creation.
+      description: Creates internal staff with an active membership and role. The account remains pending until
+        its email or phone is verified by OTP. Names must each contain 1-100 characters after sanitization.
+        Protected roles require `reason`; permission overrides must be valid for the role and scope.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -2866,6 +2858,7 @@ paths:
               examples:
                 iam_bootstrap_identifierConflict:
                   summary: iam.bootstrap.identifierConflict
+                  description: The supplied email or phone is already assigned to an account.
                   value:
                     success: false
                     errorKey: iam.bootstrap.identifierConflict
@@ -2900,6 +2893,7 @@ paths:
               examples:
                 iam_bootstrap_invalidPolicy:
                   summary: iam.bootstrap.invalidPolicy
+                  description: The role or permission overrides are invalid for the selected scope.
                   value:
                     success: false
                     errorKey: iam.bootstrap.invalidPolicy
@@ -2974,24 +2968,9 @@ paths:
       - iam-bootstrap
       summary: Create Organization
       operationId: R009
-      description: 'Creates an NGO, hotel, or clinic organization in the provisioning state with pending verification,
-        its
-
-        profile, optional shortName abbreviation (1-5 characters or null), and its permission policy
-
-        (an organization default plus optional grant and revoke overrides within the ceiling).
-
-        Writes audit events. Pending organizations become active when their first admin
-
-        membership is created.
-
-
-        Override grantKeys must exclude the selected default-policy baseline. Redundant grants return HTTP 422
-
-        `iam.bootstrap.invalidPolicy`. Revokes must belong to the baseline; withdraw an extra grant by
-
-        removing it from grantKeys. Non-null shortName values must be unique across organizations ignoring case; duplicates
-        return 409.'
+      description: Creates an NGO, hotel, or clinic in provisioning with pending verification and an organization
+        permission policy. The first admin membership activates it. Overrides must stay within the selected default
+        policy's ceiling. A non-null `shortName` must be unique, case-insensitively.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -3182,12 +3161,14 @@ paths:
               examples:
                 iam_bootstrap_organizationConflict:
                   summary: iam.bootstrap.organizationConflict
+                  description: An organization with the same registration identity already exists.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationConflict
                     error: Organization registration already exists
                 iam_bootstrap_shortNameConflict:
                   summary: iam.bootstrap.shortNameConflict
+                  description: The non-null shortName is already used, ignoring case.
                   value:
                     success: false
                     errorKey: iam.bootstrap.shortNameConflict
@@ -3222,6 +3203,7 @@ paths:
               examples:
                 iam_bootstrap_invalidPolicy:
                   summary: iam.bootstrap.invalidPolicy
+                  description: The default policy or overrides are invalid for the organization type or ceiling.
                   value:
                     success: false
                     errorKey: iam.bootstrap.invalidPolicy
@@ -3285,21 +3267,11 @@ paths:
       - iam-bootstrap
       summary: Create Organization Membership
       operationId: R011
-      description: |-
-        Creates an organization staff account with an email password credential and an active membership with
-        the given role in the organization. Organization admins may add staff to their own organization;
-        internal callers may add members to any organization. The first member of a provisioning organization
-        must be its admin, and that membership activates the organization. A `reason` is required when the
-        role is an administrator role (`ngo_admin`, `hotel_admin`, `clinic_admin`); without it the request
-        returns 400 `common.invalidBodyParams`. Provisioned credentials set mustChangePassword=true. The
-        active user and membership do not require email verification; the initial-password gate restricts
-        normal service access until owner password replacement.
-
-        Override grantKeys must exclude the selected default-policy baseline. Redundant grants return HTTP 422
-        `iam.bootstrap.invalidPolicy`. Revokes must belong to the baseline; withdraw an extra grant by
-        removing it from grantKeys.
-        Both givenName and familyName are required (1-100 characters each after sanitization).
-        Invalid names return 400 common.invalidBodyParams before account creation.
+      description: Creates organization staff with an active membership and password credential. Organization admins
+        may add members to their organization; internal callers may add them to any organization. The first member of
+        a provisioning organization must be an admin, which activates it. Provisioned staff must change passwords
+        before protected access. Names must each contain 1-100 characters; protected roles require `reason`.
+        Permission overrides must fit the role and organization's permission ceiling.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -3503,6 +3475,7 @@ paths:
               examples:
                 iam_bootstrap_organizationNotFound:
                   summary: iam.bootstrap.organizationNotFound
+                  description: The organization ID does not identify an existing organization.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationNotFound
@@ -3541,24 +3514,28 @@ paths:
               examples:
                 iam_bootstrap_identifierConflict:
                   summary: iam.bootstrap.identifierConflict
+                  description: The supplied email or phone is already assigned to an account.
                   value:
                     success: false
                     errorKey: iam.bootstrap.identifierConflict
                     error: An email or phone identifier is already assigned to an account
                 iam_bootstrap_initialAdminRequired:
                   summary: iam.bootstrap.initialAdminRequired
+                  description: The first membership must use the required active organization administrator role.
                   value:
                     success: false
                     errorKey: iam.bootstrap.initialAdminRequired
                     error: The first membership must use an active organization administrator role
                 iam_bootstrap_organizationClosed:
                   summary: iam.bootstrap.organizationClosed
+                  description: The organization is closed and cannot accept a membership.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationClosed
                     error: Organization is not available for this operation
                 iam_bootstrap_organizationPolicyMissing:
                   summary: iam.bootstrap.organizationPolicyMissing
+                  description: No active permission policy is available for the organization.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationPolicyMissing
@@ -3593,6 +3570,7 @@ paths:
               examples:
                 iam_bootstrap_invalidPolicy:
                   summary: iam.bootstrap.invalidPolicy
+                  description: The role or permission overrides are invalid or exceed the organization's ceiling.
                   value:
                     success: false
                     errorKey: iam.bootstrap.invalidPolicy
@@ -3664,8 +3642,8 @@ paths:
       - iam-bootstrap
       summary: Verify Organization
       operationId: R010
-      description: Internal operation that marks an organization's verification as verified. Returns 409 when the
-        organization is closed or already verified.
+      description: Internal operation that marks an organization's verification as verified. Closed organizations
+        return 409; already-verified organizations return 200.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -3699,7 +3677,7 @@ paths:
                     - verificationStatus
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: 'HTTP 400. The organization ID is invalid or a supplied body field is not allowed.'
           content:
             application/json:
               schema:
@@ -3716,7 +3694,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -3740,12 +3717,6 @@ paths:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
           description: 'HTTP 401. Possible error keys: common.unauthorized.'
           content:
@@ -3845,6 +3816,7 @@ paths:
               examples:
                 iam_bootstrap_organizationNotFound:
                   summary: iam.bootstrap.organizationNotFound
+                  description: The organization ID does not identify an existing organization.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationNotFound
@@ -3879,6 +3851,7 @@ paths:
               examples:
                 iam_bootstrap_organizationClosed:
                   summary: iam.bootstrap.organizationClosed
+                  description: Closed organizations cannot be verified.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationClosed
