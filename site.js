@@ -114,9 +114,12 @@
     const details = entry ? fields(entry[1].schema, schema(entry[1].schema).required || []) : '<p class="empty-content">No response body.</p>';
     const keys = schema(entry?.[1]?.schema).properties?.errorKey?.enum || [];
     const examples = entry?.[1]?.examples || {};
-    const exampleList = Object.values(examples).map((item) => `<details class="response-example"><summary>${escape(item.summary || 'Example')}</summary><pre>${escape(JSON.stringify(item.value, null, 2))}</pre></details>`).join('');
-    const title = (response.description || '').split(' Possible error keys:')[0];
-    return `<details class="response-block"><summary><span class="response-status ${status.startsWith('4') || status.startsWith('5') ? 'error' : ''}">${escape(status)}</span>${escape(title)}</summary><div class="response-detail">${keys.length ? `<p class="error-key-label">Possible errorKey values</p><div class="error-key-list">${keys.map((key) => `<code>${escape(key)}</code>`).join('')}</div>` : ''}${details}${exampleList ? `<div class="response-examples"><h4>Examples</h4>${exampleList}</div>` : ''}</div></details>`;
+    const exampleList = Object.values(examples).map((item) => `<details class="response-example"><summary>${escape(item.summary || 'Example')}</summary>${item.description ? `<p class="response-example-description">${escape(item.description)}</p>` : ''}<pre>${escape(JSON.stringify(item.value, null, 2))}</pre></details>`).join('');
+    const responseDescription = response.description || '';
+    const descriptionEnd = responseDescription.indexOf('. ');
+    const title = descriptionEnd < 0 ? responseDescription : responseDescription.slice(0, descriptionEnd + 1);
+    const explanation = descriptionEnd < 0 ? '' : responseDescription.slice(descriptionEnd + 2);
+    return `<details class="response-block"><summary><span class="response-status ${status.startsWith('4') || status.startsWith('5') ? 'error' : ''}">${escape(status)}</span>${escape(title)}</summary><div class="response-detail">${explanation ? `<p class="response-description">${escape(explanation)}</p>` : ''}${keys.length ? `<p class="error-key-label">Possible errorKey values</p><div class="error-key-list">${keys.map((key) => `<code>${escape(key)}</code>`).join('')}</div>` : ''}${details}${exampleList ? `<div class="response-examples"><h4>Examples</h4>${exampleList}</div>` : ''}</div></details>`;
   }).join('') || '<p class="empty-content">No responses are specified.</p>';
   const example = (raw, depth = 0, includeAll = false) => {
     const value = schema(raw);
@@ -298,11 +301,17 @@
     $('#response-heading').textContent = selectedLive ? `Result · ${live.status}` : 'Response example';
     $('#response-code').innerHTML = highlightJson(output);
   };
+  const permissionKeysContent = (operation) => {
+    const keys = operation['x-permission-keys'];
+    if (!Array.isArray(keys)) return '<p class="permission-empty">Permission keys have not been audited for this endpoint.</p>';
+    if (!keys.length) return '<p class="permission-empty">No IAM permission key is checked. Endpoint credentials and other authorization checks may still apply.</p>';
+    return `<ul class="permission-key-list">${keys.map((key) => `<li><code>${escape(key)}</code></li>`).join('')}</ul>`;
+  };
   const renderOperation = () => {
     const item = state.active;
     const operation = item.operation;
     const group = label(item.tag);
-    content.innerHTML = `<div class="group-heading"><span class="eyebrow">API Reference / ${escape(group)}</span></div><div class="endpoint-heading"><h2>${escape(operation.summary || `${item.method.toUpperCase()} ${item.path}`)}</h2><div class="route-line"><span class="method-badge ${item.method}">${item.method.toUpperCase()}</span><code>${escape(item.path)}</code><span class="route-id">${escape(item.id)}</span></div><p>${description(operation.description)}</p></div><section class="api-detail-section"><h3 class="api-section-title">Request requirements</h3><p class="section-help">Fill in the fields below. The request preview updates as you type.</p>${requestContent(operation)}</section><section class="api-detail-section"><h3 class="api-section-title">Responses</h3><p class="section-help">Open a status to see its fields, types, and examples.</p>${responseContent(operation)}</section>`;
+    content.innerHTML = `<div class="group-heading"><span class="eyebrow">API Reference / ${escape(group)}</span></div><div class="endpoint-heading"><h2>${escape(operation.summary || `${item.method.toUpperCase()} ${item.path}`)}</h2><div class="route-line"><span class="method-badge ${item.method}">${item.method.toUpperCase()}</span><code>${escape(item.path)}</code><span class="route-id">${escape(item.id)}</span></div><p>${description(operation.description)}</p></div><section class="api-detail-section permission-detail-section"><h3 class="api-section-title">Permission keys</h3><p class="section-help">Keys checked by this endpoint; this list does not replace credentials, ownership, reachability, or signature checks. See the <a href="./headers.html">request-header guide</a> for header credentials.</p>${permissionKeysContent(operation)}</section><section class="api-detail-section"><h3 class="api-section-title">Request requirements</h3><p class="section-help">Fill in the fields below. The request preview updates as you type.</p>${requestContent(operation)}</section><section class="api-detail-section"><h3 class="api-section-title">Responses</h3><p class="section-help">Open a status to see its fields, types, and examples.</p>${responseContent(operation)}</section>`;
     renderServerConfig();
     renderCode();
     renderResponse();

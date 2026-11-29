@@ -20,7 +20,7 @@ let jsonBody = null;
 content.querySelectorAll = (selector) => selector === '[data-param-location]' ? parameters : bodyFields;
 content.querySelector = () => jsonBody;
 
-const source = readFileSync('site.js', 'utf8').replace(/\}\)\(\);\s*$/, 'globalThis.siteTest = { state, buildRequest, snippet, example, bodyInput }; })();');
+const source = readFileSync('site.js', 'utf8').replace(/\}\)\(\);\s*$/, 'globalThis.siteTest = { state, buildRequest, snippet, example, bodyInput, permissionKeysContent, responseContent }; })();');
 const context = {
   document: { querySelector: element, querySelectorAll: () => [], addEventListener() {} },
   window: { addEventListener() {} },
@@ -28,7 +28,7 @@ const context = {
   URL, URLSearchParams, FormData,
 };
 vm.runInNewContext(source, context);
-const { state, buildRequest, snippet, example, bodyInput } = context.siteTest;
+const { state, buildRequest, snippet, example, bodyInput, permissionKeysContent, responseContent } = context.siteTest;
 const scheme = {
   bearerAuth: { type: 'http', scheme: 'bearer' },
   apiKeyAuth: { type: 'apiKey', in: 'header', name: 'x-api-key' },
@@ -134,4 +134,24 @@ test('response array examples still show their item structure', () => {
   const value = example({ type: 'array', items: { type: 'object', properties: { name: { type: 'string' } } } }, 0, true);
   assert.equal(value.length, 1);
   assert.equal(value[0].name, 'example');
+});
+
+test('endpoint permission block distinguishes absence from missing documentation', () => {
+  assert.match(permissionKeysContent({ 'x-permission-keys': [] }), /No IAM permission key is checked/);
+  assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /pet\.profile\.read/);
+  assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['<script>'] }), /<script>/);
+  assert.match(permissionKeysContent({}), /have not been audited/);
+});
+
+test('response examples render per-error explanations as escaped text', () => {
+  state.spec = { components: {} };
+  const rendered = responseContent({ responses: { 400: { description: 'HTTP 400. Explain the trigger.', content: {
+    'application/json': { schema: { type: 'object', properties: { errorKey: { enum: ['example.error'] } }, required: ['errorKey'] },
+      examples: { invalid: { summary: 'example.error', description: 'Explain the trigger. <script>', value: { errorKey: 'example.error' } } } },
+  } } } });
+  assert.match(rendered, /Explain the trigger\./);
+  assert.match(rendered, /&lt;script&gt;/);
+  assert.match(rendered, /response-description/);
+  assert.match(rendered, /example\.error/);
+  assert.doesNotMatch(rendered, /<script>/);
 });

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111110">
+    <meta name="description" content="When to send PetPetClub API request headers and what they authorize.">
+    <title>Request Headers · PetPetClub API</title>
+    <link rel="icon" href="./favicon.png" type="image/png">
+    <link rel="stylesheet" href="./site.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="PetPetClub API reference home">
+        <img class="brand-mark" src="./favicon.png" width="31" height="31" alt="" aria-hidden="true">
+        <span>PetPetClub<span class="brand-suffix">/ API</span></span>
+      </a>
+      <nav class="header-actions" aria-label="Site links">
+        <a href="./">API Reference</a>
+        <a href="./openapi.yaml" target="_blank" rel="noopener">OpenAPI YAML</a>
+      </nav>
+    </header>
+    <div class="section-bar">
+      <span class="section-label">Documentation</span>
+      <a class="section-tab active" href="./headers.html" aria-current="page">Request headers</a>
+    </div>
+    <main class="header-guide-main">
+      <span class="eyebrow">Integration guide</span>
+      <h1>Request headers</h1>
+      <p class="header-guide-lede">Use the exact headers listed for an endpoint. An <code>X-</code> prefix is only part of a header name; it does not make a value trusted, grant permissions, or mean every route accepts it.</p>
+      <div class="header-guide-callout">Check each endpoint's <strong>Security</strong>, header parameters, and <strong>Permission keys</strong> separately. Credentials, context selectors, permission keys, and signatures are different checks. Do not send a header just because another endpoint uses it.</div>
+
+      <section class="header-guide-section">
+        <h2>Credentials</h2>
+        <p>Send a credential only when the endpoint's OpenAPI Security list requires its scheme.</p>
+        <div class="header-guide-table-wrap">
+          <table class="header-guide-table">
+            <thead><tr><th>Header</th><th>When to send</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>Authorization: Bearer &lt;access-token&gt;</code></td><td>When the endpoint requires <code>bearerAuth</code>.</td><td>Authenticates the account session. It does not replace the API key or the endpoint's permission/reach checks.</td></tr>
+              <tr><td><code>x-api-key: &lt;api-key&gt;</code></td><td>When the endpoint requires <code>apiKeyAuth</code>.</td><td>Supplies the API Gateway key. It is not an account identity or an IAM permission key.</td></tr>
+              <tr><td><code>x-checkout-token: &lt;checkout-token&gt;</code></td><td>Only for checkout/order operations whose Security list requires <code>checkoutToken</code>.</td><td>Proves possession of the capability issued for that checkout. Send the matching token; it does not grant access to another checkout.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="header-guide-list">
+          <li>Checkout-token routes: <code>POST /commerce/checkouts/drafts</code>, <code>POST /commerce/checkouts/quotes/{quoteId}/units/{unitIndex}/photo</code>, <code>GET /commerce/checkouts/{checkoutId}</code>, <code>POST /commerce/orders/{orderId}/cancel</code>, <code>POST /commerce/orders/{orderId}/payments</code>, and <code>POST /users/{userId}/commerce/checkouts/drafts</code>.</li>
+          <li>Some endpoints require multiple security schemes together. For example, the signed-in draft endpoint requires bearer JWT, API key, and checkout token.</li>
+        </ul>
+      </section>
+
+      <section class="header-guide-section">
+        <h2>Acting context</h2>
+        <p>Use these headers only on endpoints that list them as parameters. They select which existing identity context the request asks to use; they do not grant that context.</p>
+        <div class="header-guide-table-wrap">
+          <table class="header-guide-table">
+            <thead><tr><th>Header</th><th>Value</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>X-Acting-Context</code></td><td><code>personal</code>, <code>organization</code>, or <code>internal</code></td><td>Selects the requested context. When omitted, the shared selector requests <code>personal</code>.</td></tr>
+              <tr><td><code>X-Acting-Organization</code></td><td>Organization document ID</td><td>Supply when selecting <code>organization</code> context and the endpoint requires/accepts this header. The API checks current membership and organization state.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre class="header-guide-code">Authorization: Bearer &lt;access-token&gt;
+X-Acting-Context: organization
+X-Acting-Organization: &lt;organization-id&gt;</pre>
+        <p>Use the organization's ID, not a name or shop code. A caller who lacks access to that organization is still denied. Header names are case-insensitive; send values exactly as the endpoint schema documents.</p>
+      </section>
+
+      <section class="header-guide-section">
+        <h2>Device request signature</h2>
+        <p>All five headers below are required by the signed device endpoints under <code>/devices</code>. Those endpoints also require <code>x-api-key</code>.</p>
+        <div class="header-guide-table-wrap">
+          <table class="header-guide-table">
+            <thead><tr><th>Header</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>x-deployment-id</code></td><td>Selects the registered deployment used to resolve the device secret.</td></tr>
+              <tr><td><code>x-device-id</code></td><td>Signed device identifier; currently informational after signature verification.</td></tr>
+              <tr><td><code>x-timestamp</code></td><td>Signed request time; must be within five minutes of server time.</td></tr>
+              <tr><td><code>x-nonce</code></td><td>Unique signed value; reusing a nonce for a deployment is rejected.</td></tr>
+              <tr><td><code>x-signature</code></td><td>Hex HMAC-SHA256 using the registered device secret.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>The signature covers the HTTP method, path, canonical query, deployment ID, device ID, timestamp, nonce, and SHA-256 hash of the exact request body. Use the shared device protocol; do not copy the notification-trigger signing format.</p>
+      </section>
+
+      <section class="header-guide-section">
+        <h2>Notification worker signature</h2>
+        <p><code>POST /notifications/system/outbox/{outboxId}/trigger</code> requires the API key and these two headers. <code>x-phealthos-trigger-id</code> is optional and currently has no effect in the Lambda.</p>
+        <div class="header-guide-table-wrap">
+          <table class="header-guide-table">
+            <thead><tr><th>Header</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>x-phealthos-timestamp</code></td><td>Timestamp included in the signature; must pass the freshness check.</td></tr>
+              <tr><td><code>x-phealthos-signature</code></td><td>Hex HMAC-SHA256 over <code>outboxId + newline + timestamp + newline + raw request body</code>.</td></tr>
+              <tr><td><code>x-phealthos-trigger-id</code></td><td>Optional, currently ignored; do not use it as authentication or idempotency.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="header-guide-section">
+        <h2>Other headers and browser CORS</h2>
+        <p><code>Idempotency-Key</code> has no <code>X-</code> prefix. Send it only where the endpoint defines it. Standard headers such as <code>Content-Type</code> and cookies also follow each operation's request contract.</p>
+        <p>Browser requests have an additional CORS preflight check. The current API template and shared CORS handler allow <code>Authorization</code>, <code>X-Request-Id</code>, <code>X-Checkout-Token</code>, <code>x-api-key</code>, and <code>Idempotency-Key</code>. They do not currently allow the acting-context, device-signature, or PHealthOS-trigger headers above; browser calls using those headers need the deployed CORS allowlist updated. Server-to-server requests are not subject to browser CORS.</p>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1489,12 +1489,12 @@ paths:
       summary: '[PUBLIC] Create Challenge'
       operationId: R001
       x-public: true
-      description: Requests a one-time login code for exactly one email or E.164 phone. Always returns 202 with
-        the same body, and sends a code only when the destination belongs to an account that may log in (active
-        or pending verification). Supply exactly one of email or phone. The response does not reveal whether an
-        account exists.
+      description: Requests a login code for exactly one valid email or E.164 phone. For a valid, rate-allowed
+        request, returns the same 202 whether the destination maps to an eligible account; sends a code only to
+        eligible destinations. Invalid bodies return 400, rate limits return 429, and service failures may return 5xx.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '202':
           description: Create Challenge succeeded.
@@ -1553,18 +1553,21 @@ paths:
               examples:
                 auth_challenge_invalidRequest:
                   summary: auth.challenge.invalidRequest
+                  description: Exactly one valid email address or phone number is required.
                   value:
                     success: false
                     errorKey: auth.challenge.invalidRequest
                     error: Provide a valid email address or phone number
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -1599,6 +1602,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: A per-IP or per-destination request limit was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -1630,12 +1634,13 @@ paths:
       summary: '[PUBLIC] Verify Challenge'
       operationId: R002
       x-public: true
-      description: Verifies a login code for the same email or phone and starts a session. Returns an access token
-        and sets the HttpOnly refresh cookie. The first successful verification marks the identifier verified and
-        activates a pending account. Every failure returns the same 401. Supply the same destination and its one-time
-        code. Exactly one of email or phone is accepted.
+      description: Verifies a login code for exactly one email or phone and starts a session. Success returns an
+        access token and HttpOnly refresh cookie; first verification marks the identifier verified and activates a
+        pending account. Wrong, expired, locked, or stale challenges share one 401 response. Invalid bodies return 400,
+        rate limits return 429, and verification-provider outages return 503.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '200':
           description: Verify Challenge succeeded.
@@ -1698,24 +1703,28 @@ paths:
               examples:
                 auth_challenge_invalidCode:
                   summary: auth.challenge.invalidCode
+                  description: The code must contain 4–10 digits.
                   value:
                     success: false
                     errorKey: auth.challenge.invalidCode
                     error: That code is not valid
                 auth_challenge_invalidRequest:
                   summary: auth.challenge.invalidRequest
+                  description: Exactly one valid email address or phone number is required.
                   value:
                     success: false
                     errorKey: auth.challenge.invalidRequest
                     error: Provide a valid email address or phone number
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -1750,6 +1759,7 @@ paths:
               examples:
                 auth_challenge_invalidCode:
                   summary: auth.challenge.invalidCode
+                  description: The code is malformed, expired, already used, locked, or does not match an active challenge.
                   value:
                     success: false
                     errorKey: auth.challenge.invalidCode
@@ -1784,6 +1794,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: A per-IP or per-destination verification limit was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -1818,6 +1829,7 @@ paths:
               examples:
                 common_serviceUnavailable:
                   summary: common.serviceUnavailable
+                  description: The verification provider is unavailable; retry later.
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
@@ -2449,12 +2461,12 @@ paths:
       summary: '[PUBLIC] Password Login'
       operationId: R003
       x-public: true
-      description: Email and password login for organization staff accounts. Returns an access token and sets the
-        HttpOnly refresh cookie. Every rejection, including lockout and missing membership, returns the same 401.
-        Organization email verification is optional. mustChangePassword reflects stored credential state; when true,
-        show password replacement before business screens. Refresh/logout remain available.
+      description: Authenticates organization staff by email and password. Credential and account-eligibility
+        failures share one 401; invalid bodies return 400, and IP/email limits or failed-login cooldowns return 429.
+        Email verification is optional. Enforce the returned mustChangePassword state before business screens.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '200':
           description: Password Login succeeded.
@@ -2542,18 +2554,21 @@ paths:
               examples:
                 auth_password_login_invalidCredentials:
                   summary: auth.password.login.invalidCredentials
+                  description: The email or password field is missing or malformed.
                   value:
                     success: false
                     errorKey: auth.password.login.invalidCredentials
                     error: Invalid credentials
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -2588,6 +2603,7 @@ paths:
               examples:
                 auth_password_login_invalidCredentials:
                   summary: auth.password.login.invalidCredentials
+                  description: The credentials are invalid or the account is not eligible to sign in.
                   value:
                     success: false
                     errorKey: auth.password.login.invalidCredentials
@@ -2622,6 +2638,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: An IP or email limit, or failed-login cooldown, is active.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -3927,12 +3944,12 @@ paths:
       summary: '[PUBLIC] Register User'
       operationId: R004
       x-public: true
-      description: Registers a personal account with exactly one email or phone and required given and family names,
-        then sends a login code to that destination. The account stays pending until the code is verified. Returns
-        the same 202 whether or not the identifier is already taken. Both givenName and familyName must contain
-        1-100 characters after sanitization; missing, null, blank or markup-only names return 400 before account creation.
+      description: Registers a personal account with exactly one valid email or phone and given/family names of
+        1-100 characters after sanitization. New accounts remain pending until code verification. A valid, rate-allowed
+        request returns the same 202 whether the identifier is new or already registered, preventing identifier discovery.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '202':
           description: Register User succeeded.
@@ -3991,18 +4008,21 @@ paths:
               examples:
                 auth_registration_invalidRequest:
                   summary: auth.registration.invalidRequest
+                  description: Provide exactly one valid email or phone and valid given and family names.
                   value:
                     success: false
                     errorKey: auth.registration.invalidRequest
                     error: Provide exactly one valid email address or phone number
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -4037,6 +4057,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: An IP or identifier registration limit was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -4071,12 +4092,12 @@ paths:
       - iam-auth
       summary: Desktop Exchange
       operationId: R006
-      description: 'For the desktop app''s native webview only: exchanges the refresh cookie for an access token and
-        refresh token returned in the body, so the app can keep them in the OS keychain. Requests from other origins
-        return 403. Organization-staff responses include current mustChangePassword; exchanging transport does not
-        bypass initial-password restrictions.'
+      description: Exchanges a refresh cookie for a desktop access/refresh token pair in the response body.
+        Requests with a non-native Origin return 403; omitted Origin and the two Tauri origins are accepted.
+        Organization-staff responses include mustChangePassword; exchanging transport does not bypass that gate.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '200':
           description: Desktop Exchange succeeded.
@@ -4134,7 +4155,6 @@ paths:
                     - auth.refresh.invalidRefreshTokenCookie
                     - auth.refresh.invalidSession
                     - auth.refresh.missingRefreshToken
-                    - auth.tokens.invalidRefreshToken
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -4148,28 +4168,25 @@ paths:
               examples:
                 auth_refresh_invalidRefreshTokenCookie:
                   summary: auth.refresh.invalidRefreshTokenCookie
+                  description: The refresh cookie is present but has an invalid token format.
                   value:
                     success: false
                     errorKey: auth.refresh.invalidRefreshTokenCookie
                     error: Invalid refresh token cookie format
                 auth_refresh_invalidSession:
                   summary: auth.refresh.invalidSession
+                  description: The session is expired, revoked, reused, or unavailable to the account.
                   value:
                     success: false
                     errorKey: auth.refresh.invalidSession
                     error: Refresh token expired or invalid
                 auth_refresh_missingRefreshToken:
                   summary: auth.refresh.missingRefreshToken
+                  description: No refresh cookie was provided.
                   value:
                     success: false
                     errorKey: auth.refresh.missingRefreshToken
                     error: Missing refresh token cookie
-                auth_tokens_invalidRefreshToken:
-                  summary: auth.tokens.invalidRefreshToken
-                  value:
-                    success: false
-                    errorKey: auth.tokens.invalidRefreshToken
-                    error: That session is no longer valid
         '403':
           description: 'HTTP 403. Possible error keys: auth.desktop.originNotAllowed.'
           content:
@@ -4200,6 +4217,7 @@ paths:
               examples:
                 auth_desktop_originNotAllowed:
                   summary: auth.desktop.originNotAllowed
+                  description: Origin is not absent or one of the allowed Tauri origins.
                   value:
                     success: false
                     errorKey: auth.desktop.originNotAllowed
@@ -4234,6 +4252,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: Refresh rate limit or failure cooldown was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -4248,11 +4267,12 @@ paths:
       - iam-auth
       summary: Desktop Refresh
       operationId: R007
-      description: 'For the desktop app only: rotates a refresh token taken from the OS keychain and returns the next
-        token pair in the body. Requests from other origins return 403. Organization-staff responses include current
-        mustChangePassword. Refresh does not bypass the initial-password gate or restore a revoked session.'
+      description: Refreshes a desktop-held token pair and returns the next pair in the response body.
+        Requests with a non-native Origin return 403; omitted Origin and the two Tauri origins are accepted.
+        Organization-staff responses include mustChangePassword. Refresh does not bypass that gate or restore a revoked session.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '200':
           description: Desktop Refresh succeeded.
@@ -4324,24 +4344,28 @@ paths:
               examples:
                 auth_desktop_invalidRefreshToken:
                   summary: auth.desktop.invalidRefreshToken
+                  description: The supplied refresh token exceeds the accepted length.
                   value:
                     success: false
                     errorKey: auth.desktop.invalidRefreshToken
                     error: Invalid refresh token format
                 auth_desktop_missingRefreshToken:
                   summary: auth.desktop.missingRefreshToken
+                  description: A non-empty refreshToken is required.
                   value:
                     success: false
                     errorKey: auth.desktop.missingRefreshToken
                     error: Refresh token is required
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -4363,7 +4387,6 @@ paths:
                     type: string
                     enum:
                     - auth.refresh.invalidSession
-                    - auth.tokens.invalidRefreshToken
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -4377,16 +4400,11 @@ paths:
               examples:
                 auth_refresh_invalidSession:
                   summary: auth.refresh.invalidSession
+                  description: The session is expired, revoked, reused, or unavailable to the account.
                   value:
                     success: false
                     errorKey: auth.refresh.invalidSession
                     error: Refresh token expired or invalid
-                auth_tokens_invalidRefreshToken:
-                  summary: auth.tokens.invalidRefreshToken
-                  value:
-                    success: false
-                    errorKey: auth.tokens.invalidRefreshToken
-                    error: That session is no longer valid
         '403':
           description: 'HTTP 403. Possible error keys: auth.desktop.originNotAllowed.'
           content:
@@ -4417,6 +4435,7 @@ paths:
               examples:
                 auth_desktop_originNotAllowed:
                   summary: auth.desktop.originNotAllowed
+                  description: Origin is not absent or one of the allowed Tauri origins.
                   value:
                     success: false
                     errorKey: auth.desktop.originNotAllowed
@@ -4451,6 +4470,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: Refresh rate limit or failure cooldown was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -4474,13 +4494,13 @@ paths:
       - iam-auth
       summary: Refresh Token
       operationId: R005
-      description: Rotates the refresh session and returns a new access token. Browser clients send no body and use
-        the refresh cookie; API clients may send the refresh token in the JSON body and receive the next refresh token
-        in the response. A spent or invalid token returns 401. A browser can use the refresh cookie; the body token
-        is for the supported non-cookie transport. Organization-staff responses include current mustChangePassword.
-        Refresh does not bypass the initial-password gate or restore a revoked session.
+      description: Rotates a browser refresh-cookie session or a supported JSON refresh token and returns a new
+        access token. Cookie clients receive the next refresh cookie; JSON clients receive the next token in the body.
+        Invalid or spent sessions return 401. Organization-staff responses include mustChangePassword; refresh does not
+        bypass that gate or restore a revoked session.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '200':
           description: Refresh Token succeeded.
@@ -4551,18 +4571,21 @@ paths:
               examples:
                 auth_tokens_invalidRefreshToken:
                   summary: auth.tokens.invalidRefreshToken
+                  description: The JSON refresh token must be 64 lowercase hexadecimal characters.
                   value:
                     success: false
                     errorKey: auth.tokens.invalidRefreshToken
                     error: That session is no longer valid
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -4601,24 +4624,28 @@ paths:
               examples:
                 auth_refresh_invalidRefreshTokenCookie:
                   summary: auth.refresh.invalidRefreshTokenCookie
+                  description: The refresh cookie is present but has an invalid token format.
                   value:
                     success: false
                     errorKey: auth.refresh.invalidRefreshTokenCookie
                     error: Invalid refresh token cookie format
                 auth_refresh_invalidSession:
                   summary: auth.refresh.invalidSession
+                  description: The session is expired, revoked, reused, or unavailable to the account.
                   value:
                     success: false
                     errorKey: auth.refresh.invalidSession
                     error: Refresh token expired or invalid
                 auth_refresh_missingRefreshToken:
                   summary: auth.refresh.missingRefreshToken
+                  description: No refresh cookie was provided.
                   value:
                     success: false
                     errorKey: auth.refresh.missingRefreshToken
                     error: Missing refresh token cookie
                 auth_tokens_invalidRefreshToken:
                   summary: auth.tokens.invalidRefreshToken
+                  description: The JSON token is malformed, expired, revoked, reused, or unavailable to the account.
                   value:
                     success: false
                     errorKey: auth.tokens.invalidRefreshToken
@@ -4653,6 +4680,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: Refresh rate limit or failure cooldown was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -4676,12 +4704,13 @@ paths:
       - iam-auth
       summary: Logout
       operationId: R008
-      description: Ends a refresh session. Send no body to end the cookie session and clear the cookie, or send
-        a refresh token with scope `session` (default) or `all` to end every session for that account. Needs no
-        access token and always returns 200; already-issued access tokens stay valid until they expire. With no
-        body, the refresh cookie identifies the session; a body token is supported for non-cookie clients.
+      description: Ends a refresh session identified by the refresh cookie (no body) or a JSON refresh token.
+        JSON scope `session` (default) ends one session; `all` ends every session for that account. No access token
+        is required, and already-issued access tokens remain valid until expiry. Unknown or already-ended sessions
+        also return 200; malformed JSON bodies return 400.
       security: []
       x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
       responses:
         '200':
           description: Logout succeeded.
@@ -4743,18 +4772,21 @@ paths:
               examples:
                 auth_tokens_invalidRefreshToken:
                   summary: auth.tokens.invalidRefreshToken
+                  description: The JSON refresh token or scope is malformed.
                   value:
                     success: false
                     errorKey: auth.tokens.invalidRefreshToken
                     error: That session is no longer valid
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The request body contains an invalid, unsupported, or incorrectly formatted field.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The request body or a required body field is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -4789,6 +4821,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP logout limit was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
