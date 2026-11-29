@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited domains document every declared error and permission rule', () => 
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -295,4 +295,20 @@ test('physical orders document token boundaries, pagination and refund constrain
   assert.deepEqual(refund.properties.amount.not, { const: '0.00' });
   assert.deepEqual(refund.anyOf, [{ not: { required: ['amount'] } }, { required: ['reason'] }]);
   assert.match(readFileSync('headers.html', 'utf8'), /They are not HTTP headers/);
+});
+
+test('payment returns do not expose swallowed errors or claim payment success', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  for (const method of ['get', 'post']) {
+    const operation = spec.paths['/commerce/payments/return'][method];
+    assert.deepEqual(operation['x-permission-keys'], []);
+    assert.deepEqual(Object.keys(operation.responses).filter((status) => /^\d+$/.test(status)), ['200', '400']);
+  }
+  const notify = spec.paths['/commerce/payments/notify'].post;
+  assert.match(notify.description, /tokenization_id is retained/);
+  assert.match(notify.description, /does not prove payment success/);
+  const replay = spec.paths['/commerce/payments/outbox/{eventId}/replay'].post;
+  assert.equal(replay.parameters.find((parameter) => parameter.name === 'eventId').schema.maxLength, 128);
+  assert.deepEqual(replay.responses['429'].content['application/json'].schema.properties.errorKey.enum, ['common.rateLimited']);
+  assert.equal(spec.components.schemas.PaymentNotification.anyOf[0].oneOf[0].properties.card_type.type, 'string');
 });

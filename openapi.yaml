@@ -11118,17 +11118,54 @@ paths:
       - commerce-payments
       summary: Payment Notify
       operationId: R193
-      description: Server-to-server PA-SYS callback for one-time payments, card verification, first and renewal
-        charges, upgrade charges, and scheduled executions. The provider signature is verified before any change,
-        results are applied once even when the provider repeats a callback, and the stored card token is never kept.
-        PA-SYS form callback; provider signature is checked before applying a payment result.
+      description: >-
+        Accepts signed PA-SYS form callbacks for hosted payments, tokenization and recurring charges. Verifies the
+        signature over the received fields before state changes. Repeated results are idempotent. Stored-token
+        charge callbacks trigger provider-query reconciliation. A 200 acknowledgement may also mean duplicate,
+        unknown reference or ignored unscheduled charge; it does not prove payment success. Recurring card_token is
+        discarded; tokenization_id is retained for authorized recurring billing.
       security: []
       x-source-router: functions/commerce-payments/src/router.ts
       responses:
+        '500':
+          description: Internal failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.internalError
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: An unexpected processing or provider failure prevented completion.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: common.internalError
         '200':
           description: Payment notification acknowledged; no response body.
         '400':
-          description: 'HTTP 400. Possible error keys: payments.errors.invalidCallback.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -11157,12 +11194,15 @@ paths:
               examples:
                 payments_errors_invalidCallback:
                   summary: payments.errors.invalidCallback
+                  description: >-
+                    The form is malformed or does not match a supported callback. Duplicate field names, more than 32
+                    fields, values over 4096 characters and bodies over 64 KiB are rejected.
                   value:
                     success: false
                     errorKey: payments.errors.invalidCallback
                     error: Invalid payment provider callback.
         '401':
-          description: 'HTTP 401. Possible error keys: payments.errors.invalidCallbackSignature.'
+          description: Signature or authentication required.
           content:
             application/json:
               schema:
@@ -11191,13 +11231,13 @@ paths:
               examples:
                 payments_errors_invalidCallbackSignature:
                   summary: payments.errors.invalidCallbackSignature
+                  description: The 128-hex-character signature does not match the received fields and configured PA-SYS secret.
                   value:
                     success: false
                     errorKey: payments.errors.invalidCallbackSignature
                     error: The payment callback signature is invalid.
         '404':
-          description: 'HTTP 404. Possible error keys: payments.errors.paymentIntentNotFound, payments.errors.purchaseNotFound,
-            payments.errors.recurringScheduleNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -11228,26 +11268,31 @@ paths:
               examples:
                 payments_errors_paymentIntentNotFound:
                   summary: payments.errors.paymentIntentNotFound
+                  description: >-
+                    Recurring renewal-retry reconciliation cannot find its payment intent. Unknown hosted intent
+                    callbacks are acknowledged with 200 instead.
                   value:
                     success: false
                     errorKey: payments.errors.paymentIntentNotFound
                     error: The payment callback does not match a payment intent.
                 payments_errors_purchaseNotFound:
                   summary: payments.errors.purchaseNotFound
+                  description: A recurring result references a purchase that no longer exists.
                   value:
                     success: false
                     errorKey: payments.errors.purchaseNotFound
                     error: The purchase could not be found.
                 payments_errors_recurringScheduleNotFound:
                   summary: payments.errors.recurringScheduleNotFound
+                  description: >-
+                    A scheduled execution has no matching schedule. Unknown tokenization and reconciliation references
+                    are acknowledged with 200 instead.
                   value:
                     success: false
                     errorKey: payments.errors.recurringScheduleNotFound
                     error: The recurring schedule could not be found.
         '409':
-          description: 'HTTP 409. Possible error keys: payments.errors.callbackAmountMismatch, payments.errors.callbackCurrencyMismatch,
-            payments.errors.cardReplacementFailed, payments.errors.recurringPlanMissing, payments.errors.recurringSchedulePending,
-            payments.errors.replacementCancellationFailed.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -11268,6 +11313,7 @@ paths:
                     - payments.errors.recurringPlanMissing
                     - payments.errors.recurringSchedulePending
                     - payments.errors.replacementCancellationFailed
+                    - payments.errors.recurringScheduleReconciliationRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -11281,43 +11327,55 @@ paths:
               examples:
                 payments_errors_callbackAmountMismatch:
                   summary: payments.errors.callbackAmountMismatch
+                  description: The callback amount does not match the stored payment or scheduled charge.
                   value:
                     success: false
                     errorKey: payments.errors.callbackAmountMismatch
                     error: The payment callback amount does not match the payment intent.
                 payments_errors_callbackCurrencyMismatch:
                   summary: payments.errors.callbackCurrencyMismatch
+                  description: The callback currency does not match the stored payment or scheduled charge.
                   value:
                     success: false
                     errorKey: payments.errors.callbackCurrencyMismatch
                     error: The payment callback currency does not match the payment intent.
                 payments_errors_cardReplacementFailed:
                   summary: payments.errors.cardReplacementFailed
+                  description: The provider rejected attaching the newly verified card to the existing schedule.
                   value:
                     success: false
                     errorKey: payments.errors.cardReplacementFailed
                     error: The payment provider could not replace the stored card.
                 payments_errors_recurringPlanMissing:
                   summary: payments.errors.recurringPlanMissing
+                  description: The tokenized schedule has no saved subscription plan.
                   value:
                     success: false
                     errorKey: payments.errors.recurringPlanMissing
                     error: The recurring schedule is missing its plan.
                 payments_errors_recurringSchedulePending:
                   summary: payments.errors.recurringSchedulePending
+                  description: Required schedule or first-charge state is not yet available.
                   value:
                     success: false
                     errorKey: payments.errors.recurringSchedulePending
                     error: The recurring schedule is still being submitted to the payment provider.
                 payments_errors_replacementCancellationFailed:
                   summary: payments.errors.replacementCancellationFailed
+                  description: The preceding recurring schedule could not be confirmed cancelled during replacement.
                   value:
                     success: false
                     errorKey: payments.errors.replacementCancellationFailed
                     error: The previous recurring schedule could not be cancelled.
+                payments_errors_recurringScheduleReconciliationRequired:
+                  summary: payments.errors.recurringScheduleReconciliationRequired
+                  description: The recurring record lacks the state needed to reconcile this charge safely.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringScheduleReconciliationRequired
+                    error: payments.errors.recurringScheduleReconciliationRequired
         '503':
-          description: 'HTTP 503. Possible error keys: payments.errors.recurringCallbackNotEnabled, payments.errors.recurringNotConfigured,
-            payments.errors.recurringSetupQueueNotConfigured.'
+          description: Recurring service unavailable.
           content:
             application/json:
               schema:
@@ -11348,18 +11406,21 @@ paths:
               examples:
                 payments_errors_recurringCallbackNotEnabled:
                   summary: payments.errors.recurringCallbackNotEnabled
+                  description: Recurring callbacks are disabled in this deployment.
                   value:
                     success: false
                     errorKey: payments.errors.recurringCallbackNotEnabled
                     error: Recurring payment callbacks are not enabled yet.
                 payments_errors_recurringNotConfigured:
                   summary: payments.errors.recurringNotConfigured
+                  description: Recurring provider operations are not configured.
                   value:
                     success: false
                     errorKey: payments.errors.recurringNotConfigured
                     error: Recurring payment cancellation is not configured.
                 payments_errors_recurringSetupQueueNotConfigured:
                   summary: payments.errors.recurringSetupQueueNotConfigured
+                  description: The internal recurring-schedule worker is not configured.
                   value:
                     success: false
                     errorKey: payments.errors.recurringSetupQueueNotConfigured
@@ -11374,6 +11435,7 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/PaymentNotification'
+      x-permission-keys: []
   /commerce/payments/return:
     get:
       tags:
@@ -11381,9 +11443,10 @@ paths:
       summary: '[PUBLIC] Handle Payment Return'
       operationId: R234
       x-public: true
-      description: Browser return page after a PA-SYS payment or card verification. Takes `app` and `checkoutId`
-        query parameters and returns an HTML page that opens the PHealthOS app at `<app>://payment/return?checkoutId=...`.
-        The app should then read the checkout status; this page grants nothing.
+      description: >-
+        Returns an uncached HTML handoff to the selected desktop app. app and checkoutId select only the deep link;
+        they do not authenticate a purchase or prove payment. The app must read authoritative checkout status with
+        its own credentials. Extra query fields are ignored.
       security: []
       x-source-router: functions/commerce-payments/src/router.ts
       responses:
@@ -11394,7 +11457,7 @@ paths:
               schema:
                 type: string
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidInput.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -11423,141 +11486,11 @@ paths:
               examples:
                 common_invalidInput:
                   summary: common.invalidInput
+                  description: app or checkoutId is missing or invalid.
                   value:
                     success: false
                     errorKey: common.invalidInput
                     error: Invalid input
-        '404':
-          description: 'HTTP 404. Possible error keys: payments.errors.recurringScheduleNotFound.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - payments.errors.recurringScheduleNotFound
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                payments_errors_recurringScheduleNotFound:
-                  summary: payments.errors.recurringScheduleNotFound
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringScheduleNotFound
-                    error: The recurring schedule could not be found.
-        '409':
-          description: 'HTTP 409. Possible error keys: payments.errors.cardReplacementFailed, payments.errors.recurringPlanMissing,
-            payments.errors.recurringSchedulePending, payments.errors.replacementCancellationFailed.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - payments.errors.cardReplacementFailed
-                    - payments.errors.recurringPlanMissing
-                    - payments.errors.recurringSchedulePending
-                    - payments.errors.replacementCancellationFailed
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                payments_errors_cardReplacementFailed:
-                  summary: payments.errors.cardReplacementFailed
-                  value:
-                    success: false
-                    errorKey: payments.errors.cardReplacementFailed
-                    error: The payment provider could not replace the stored card.
-                payments_errors_recurringPlanMissing:
-                  summary: payments.errors.recurringPlanMissing
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringPlanMissing
-                    error: The recurring schedule is missing its plan.
-                payments_errors_recurringSchedulePending:
-                  summary: payments.errors.recurringSchedulePending
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringSchedulePending
-                    error: The recurring schedule is still being submitted to the payment provider.
-                payments_errors_replacementCancellationFailed:
-                  summary: payments.errors.replacementCancellationFailed
-                  value:
-                    success: false
-                    errorKey: payments.errors.replacementCancellationFailed
-                    error: The previous recurring schedule could not be cancelled.
-        '503':
-          description: 'HTTP 503. Possible error keys: payments.errors.recurringNotConfigured, payments.errors.recurringSetupQueueNotConfigured.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - payments.errors.recurringNotConfigured
-                    - payments.errors.recurringSetupQueueNotConfigured
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                payments_errors_recurringNotConfigured:
-                  summary: payments.errors.recurringNotConfigured
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringNotConfigured
-                    error: Recurring payment cancellation is not configured.
-                payments_errors_recurringSetupQueueNotConfigured:
-                  summary: payments.errors.recurringSetupQueueNotConfigured
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringSetupQueueNotConfigured
-                    error: Recurring schedule submission is not configured.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -11579,15 +11512,18 @@ paths:
           minLength: 1
           maxLength: 128
           pattern: ^[A-Za-z0-9_-]+$
+      x-permission-keys: []
     post:
       tags:
       - commerce-payments
       summary: '[PUBLIC] Handle Payment Return'
       operationId: R235
       x-public: true
-      description: PA-SYS form-POST variant of the payment return page. When the provider posts a signed card-verification
-        result, it is verified and applied before the same HTML hand-off page is returned; unsigned or unrelated
-        posts are ignored.
+      description: >-
+        Returns the same desktop handoff as GET. When recurring payments are enabled, a recognized signed
+        tokenization form is applied first. Empty, unrelated, malformed or invalidly signed forms are ignored.
+        Tokenization failures are logged without blocking the HTML response; clients must read authoritative status.
+        Extra query fields are ignored.
       security: []
       x-source-router: functions/commerce-payments/src/router.ts
       responses:
@@ -11598,7 +11534,7 @@ paths:
               schema:
                 type: string
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidInput.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -11627,141 +11563,11 @@ paths:
               examples:
                 common_invalidInput:
                   summary: common.invalidInput
+                  description: app or checkoutId is missing or invalid.
                   value:
                     success: false
                     errorKey: common.invalidInput
                     error: Invalid input
-        '404':
-          description: 'HTTP 404. Possible error keys: payments.errors.recurringScheduleNotFound.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - payments.errors.recurringScheduleNotFound
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                payments_errors_recurringScheduleNotFound:
-                  summary: payments.errors.recurringScheduleNotFound
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringScheduleNotFound
-                    error: The recurring schedule could not be found.
-        '409':
-          description: 'HTTP 409. Possible error keys: payments.errors.cardReplacementFailed, payments.errors.recurringPlanMissing,
-            payments.errors.recurringSchedulePending, payments.errors.replacementCancellationFailed.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - payments.errors.cardReplacementFailed
-                    - payments.errors.recurringPlanMissing
-                    - payments.errors.recurringSchedulePending
-                    - payments.errors.replacementCancellationFailed
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                payments_errors_cardReplacementFailed:
-                  summary: payments.errors.cardReplacementFailed
-                  value:
-                    success: false
-                    errorKey: payments.errors.cardReplacementFailed
-                    error: The payment provider could not replace the stored card.
-                payments_errors_recurringPlanMissing:
-                  summary: payments.errors.recurringPlanMissing
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringPlanMissing
-                    error: The recurring schedule is missing its plan.
-                payments_errors_recurringSchedulePending:
-                  summary: payments.errors.recurringSchedulePending
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringSchedulePending
-                    error: The recurring schedule is still being submitted to the payment provider.
-                payments_errors_replacementCancellationFailed:
-                  summary: payments.errors.replacementCancellationFailed
-                  value:
-                    success: false
-                    errorKey: payments.errors.replacementCancellationFailed
-                    error: The previous recurring schedule could not be cancelled.
-        '503':
-          description: 'HTTP 503. Possible error keys: payments.errors.recurringNotConfigured, payments.errors.recurringSetupQueueNotConfigured.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - payments.errors.recurringNotConfigured
-                    - payments.errors.recurringSetupQueueNotConfigured
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                payments_errors_recurringNotConfigured:
-                  summary: payments.errors.recurringNotConfigured
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringNotConfigured
-                    error: Recurring payment cancellation is not configured.
-                payments_errors_recurringSetupQueueNotConfigured:
-                  summary: payments.errors.recurringSetupQueueNotConfigured
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringSetupQueueNotConfigured
-                    error: Recurring schedule submission is not configured.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -11789,19 +11595,57 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               $ref: '#/components/schemas/commerce_payments_src_zodSchema_paSysRecurringSchema_ts_paSysTokenizationCallbackSchema'
+      x-permission-keys: []
   /commerce/payments/outbox/{eventId}/replay:
     post:
       tags:
       - commerce-payments
       summary: Replay Payment Outbox
       operationId: R194
-      description: Internal operation that requeues a dead-lettered payment event for delivery without changing
-        its identity or its payment effect.
+      description: >-
+        Requeues an existing dead-lettered payment event without changing its identity or payment effect. Resets
+        attempts to zero and increments replayCount. Returns 202 after saving pending delivery; dispatcher wake-up
+        failure leaves scheduled recovery responsible. Send no body or query parameters.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/commerce-payments/src/router.ts
       responses:
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The replay request limit was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: common.rateLimited
         '202':
           description: Replay Payment Outbox succeeded.
           content:
@@ -11839,7 +11683,7 @@ paths:
                     - nextAttemptAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidInput, common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -11869,18 +11713,20 @@ paths:
               examples:
                 common_invalidInput:
                   summary: common.invalidInput
+                  description: No request body or query parameters are accepted.
                   value:
                     success: false
                     errorKey: common.invalidInput
                     error: Invalid input
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: 'eventId must contain 1-128 letters, digits, colons, underscores or hyphens.'
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Signature or authentication required.
           content:
             application/json:
               schema:
@@ -11909,12 +11755,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the staff context requires a live password session.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -11944,12 +11791,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context does not hold the replay permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before replaying an event.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: common.passwordChangeRequired
         '404':
-          description: 'HTTP 404. Possible error keys: payments.errors.outboxEventNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -11978,12 +11833,13 @@ paths:
               examples:
                 payments_errors_outboxEventNotFound:
                   summary: payments.errors.outboxEventNotFound
+                  description: No payment outbox event has this eventId.
                   value:
                     success: false
                     errorKey: payments.errors.outboxEventNotFound
                     error: The payment event could not be found.
         '409':
-          description: 'HTTP 409. Possible error keys: payments.errors.outboxEventNotDeadLettered.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -12012,6 +11868,7 @@ paths:
               examples:
                 payments_errors_outboxEventNotDeadLettered:
                   summary: payments.errors.outboxEventNotDeadLettered
+                  description: The event exists but is not currently dead_letter.
                   value:
                     success: false
                     errorKey: payments.errors.outboxEventNotDeadLettered
@@ -12020,14 +11877,20 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires commerce.payment_event.replay in the verified acting context. Event IDs do not grant replay authority.
       x-permission-keys:
       - commerce.payment_event.replay
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: eventId
         in: path
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[A-Za-z0-9:_-]+$'
   /devices/camera-urls-resolve:
     post:
       tags:
@@ -81319,19 +81182,23 @@ components:
               type: string
               minLength: 1
               maxLength: 36
-            card_type: {}
+            card_type:
+              type: string
+              minLength: 1
+              maxLength: 10
+              description: Trimmed and uppercased; not limited to a fixed card-brand enum.
             card_first6:
               type: string
-              pattern: ^\d{6}$
+              pattern: '^\d{6}$'
             card_last4:
               type: string
-              pattern: ^\d{4}$
+              pattern: '^\d{4}$'
             card_expiry_month:
               type: string
-              pattern: ^\d{1,2}$
+              pattern: '^\d{1,2}$'
             card_expiry_year:
               type: string
-              pattern: ^\d{2}(?:\d{2})?$
+              pattern: '^\d{2}(?:\d{2})?$'
             issuer_country:
               type: string
               minLength: 2
@@ -81349,7 +81216,7 @@ components:
               maxLength: 32
             sign:
               type: string
-              pattern: ^[a-fA-F0-9]{128}$
+              pattern: '^[a-fA-F0-9]{128}$'
             status:
               type: string
               const: '1'
@@ -81378,19 +81245,23 @@ components:
               type: string
               minLength: 1
               maxLength: 36
-            card_type: {}
+            card_type:
+              type: string
+              minLength: 1
+              maxLength: 10
+              description: Trimmed and uppercased; not limited to a fixed card-brand enum.
             card_first6:
               type: string
-              pattern: ^\d{6}$
+              pattern: '^\d{6}$'
             card_last4:
               type: string
-              pattern: ^\d{4}$
+              pattern: '^\d{4}$'
             card_expiry_month:
               type: string
-              pattern: ^\d{1,2}$
+              pattern: '^\d{1,2}$'
             card_expiry_year:
               type: string
-              pattern: ^\d{2}(?:\d{2})?$
+              pattern: '^\d{2}(?:\d{2})?$'
             issuer_country:
               type: string
               minLength: 2
@@ -81411,7 +81282,7 @@ components:
               maxLength: 255
             sign:
               type: string
-              pattern: ^[a-fA-F0-9]{128}$
+              pattern: '^[a-fA-F0-9]{128}$'
           required:
           - merchant_reference
           - status
@@ -81445,7 +81316,7 @@ components:
             type: string
             minLength: 1
             maxLength: 24
-            pattern: ^\d+(?:\.\d+)?$
+            pattern: '^\d+(?:\.\d+)?$'
           status:
             anyOf:
             - type: string
@@ -81464,7 +81335,7 @@ components:
             maxLength: 64
           sign:
             type: string
-            pattern: ^[a-fA-F0-9]{128}$
+            pattern: '^[a-fA-F0-9]{128}$'
         required:
         - merchant_reference
         - request_reference
@@ -81492,7 +81363,7 @@ components:
             type: string
             minLength: 1
             maxLength: 24
-            pattern: ^\d+(?:\.\d+)?$
+            pattern: '^\d+(?:\.\d+)?$'
           status:
             type: string
             enum:
@@ -81502,7 +81373,7 @@ components:
             - '4'
           sign:
             type: string
-            pattern: ^[a-fA-F0-9]{128}$
+            pattern: '^[a-fA-F0-9]{128}$'
         required:
         - merchant_reference
         - request_reference
@@ -81511,6 +81382,10 @@ components:
         - status
         - sign
         additionalProperties: false
+      description: >-
+        PA-SYS form fields, not JSON. Duplicate names are rejected. Sign all received fields except sign, including
+        blanks, using sorted PHP-style form encoding and SHA-512 of encoded fields followed by the merchant secret.
+        Signature is a body field, not an X-header.
     device_src_zodSchema_cameraSchema_ts_resolveDeviceCamerasSchema:
       type: object
       properties:
@@ -85816,19 +85691,23 @@ components:
             type: string
             minLength: 1
             maxLength: 36
-          card_type: {}
+          card_type:
+            type: string
+            minLength: 1
+            maxLength: 10
+            description: Trimmed and uppercased; not limited to a fixed card-brand enum.
           card_first6:
             type: string
-            pattern: ^\d{6}$
+            pattern: '^\d{6}$'
           card_last4:
             type: string
-            pattern: ^\d{4}$
+            pattern: '^\d{4}$'
           card_expiry_month:
             type: string
-            pattern: ^\d{1,2}$
+            pattern: '^\d{1,2}$'
           card_expiry_year:
             type: string
-            pattern: ^\d{2}(?:\d{2})?$
+            pattern: '^\d{2}(?:\d{2})?$'
           issuer_country:
             type: string
             minLength: 2
@@ -85846,7 +85725,7 @@ components:
             maxLength: 32
           sign:
             type: string
-            pattern: ^[a-fA-F0-9]{128}$
+            pattern: '^[a-fA-F0-9]{128}$'
           status:
             type: string
             const: '1'
@@ -85875,19 +85754,23 @@ components:
             type: string
             minLength: 1
             maxLength: 36
-          card_type: {}
+          card_type:
+            type: string
+            minLength: 1
+            maxLength: 10
+            description: Trimmed and uppercased; not limited to a fixed card-brand enum.
           card_first6:
             type: string
-            pattern: ^\d{6}$
+            pattern: '^\d{6}$'
           card_last4:
             type: string
-            pattern: ^\d{4}$
+            pattern: '^\d{4}$'
           card_expiry_month:
             type: string
-            pattern: ^\d{1,2}$
+            pattern: '^\d{1,2}$'
           card_expiry_year:
             type: string
-            pattern: ^\d{2}(?:\d{2})?$
+            pattern: '^\d{2}(?:\d{2})?$'
           issuer_country:
             type: string
             minLength: 2
@@ -85908,12 +85791,15 @@ components:
             maxLength: 255
           sign:
             type: string
-            pattern: ^[a-fA-F0-9]{128}$
+            pattern: '^[a-fA-F0-9]{128}$'
         required:
         - merchant_reference
         - status
         - sign
         additionalProperties: false
+      description: >-
+        Recognized tokenization form only; return endpoints also accept empty or unrelated bodies and ignore them.
+        Blank values are omitted for schema validation, not signature verification.
     Response_checkoutDraftSchema:
       type: object
       properties:
