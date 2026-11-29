@@ -138,6 +138,7 @@ test('response array examples still show their item structure', () => {
 
 test('endpoint permission block distinguishes absence from missing documentation', () => {
   assert.match(permissionKeysContent({ 'x-permission-keys': [] }), /No IAM permission key is checked/);
+  assert.match(permissionKeysContent({ 'x-permission-keys': [], 'x-permission-rule': 'Optional bearer token for <owner>.' }), /Optional bearer token for &lt;owner&gt;/);
   assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /pet\.profile\.read/);
   assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['<script>'] }), /<script>/);
   assert.match(permissionKeysContent({}), /have not been audited/);
@@ -174,9 +175,11 @@ test('audited domains document every declared error and permission rule', () => 
       counts[domain]++;
       assert.ok(Array.isArray(operation['x-permission-keys']), operation.operationId);
       if (operation['x-permission-keys'].length) assert.ok(operation['x-permission-rule'], operation.operationId);
-      for (const response of Object.values(operation.responses)) {
+      for (const [status, raw] of Object.entries(operation.responses)) {
+        const response = raw.$ref ? spec.components.responses[raw.$ref.split('/').pop()] : raw;
         const media = response.content?.['application/json'];
         const keys = media?.schema?.properties?.errorKey?.enum;
+        if (/^[45]\d\d$/.test(status)) assert.ok(keys?.length, operation.operationId + ': HTTP ' + status);
         if (!keys) continue;
         const examples = Object.values(media.examples || {});
         assert.deepEqual(examples.map((example) => example.value.errorKey).sort(), keys.slice().sort(), operation.operationId);
@@ -185,6 +188,22 @@ test('audited domains document every declared error and permission rule', () => 
     }
   }
   assert.deepEqual(counts, expectedCounts);
+});
+
+test('request header guide covers custom endpoint headers', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const guide = readFileSync('headers.html', 'utf8').toLowerCase();
+  const headers = Object.values(spec.components.securitySchemes).filter((scheme) => scheme.in === 'header');
+  for (const methods of Object.values(spec.paths)) {
+    for (const operation of Object.values(methods)) {
+      for (const raw of operation.parameters ?? []) {
+        const parameter = raw.$ref ? spec.components.parameters[raw.$ref.split('/').pop()] : raw;
+        if (parameter.in === 'header') headers.push(parameter);
+      }
+    }
+  }
+  const customNames = new Set(headers.map((header) => header.name.toLowerCase()).filter((name) => name.startsWith('x-')));
+  for (const name of customNames) assert.ok(guide.includes('<code>' + name), name);
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {

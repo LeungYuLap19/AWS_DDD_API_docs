@@ -27,7 +27,7 @@
     <main class="header-guide-main">
       <span class="eyebrow">Integration guide</span>
       <h1>Request headers</h1>
-      <p class="header-guide-lede">Use the exact headers listed for an endpoint. An <code>X-</code> prefix is only part of a header name; it does not make a value trusted, grant permissions, or mean every route accepts it.</p>
+        <p class="header-guide-lede">Use the headers listed for each endpoint. <code>X-</code> is a naming convention. Each endpoint defines which headers it accepts and how it validates them.</p>
       <div class="header-guide-callout">Check each endpoint's <strong>Security</strong>, header parameters, and <strong>Permission keys</strong> separately. Credentials, context selectors, permission keys, and signatures are different checks. Do not send a header just because another endpoint uses it.</div>
       <p>OpenAPI fields such as <code>x-permission-keys</code>, <code>x-permission-rule</code> and <code>x-source-router</code> describe the API. They are not HTTP headers; do not send them.</p>
 
@@ -38,7 +38,7 @@
           <table class="header-guide-table">
             <thead><tr><th>Header</th><th>When to send</th><th>What it does</th></tr></thead>
             <tbody>
-              <tr><td><code>Authorization: Bearer &lt;access-token&gt;</code></td><td>When the endpoint requires <code>bearerAuth</code>.</td><td>Authenticates the account session. It does not replace the API key or the endpoint's permission/reach checks.</td></tr>
+              <tr><td><code>Authorization: Bearer &lt;access-token&gt;</code></td><td>When the endpoint requires <code>bearerAuth</code> or documents optional sign-in.</td><td>Authenticates the account session. Send any additional credentials listed for the endpoint.</td></tr>
               <tr><td><code>x-api-key: &lt;api-key&gt;</code></td><td>When the endpoint requires <code>apiKeyAuth</code>.</td><td>Supplies the API Gateway key. It is not an account identity or an IAM permission key.</td></tr>
               <tr><td><code>x-checkout-token: &lt;checkout-token&gt;</code></td><td>Only for checkout/order operations whose Security list requires <code>checkoutToken</code>.</td><td>Proves possession of the capability issued for that checkout. Send the matching token; it does not grant access to another checkout.</td></tr>
             </tbody>
@@ -109,7 +109,7 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
       <section class="header-guide-section">
         <h2>Other headers and browser CORS</h2>
         <p><code>Idempotency-Key</code> has no <code>X-</code> prefix. Send it only where the endpoint defines it. Standard headers such as <code>Content-Type</code> and cookies also follow each operation's request contract.</p>
-        <p>Browser requests have an additional CORS preflight check. The current API template and shared CORS handler allow <code>Authorization</code>, <code>X-Request-Id</code>, <code>X-Checkout-Token</code>, <code>x-api-key</code>, and <code>Idempotency-Key</code>. They do not currently allow the acting-context, device-signature, or PHealthOS-trigger headers above; browser calls using those headers need the deployed CORS allowlist updated. Server-to-server requests are not subject to browser CORS.</p>
+        <p>Browser preflight checks the server’s CORS allowlist. The API template and shared handler allow <code>Content-Type</code>, <code>Authorization</code>, <code>X-Request-Id</code>, <code>X-Checkout-Token</code>, <code>x-api-key</code>, and <code>Idempotency-Key</code>. Use server-to-server requests for acting-context, device-signature, and PHealthOS trigger headers unless the deployment permits them in browser preflight.</p>
       </section>
     </main>
   </body>

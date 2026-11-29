@@ -4,16 +4,12 @@ openapi: 3.1.0
 info:
   title: PetPetClub API
   version: 2026-11-29.2
-  description: The API documents 255 implemented HTTP operations. Printing-photo upload and response additions are
-    preview-deployed on 2026-11-24; paid guest/user order and private PTag photo reads passed live verification. Paths, gateway credentials, request validation, and permission keys are checked against
-    current source. Deferred and preview/smoke routes are omitted. Success responses document handler payload fields.
-    Each documented HTTP error status lists the stable errorKey values emitted by the reachable handler and validation
-    branches; error text is localized. Gateway-generated responses and upstream provider JSON may have their own
-    contracts. Operations marked [PUBLIC] and x-public=true require no account access token or API key. Request
-    credentials such as login passwords or OTPs, validation, and abuse controls still apply. Routes using refresh
-    sessions, checkout/provisioning tokens, or device/provider/worker signatures are not marked public merely because
-    they do not use a bearer JWT. JSON request examples are checked against Lambda input validators; replace sample
-    IDs, tokens, codes and catalog selections before sending requests. Examples do not prove authorization or resource existence.
+  description: >-
+    Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
+    permission keys, and response payloads. Handler errors use stable errorKey values and localized messages.
+    API Gateway and upstream providers can return different payloads. Public operations require neither an
+    account access token nor an API key. Other route-specific checks still apply. Replace sample IDs, tokens,
+    codes, and catalog selections with values from your environment before sending a request.
 servers:
 - url: https://{apiId}.execute-api.{region}.amazonaws.com/{stage}
   description: Set these variables to the deployed API Gateway stage.
@@ -6963,6 +6959,7 @@ paths:
       - commerce-orders
       summary: Attach immutable printing photo to checkout unit
       operationId: uploadCheckoutUnitPhoto
+      x-source-router: functions/commerce-orders/src/router.ts
       description: >-
         Uploads one photo for a unit returned by the quote. Requires the matching checkout token and an unexpired,
         unconsumed quote. JPEG, PNG, GIF or WebP is detected by bytes; limits are 4 MiB per file and 4 MiB plus 64
@@ -7927,7 +7924,7 @@ paths:
                     errorKey: common.rateLimited
                     error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.create
@@ -8194,7 +8191,7 @@ paths:
                     errorKey: common.rateLimited
                     error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.read
@@ -8525,7 +8522,7 @@ paths:
                     errorKey: common.rateLimited
                     error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.update
@@ -8765,7 +8762,7 @@ paths:
                     errorKey: common.rateLimited
                     error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.delete
@@ -66240,7 +66237,7 @@ paths:
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
   /subscriptions/payments:
     get:
       tags:
@@ -66507,7 +66504,7 @@ paths:
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
       x-permission-keys:
         - subscription.payment.list
         - subscription.payment.list_all
@@ -67404,7 +67401,7 @@ paths:
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '500':
-          $ref: '#/components/responses/ServerError'
+          $ref: '#/components/responses/InternalError'
       x-permission-keys:
         - subscription.plan.read
       parameters:
@@ -94306,8 +94303,7 @@ components:
     CheckoutQuotedUnit:
       type: object
       additionalProperties: false
-      description: Server-expanded purchased unit; unitIndex is zero-based across the complete quote, not per line.
-        Preview-deployed 2026-11-24.
+      description: Server-expanded purchased unit. unitIndex is zero-based across the complete quote.
       x-implementation-status: deployed
       properties:
         unitIndex:
@@ -94350,7 +94346,7 @@ components:
       additionalProperties: false
       description: Purchased unit joined to its issued PTag and immutable printing photo by exact orderId + unitIndex.
         Legacy units require an exact migrated order/PTag pair; unknown item indexes and variant options are null.
-        This projection never invents current pricing or quote items. Preview-deployed 2026-11-24.
+        Returned units use the stored order and PTag data.
       x-implementation-status: deployed
       properties:
         unitIndex:
@@ -94449,4 +94445,24 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
     ServerError:
-      description: Server or upstream failure.
+      description: Unexpected server or upstream failure. API Gateway may return its own response format.
+    InternalError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [common.internalError] }
+              error: { type: string, description: Localized error message. }
+              requestId: { type: string }
+          examples:
+            common_internalError:
+              summary: common.internalError
+              description: The API handler failed unexpectedly. Use requestId when reporting the error.
+              value:
+                success: false
+                errorKey: common.internalError
+                error: Something went wrong. Please try again later.

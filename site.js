@@ -304,8 +304,8 @@
   const permissionKeysContent = (operation) => {
     const keys = operation['x-permission-keys'];
     if (!Array.isArray(keys)) return '<p class="permission-empty">Permission keys have not been audited for this endpoint.</p>';
-    if (!keys.length) return '<p class="permission-empty">No IAM permission key is checked. Endpoint credentials and other authorization checks may still apply.</p>';
     const rule = operation['x-permission-rule'];
+    if (!keys.length) return `<p class="permission-empty">${escape(rule || 'No IAM permission key is checked. Endpoint credentials and other authorization checks may still apply.')}</p>`;
     return `${rule ? `<p class="section-help">${escape(rule)}</p>` : ''}<ul class="permission-key-list">${keys.map((key) => `<li><code>${escape(key)}</code></li>`).join('')}</ul>`;
   };
   const renderOperation = () => {
