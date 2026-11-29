@@ -164,7 +164,7 @@ test('audited domains document every declared error and permission rule', () => 
     'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
-    'pet-recovery': 6,
+    'pet-recovery': 6, ptag: 9,
   };
   const counts = Object.fromEntries(Object.keys(expectedCounts).map(tag => [tag, 0]));
   for (const methods of Object.values(spec.paths)) {

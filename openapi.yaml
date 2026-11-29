@@ -43310,87 +43310,220 @@ paths:
       summary: '[PUBLIC] Submit PTag location report'
       operationId: createPtagLocationReport
       x-public: true
-      tags: [ptag]
+      tags:
+      - ptag
       x-source-router: functions/ptag/src/router.ts
-      description: Public submission, not proof of a physical scan. Resolve an active assigned tag
-        and pet server-side. Commit report and notification signal atomically. The body accepts only
-        mapUrl. Each accepted request creates a new report. Limit 20 per IP per 5 minutes and 3 per
-        tag per 10 minutes. Receipt time is server-generated. WhatsApp/email delivery is asynchronous;
-        this response does not confirm delivery. No client-selected recipient or delivery channel.
+      description: >-
+        Records a map URL against the pet currently assigned to an active tag. Each accepted submission creates a
+        report and queues a notification. The server supplies receivedAt.
       security: []
       parameters:
       - name: tagCode
         in: path
         required: true
-        schema: {type: string}
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+        description: Public scan code. The API trims whitespace and converts letters to uppercase.
       requestBody:
         required: true
         content:
           application/json:
             example:
-              mapUrl: https://www.google.com/maps?q=22.3,114.1
+              mapUrl: 'https://www.google.com/maps?q=22.3,114.1'
             schema:
               type: object
               additionalProperties: false
-              required: [mapUrl]
+              required:
+              - mapUrl
               properties:
                 mapUrl:
                   type: string
                   format: uri
                   maxLength: 2048
-                  description: HTTPS Google Maps URL. Allow google.com/www.google.com under /maps,
-                    maps.google.com at / or /maps, maps.app.goo.gl short links, and goo.gl/maps short
-                    links. Credentials, custom ports, unknown hosts, and other Google paths are rejected.
-                  example: https://www.google.com/maps?q=22.3,114.1
+                  description: >-
+                    HTTPS Google Maps URL. Allow google.com/www.google.com under /maps, maps.google.com at / or
+                    /maps, maps.app.goo.gl short links, and goo.gl/maps short links. Credentials, custom ports,
+                    unknown hosts, and other Google paths are rejected.
+                  example: 'https://www.google.com/maps?q=22.3,114.1'
       responses:
         '201':
-          description: Report accepted; delivery is asynchronous.
+          description: Report created. Notification delivery runs asynchronously.
           content:
             application/json:
               schema:
                 allOf:
                 - $ref: '#/components/schemas/SuccessEnvelope'
                 - type: object
-                  required: [data]
+                  required:
+                  - data
                   properties:
                     data:
                       type: object
-                      required: [reportId, receivedAt]
+                      required:
+                      - reportId
+                      - receivedAt
                       properties:
-                        reportId: {type: string}
-                        receivedAt: {type: string, format: date-time}
+                        reportId:
+                          type: string
+                          pattern: '^[0-9a-fA-F]{24}$'
+                        receivedAt:
+                          type: string
+                          format: date-time
         '400':
-          description: 'Invalid path, body, or query. Common keys include common.invalidPathParam, common.invalidBodyParams, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidBodyParams
+                    - common.invalidPathParam
+                    - common.invalidQueryParams
+                    - common.missingBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'Supply only mapUrl, using a supported HTTPS Google Maps URL.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: 'Use a public tag code of 1 to 64 letters, digits, underscores, or hyphens.'
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: The required JSON body is missing.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
         '404':
-          description: 'Active assigned tag/pet or requested report/pet missing (common.notFound).'
+          description: Not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: The code has no active assigned tag with a non-deleted pet.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
         '429':
-          description: 'Rate limit exceeded (common.rateLimited).'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The limit is 20 submissions per IP per five minutes and three per tag per ten minutes.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
+      x-request-schema-source: functions/ptag/src/zodSchema/ptagSchemas.ts#createLocationReportBodySchema
   /pets/{petId}/ptag-location-reports:
     get:
       summary: List pet PTag location reports
       operationId: listPtagLocationReports
-      tags: [ptag]
+      tags:
+      - ptag
       x-source-router: functions/ptag/src/router.ts
-      description: Requires commerce.ptag_location_report.list with current ownership of the stored
-        pet or explicit internal commerce.ptag_location_report.list_any. Current owners may read
-        that pet's history. Former ownership, tag purchase, and later tag assignment grant no access.
-        Location URLs are sensitive. Unknown query parameters are rejected.
+      description: >-
+        Lists location reports recorded for this pet, including reports from former tag assignments. Filter by
+        inclusive receivedAt bounds.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -43400,28 +43533,47 @@ paths:
         schema:
           type: string
           format: date-time
+        description: Inclusive receipt timestamp. Include a timezone offset or Z.
       - name: receivedAtTo
         in: query
         schema:
           type: string
           format: date-time
+        description: Inclusive receipt timestamp. Include a timezone offset or Z.
       - name: petId
         in: path
         required: true
-        schema: {type: string}
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
-        schema: {type: integer, minimum: 1, maximum: 1000, default: 1}
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
-        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: sortOrder
         in: query
         description: Orders by receivedAt and then report ID.
-        schema: {type: string, enum: [asc, desc], default: desc}
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       responses:
         '200':
-          description: Report history retrieved.
+          description: Location reports and pagination.
           content:
             application/json:
               schema:
@@ -43448,8 +43600,9 @@ paths:
                               properties:
                                 display:
                                   type: object
-                                  description: List-only reference labels; null for missing, hard-deleted, closed or unavailable
-                                    references. Stored IDs remain unchanged. No contact fields.
+                                  description: >-
+                                    List-only reference labels; null for missing, hard-deleted, closed or
+                                    unavailable references. Stored IDs remain unchanged. No contact fields.
                                   required:
                                   - petName
                                   - tagCode
@@ -43480,49 +43633,224 @@ paths:
                             totalPages:
                               type: integer
         '400':
-          description: 'Invalid path, body, or query. Common keys include common.invalidPathParam, common.invalidBodyParams, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidPathParam
+                    - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: >-
+                    Pagination, sorting, or receipt timestamps are invalid, the range is reversed, or an
+                    unsupported parameter was supplied.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
         '401':
-          description: 'Authentication required.'
+          description: Authentication required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
         '403':
-          description: 'IAM or current ownership denied (common.forbidden).'
+          description: Access denied.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: The acting context lacks the required permission or resource reach.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'Active assigned tag/pet or requested report/pet missing (common.notFound).'
+          description: Not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: The pet does not exist.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
         '429':
-          description: 'Rate limit exceeded (common.rateLimited).'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-keys:
+      - commerce.ptag_location_report.list_any
+      - commerce.ptag_location_report.list
+      x-permission-rule: >-
+        Requires commerce.ptag_location_report.list_any, or commerce.ptag_location_report.list with current
+        ownership of the pet.
   /ptag-location-reports/{reportId}:
     get:
       summary: Read PTag location report
       operationId: readPtagLocationReport
-      tags: [ptag]
+      tags:
+      - ptag
       x-source-router: functions/ptag/src/router.ts
-      description: Requires commerce.ptag_location_report.read with current ownership of the stored
-        pet or explicit internal commerce.ptag_location_report.read_any. Current owners may read
-        that pet's history. Former ownership, tag purchase, and later tag assignment grant no access.
-        Location URLs are sensitive. Unknown query parameters are rejected.
+      description: >-
+        Reads the map URL, receipt time, and recorded pet and tag IDs for one report. Reach follows current
+        ownership of the recorded pet.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -43530,58 +43858,237 @@ paths:
       - name: reportId
         in: path
         required: true
-        schema: {type: string}
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       responses:
         '200':
-          description: Report history retrieved.
+          description: Location report.
           content:
             application/json:
               schema:
                 allOf:
                 - $ref: '#/components/schemas/SuccessEnvelope'
                 - type: object
-                  required: [data]
+                  required:
+                  - data
                   properties:
                     data:
                       type: object
-                      required: [report]
+                      required:
+                      - report
                       properties:
                         report:
                           $ref: '#/components/schemas/PtagLocationReport'
         '400':
-          description: 'Invalid path, body, or query. Common keys include common.invalidPathParam, common.invalidBodyParams, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidPathParam
+                    - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
         '401':
-          description: 'Authentication required.'
+          description: Authentication required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
         '403':
-          description: 'IAM or current ownership denied (common.forbidden).'
+          description: Access denied.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: The acting context lacks the required permission or resource reach.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'Active assigned tag/pet or requested report/pet missing (common.notFound).'
+          description: Not found.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: The location report does not exist.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
         '429':
-          description: 'Rate limit exceeded (common.rateLimited).'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-keys:
+      - commerce.ptag_location_report.read_any
+      - commerce.ptag_location_report.read
+      x-permission-rule: >-
+        Requires commerce.ptag_location_report.read_any, or commerce.ptag_location_report.read with current
+        ownership of the pet.
   /pets/ptags/{tagCode}:
     get:
       tags:
@@ -43589,22 +44096,21 @@ paths:
       summary: '[PUBLIC] Public Lookup'
       operationId: R171
       x-public: true
-      description: 'Public lookup when someone scans a PTag: returns the public details of the pet the tag is assigned
-        to and the owner''s public `contacts`. A personal owner''s contacts are their `publicContacts` (empty unless
-        they added some); an organization owner''s are its profile phone and email. Contacts are empty when the
-        owner account or organization is not active. Login identifiers and private pet data are not returned. Public
-        PTag lookup returns an allowlisted pet projection.'
+      description: >-
+        Resolves an active public code to its assigned pet’s public profile. Contacts come from the active
+        personal owner’s public contacts or the active organization’s public phone and email.
       security: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: Public Lookup succeeded.
+          description: Public pet fields and owner contacts.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -43672,7 +44178,7 @@ paths:
                     - contacts
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -43702,18 +44208,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: 'Use a public tag code of 1 to 64 letters, digits, underscores, or hyphens.'
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -43742,12 +44250,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The code has no active assigned tag with a non-deleted pet.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -43776,10 +44285,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -43790,6 +44306,12 @@ paths:
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]{1,64}$'
+        description: Public scan code. The API trims whitespace and converts letters to uppercase.
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
   /pets/recovery-cases:
     get:
       tags:
@@ -57827,22 +58349,23 @@ paths:
       - ptag
       summary: List All Ptags
       operationId: R169
-      description: Lists paginated PTags. Without owner selectors, the internal inventory requires `commerce.ptag.list_all`.
-        With both selectors, checks `commerce.ptag.list_any` or `commerce.ptag.list` and returns only tags assigned
-        to pets currently owned by the reachable target.
+      description: >-
+        Lists inventory or tags assigned to pets currently owned by the selected owner. Filter by kind or status.
+        A reachable owner with no matching tags returns an empty page.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: List All Ptags succeeded.
+          description: Matching PTags and pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -57917,7 +58440,8 @@ paths:
                               format: date-time
                             display:
                               type: object
-                              description: List-only reference labels; null for missing, hard-deleted, closed or unavailable
+                              description: >-
+                                List-only reference labels; null for missing, hard-deleted, closed or unavailable
                                 references. Stored IDs remain unchanged. No contact fields.
                               required:
                               - petName
@@ -57968,7 +58492,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -57997,12 +58521,15 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: >-
+                    The owner selector pair is incomplete, duplicated, or invalid, or another query input fails
+                    validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -58031,12 +58558,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -58066,12 +58594,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or resource reach.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -58100,10 +58636,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -58133,21 +58676,28 @@ paths:
       - name: ownerId
         in: query
         required: false
-        description: MongoDB ObjectId for the selected personal account or organization. Supply both owner selectors
-          or omit both.
+        description: >-
+          MongoDB ObjectId for the selected personal account or organization. Supply both owner selectors or omit
+          both.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: status
         in: query
         required: false
@@ -58167,31 +58717,35 @@ paths:
           enum:
           - asc
           - desc
+        description: 'Sorts by createdAt, then PTag ID.'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Without owner selectors, requires commerce.ptag.list_all. With both selectors, requires
+        commerce.ptag.list_any for any owner, or commerce.ptag.list for the matching acting owner.
   /ptags/{ptagId}:
     get:
       tags:
       - ptag
       summary: Read Ptag
       operationId: R170
-      description: 'Returns one PTag''s metadata and assignment. The owner of the assigned pet may read it; internal
-        callers may read any tag. Preview-deployed; optional ptag.printingPhoto resolves through
-        stored orderId + unitIndex. Independently require linked-order commerce.order.read with buyer Reach or commerce.order.read_any,
-        after ordinary PTag authorization. Omit the field when order access is denied; return null for an absent usable
-        photo/link. Pet ownership and PTag read_any alone do not grant the image. Photo is immutable; expiresAt applies
-        only to its signed URL.'
+      description: >-
+        Reads one PTag’s metadata and assignment. printingPhoto is omitted if linked-order access is denied. It is
+        null for no order link or no usable photo on an authorized order.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: Read Ptag succeeded.
+          description: PTag metadata and optional printing photo.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -58268,8 +58822,9 @@ paths:
                             - type: 'null'
                             readOnly: true
                             x-implementation-status: deployed
-                            description: Optional, independently order-authorized field. Omitted on denied order access;
-                              null when there is no usable photo/link. No write endpoint can modify or remove it.
+                            description: >-
+                              Optional immutable printing photo. expiresAt applies to the signed URL. Denied
+                              linked-order access omits this field.
                         required:
                         - ptagId
                         - tagCode
@@ -58288,7 +58843,7 @@ paths:
                     - ptag
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -58318,18 +58873,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -58358,12 +58915,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -58393,12 +58951,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or resource reach.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -58427,12 +58993,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The PTag does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -58461,10 +59028,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -58472,37 +59046,47 @@ paths:
       x-permission-keys:
       - commerce.ptag.read_any
       - commerce.ptag.read
+      - commerce.order.read_any
+      - commerce.order.read
       parameters:
       - name: ptagId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       x-printing-photo-implementation-status: deployed
       x-printing-photo-permission-keys:
       - commerce.order.read_any
       - commerce.order.read
+      x-permission-rule: >-
+        Requires commerce.ptag.read_any, or commerce.ptag.read with current ownership of the assigned pet. For a
+        linked printing photo, also requires commerce.order.read_any, or commerce.order.read with the linked
+        order’s buyer identity.
     patch:
       tags:
       - ptag
       summary: Assign Ptag
       operationId: R172
-      description: Moves a PTag to another pet or clears its assignment, with `petId` and the current `expectedRevision`.
-        The caller must own both the current and the destination pet; an internal caller may cross owners. An unassigned
-        tag cannot be linked here, and the destination pet must not be deleted.
+      description: >-
+        Assigns, moves, or clears an active or suspended PTag using its current revision. Send petId null to clear
+        an assignment.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: Assign Ptag succeeded.
+          description: PTag assignment updated.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -58591,8 +59175,7 @@ paths:
                     - ptag
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -58624,30 +59207,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -58676,12 +59263,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -58711,12 +59299,22 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: >-
+                    The acting context lacks write reach, or first assignment fails the linked-order buyer or
+                    destination ownership check.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -58745,12 +59343,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The tag or an involved pet is missing, or the destination pet was deleted.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -58779,12 +59378,15 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: >-
+                    The revision or status prevents the change, the assignment is unchanged, or the destination
+                    already has an active tag and this tag is active.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -58813,10 +59415,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -58840,27 +59449,35 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires commerce.ptag.update_any or commerce.ptag.update. For an assigned tag, the scoped key requires
+        current ownership of its pet and any destination pet. First assignment requires personal context,
+        ownership of the linked order, and current ownership of the destination pet. The order must be paid,
+        shipped, delivered, fulfilled, partially_refunded, or refunded.
   /ptags/{ptagId}/retire:
     post:
       tags:
       - ptag
       summary: Retire Ptag
       operationId: R174
-      description: Internal operation that permanently retires a PTag in provisioning, active, or suspended state.
-        There is no reactivation route.
+      description: 'Permanently retires a provisioning, active, or suspended PTag at its current revision.'
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: Retire Ptag succeeded.
+          description: PTag retired.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -58949,8 +59566,7 @@ paths:
                     - ptag
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -58982,30 +59598,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -59034,12 +59654,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -59069,12 +59690,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or resource reach.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -59103,12 +59732,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The PTag does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -59137,12 +59767,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The revision is stale or the tag is ineligible for this transition.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -59171,10 +59802,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -59196,26 +59834,31 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires commerce.ptag.retire_any.
   /ptags/{ptagId}/suspend:
     post:
       tags:
       - ptag
       summary: Suspend Ptag
       operationId: R173
-      description: Internal operation that suspends an active PTag. The code and assignment are kept.
+      description: Suspends an active PTag at its current revision. Its public code and assignment remain stored.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: Suspend Ptag succeeded.
+          description: PTag suspended.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -59304,8 +59947,7 @@ paths:
                     - ptag
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -59337,30 +59979,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -59389,12 +60035,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -59424,12 +60071,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or resource reach.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -59458,12 +60113,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The PTag does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -59492,12 +60148,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The revision is stale or the tag is ineligible for this transition.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -59526,10 +60183,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -59551,6 +60215,10 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires commerce.ptag.suspend_any.
   /records/blood-tests/{recordId}:
     patch:
       tags:
@@ -88517,11 +89185,14 @@ components:
       properties:
         expectedRevision:
           type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          pattern: '^(0|[1-9]\d{0,18})$'
+          description: Current revision as a decimal string from 0 through 9223372036854775807.
         petId:
           anyOf:
           - type: string
+            pattern: '^[0-9a-fA-F]{24}$'
           - type: 'null'
+          description: 'Destination pet ID, or null to clear the current assignment.'
       required:
       - expectedRevision
       - petId
@@ -88531,7 +89202,8 @@ components:
       properties:
         expectedRevision:
           type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          pattern: '^(0|[1-9]\d{0,18})$'
+          description: Current revision as a decimal string from 0 through 9223372036854775807.
       required:
       - expectedRevision
       additionalProperties: false
@@ -91233,9 +91905,15 @@ components:
       type: object
       properties:
         page:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
         limit:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
         status:
           type: string
           enum:
@@ -91249,10 +91927,11 @@ components:
           enum:
           - asc
           - desc
-      required:
-      - page
-      - limit
-      - sortOrder
+        kind:
+          type: string
+          enum:
+          - ptag
+          - ptag_air
       additionalProperties: false
     commerce_orders_src_zodSchema_orderReadContractSchema_ts_userOrderListOptionsSchema:
       type: object
@@ -93432,7 +94111,7 @@ components:
     OrderPrintingPhoto:
       type: object
       additionalProperties: false
-      description: Immutable printing attachment. URL expiry does not expire or delete the image. Implemented locally; deployment/live verification pending.
+      description: Immutable printing attachment with an expiring signed URL.
       x-implementation-status: deployed
       properties:
         assetId:
