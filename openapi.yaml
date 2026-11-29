@@ -19278,9 +19278,9 @@ paths:
       - logistics
       summary: '[PUBLIC] Get Area'
       operationId: R196
-      description: 'Looks up SF Express service areas. The provider response is returned as is. Public address lookup:
-        no JWT or API key. Provider token is optional; the server obtains an omitted token without returning credentials.
-        IP limit: 30 requests per five minutes.'
+      description: >-
+        Public SF area lookup. Results are returned in data.areaList. Omit the body or token to use a
+        server-obtained token. Limit is 30 requests per IP per five minutes.
       security: []
       x-source-router: functions/logistics/src/router.ts
       responses:
@@ -19304,13 +19304,13 @@ paths:
                     type: object
                     properties:
                       areaList:
-                        description: Provider-defined JSON value returned by SF Express; this API does not validate
-                          its fields.
+                        description: >-
+                          Provider-defined JSON value returned by SF Express; this API does not validate its
+                          fields.
                     additionalProperties: true
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams,
-            logistics.validation.tokenRequired.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -19327,7 +19327,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidQueryParams
-                    - common.missingBodyParams
                     - logistics.validation.tokenRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -19342,30 +19341,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
                 logistics_validation_tokenRequired:
                   summary: logistics.validation.tokenRequired
+                  description: 'If supplied, token must be a nonempty SF address token of at most 2048 characters.'
                   value:
                     success: false
                     errorKey: logistics.validation.tokenRequired
                     error: Token is required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -19394,12 +19390,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '502':
-          description: 'HTTP 502. Possible error keys: logistics.invalidSfResponse, logistics.sfApiError.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -19429,12 +19426,14 @@ paths:
               examples:
                 logistics_invalidSfResponse:
                   summary: logistics.invalidSfResponse
+                  description: SF returned no lookup data.
                   value:
                     success: false
                     errorKey: logistics.invalidSfResponse
                     error: Invalid response from SF API
                 logistics_sfApiError:
                   summary: logistics.sfApiError
+                  description: 'The SF address request failed, including token acquisition or rejection.'
                   value:
                     success: false
                     errorKey: logistics.sfApiError
@@ -19452,15 +19451,16 @@ paths:
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getAreaSchema'
       x-public: true
+      x-permission-keys: []
   /logistics/lookups/net-codes:
     post:
       tags:
       - logistics
       summary: '[PUBLIC] Get Net Code'
       operationId: R197
-      description: 'Looks up SF Express network codes. The provider response is returned as is. Public address lookup:
-        no JWT or API key. Provider token is optional; the server obtains an omitted token without returning credentials.
-        IP limit: 30 requests per five minutes.'
+      description: >-
+        Public SF network-code lookup by typeId and areaId. Results are returned in data.netCode. Omitting token
+        uses a server-obtained token. Limit is 30 requests per IP per five minutes.
       security: []
       x-source-router: functions/logistics/src/router.ts
       responses:
@@ -19484,13 +19484,13 @@ paths:
                     type: object
                     properties:
                       netCode:
-                        description: Provider-defined JSON value returned by SF Express; this API does not validate
-                          its fields.
+                        description: >-
+                          Provider-defined JSON value returned by SF Express; this API does not validate its
+                          fields.
                     additionalProperties: true
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams,
-            logistics.validation.areaIdRequired, logistics.validation.tokenRequired, logistics.validation.typeIdRequired.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -19524,42 +19524,48 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 logistics_validation_areaIdRequired:
                   summary: logistics.validation.areaIdRequired
+                  description: Use an areaId from the SF areas response.
                   value:
                     success: false
                     errorKey: logistics.validation.areaIdRequired
                     error: Area ID is required
                 logistics_validation_tokenRequired:
                   summary: logistics.validation.tokenRequired
+                  description: 'If supplied, token must be a nonempty SF address token of at most 2048 characters.'
                   value:
                     success: false
                     errorKey: logistics.validation.tokenRequired
                     error: Token is required
                 logistics_validation_typeIdRequired:
                   summary: logistics.validation.typeIdRequired
+                  description: Use a typeId from the SF areas response.
                   value:
                     success: false
                     errorKey: logistics.validation.typeIdRequired
                     error: Type ID is required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -19588,12 +19594,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '502':
-          description: 'HTTP 502. Possible error keys: logistics.invalidSfResponse, logistics.sfApiError.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -19623,12 +19630,14 @@ paths:
               examples:
                 logistics_invalidSfResponse:
                   summary: logistics.invalidSfResponse
+                  description: SF returned no lookup data.
                   value:
                     success: false
                     errorKey: logistics.invalidSfResponse
                     error: Invalid response from SF API
                 logistics_sfApiError:
                   summary: logistics.sfApiError
+                  description: 'The SF address request failed, including token acquisition or rejection.'
                   value:
                     success: false
                     errorKey: logistics.sfApiError
@@ -19647,15 +19656,17 @@ paths:
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getNetCodeSchema'
       x-public: true
+      x-permission-keys: []
   /logistics/lookups/pickup-locations:
     post:
       tags:
       - logistics
       summary: '[PUBLIC] Get Pickup Locations'
       operationId: R198
-      description: 'Looks up SF Express pickup locations. The provider response is returned as is. Public address
-        lookup: no JWT or API key. Provider token is optional; the server obtains an omitted token without returning
-        credentials. IP limit: 30 requests per five minutes.'
+      description: >-
+        Public SF pickup-address lookup. data.addresses follows the requested netCode array order; an item with no
+        provider data can be null. Omitting token uses a server-obtained token. Limit is 30 requests per IP per
+        five minutes.
       security: []
       x-source-router: functions/logistics/src/router.ts
       responses:
@@ -19679,13 +19690,13 @@ paths:
                     type: object
                     properties:
                       addresses:
-                        description: Provider-defined JSON value returned by SF Express; this API does not validate
-                          its fields.
+                        description: >-
+                          Provider-defined JSON value returned by SF Express; this API does not validate its
+                          fields.
                     additionalProperties: true
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams,
-            logistics.validation.netCodeListRequired, logistics.validation.tokenRequired.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -19718,36 +19729,41 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 logistics_validation_netCodeListRequired:
                   summary: logistics.validation.netCodeListRequired
+                  description: Supply a netCode array with 1 to 100 codes.
                   value:
                     success: false
                     errorKey: logistics.validation.netCodeListRequired
                     error: netCode must be a non-empty array
                 logistics_validation_tokenRequired:
                   summary: logistics.validation.tokenRequired
+                  description: 'If supplied, token must be a nonempty SF address token of at most 2048 characters.'
                   value:
                     success: false
                     errorKey: logistics.validation.tokenRequired
                     error: Token is required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -19776,12 +19792,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '502':
-          description: 'HTTP 502. Possible error keys: logistics.invalidSfResponse, logistics.sfApiError.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -19811,12 +19828,14 @@ paths:
               examples:
                 logistics_invalidSfResponse:
                   summary: logistics.invalidSfResponse
+                  description: SF returned no lookup data.
                   value:
                     success: false
                     errorKey: logistics.invalidSfResponse
                     error: Invalid response from SF API
                 logistics_sfApiError:
                   summary: logistics.sfApiError
+                  description: 'The SF address request failed, including token acquisition or rejection.'
                   value:
                     success: false
                     errorKey: logistics.sfApiError
@@ -19835,21 +19854,24 @@ paths:
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getPickupLocationsSchema'
       x-public: true
+      x-permission-keys: []
   /logistics/orders/{orderId}/deliver:
     post:
       tags:
       - logistics
       summary: Deliver Order
       operationId: R200
-      description: 'Internal fulfillment: marks a shipped physical order as delivered with its delivery time. A
-        repeated call does not change an order that is already delivered.'
+      description: >-
+        Marks a shipped physical order delivered. Omit deliveredAt to use server time; otherwise send UTC, no
+        earlier than shippedAt and no more than five minutes ahead. A repeat with the same key returns the
+        original delivery time; another key returns 409.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/logistics/src/router.ts
       responses:
         '200':
-          description: Deliver Order succeeded.
+          description: Delivery recorded or returned from the original request with this key.
           content:
             application/json:
               schema:
@@ -19868,8 +19890,7 @@ paths:
                     $ref: '#/components/schemas/Response_deliverOrderDataSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -19901,30 +19922,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -19953,12 +19978,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -19988,12 +20014,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: logistics.orderNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -20022,13 +20056,13 @@ paths:
               examples:
                 logistics_orderNotFound:
                   summary: logistics.orderNotFound
+                  description: No physical order exists with this ID.
                   value:
                     success: false
                     errorKey: logistics.orderNotFound
                     error: Order not found
         '409':
-          description: 'HTTP 409. Possible error keys: logistics.invalidShipmentState, logistics.orderAlreadyDelivered,
-            logistics.orderNotReadyToDeliver.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -20059,24 +20093,29 @@ paths:
               examples:
                 logistics_invalidShipmentState:
                   summary: logistics.invalidShipmentState
+                  description: >-
+                    Stored shipment or delivery fields are incomplete, or deliveredAt falls outside the allowed
+                    time window.
                   value:
                     success: false
                     errorKey: logistics.invalidShipmentState
                     error: The stored shipment state is incomplete
                 logistics_orderAlreadyDelivered:
                   summary: logistics.orderAlreadyDelivered
+                  description: A different key already confirmed this delivery.
                   value:
                     success: false
                     errorKey: logistics.orderAlreadyDelivered
                     error: This order is already marked as delivered
                 logistics_orderNotReadyToDeliver:
                   summary: logistics.orderNotReadyToDeliver
+                  description: The order is no longer in the shipped state.
                   value:
                     success: false
                     errorKey: logistics.orderNotReadyToDeliver
                     error: Only a shipped order can be marked as delivered
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -20105,6 +20144,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -20130,22 +20170,28 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: 'Requires logistics.shipment.deliver_any; Reach allows any physical order, including guest orders.'
   /logistics/orders/{orderId}/ship:
     post:
       tags:
       - logistics
       summary: Ship Order
       operationId: R199
-      description: 'Internal fulfillment: creates the SF Express shipment and label for a paid physical order and
-        marks it shipped. Order state and idempotency are checked, so a repeated call does not create a second shipment.
-        Send netCode for pickup or omit it for address delivery. Staff can use the buyer''s saved pickup code or enter a corrected code. The Lambda sets the SF attribute to Residential. After an explicit SF rejection with no waybill, correct the code and use a new idempotency key. For ambiguous failures, retry the original request.'
+      description: >-
+        Creates an SF waybill for a paid physical order, emails the PDF internally, and marks the order shipped.
+        For pickup, pass the buyer's saved netCode or a corrected code explicitly. Omit netCode for address
+        delivery. The server sets the SF attribute to Residential. Retry an uncertain result with the same body
+        and key. Change the code with a new key only after confirmed SF rejection with no waybill.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/logistics/src/router.ts
       responses:
         '200':
-          description: Existing or repeated request succeeded.
+          description: Returns an existing shipment recorded with this key.
           content:
             application/json:
               schema:
@@ -20164,7 +20210,7 @@ paths:
                     $ref: '#/components/schemas/Response_shipOrderDataSchema'
                 additionalProperties: true
         '201':
-          description: Ship Order succeeded.
+          description: 'Waybill created, label emailed, and order marked shipped.'
           content:
             application/json:
               schema:
@@ -20183,8 +20229,7 @@ paths:
                     $ref: '#/components/schemas/Response_shipOrderDataSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -20216,30 +20261,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -20268,12 +20317,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -20303,12 +20353,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: logistics.orderNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -20337,14 +20395,13 @@ paths:
               examples:
                 logistics_orderNotFound:
                   summary: logistics.orderNotFound
+                  description: No physical order exists with this ID.
                   value:
                     success: false
                     errorKey: logistics.orderNotFound
                     error: Order not found
         '409':
-          description: 'HTTP 409. Possible error keys: logistics.invalidShipmentState, logistics.orderAlreadyShipped,
-            logistics.orderNotReadyToShip, logistics.shippingIdempotencyConflict,
-            logistics.shippingInProgress.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -20377,36 +20434,43 @@ paths:
               examples:
                 logistics_invalidShipmentState:
                   summary: logistics.invalidShipmentState
+                  description: Existing shipment data is inconsistent or incomplete.
                   value:
                     success: false
                     errorKey: logistics.invalidShipmentState
                     error: The stored shipment state is incomplete
                 logistics_orderAlreadyShipped:
                   summary: logistics.orderAlreadyShipped
+                  description: A different key already shipped this order.
                   value:
                     success: false
                     errorKey: logistics.orderAlreadyShipped
                     error: This order already has a different shipping operation
                 logistics_orderNotReadyToShip:
                   summary: logistics.orderNotReadyToShip
+                  description: The order is not in the paid state.
                   value:
                     success: false
                     errorKey: logistics.orderNotReadyToShip
                     error: Only a paid order can be shipped
                 logistics_shippingIdempotencyConflict:
                   summary: logistics.shippingIdempotencyConflict
+                  description: >-
+                    The shipment attempt uses different inputs or a different key. Changes after submission
+                    require a confirmed rejection with no waybill.
                   value:
                     success: false
                     errorKey: logistics.shippingIdempotencyConflict
                     error: The idempotency key was already used with different shipping data
                 logistics_shippingInProgress:
                   summary: logistics.shippingInProgress
+                  description: Another request holds the shipment or label lease; retry with the original key and input.
                   value:
                     success: false
                     errorKey: logistics.shippingInProgress
                     error: This shipping operation is already in progress
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -20435,12 +20499,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '500':
-          description: 'HTTP 500. Possible error keys: common.internalError.'
+          description: Internal failure.
           content:
             application/json:
               schema:
@@ -20469,13 +20534,13 @@ paths:
               examples:
                 common_internalError:
                   summary: common.internalError
+                  description: An internal or upstream failure prevented completion.
                   value:
                     success: false
                     errorKey: common.internalError
                     error: Something went wrong. Please try again later.
         '502':
-          description: 'HTTP 502. Possible error keys: logistics.invalidSfResponse, logistics.missingPrintFile,
-            logistics.missingWaybill, logistics.sfApiError, logistics.waybillDeliveryFailed.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -20490,11 +20555,7 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - logistics.invalidSfResponse
-                    - logistics.missingPrintFile
-                    - logistics.missingWaybill
-                    - logistics.sfApiError
-                    - logistics.waybillDeliveryFailed
+                    - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -20506,37 +20567,15 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                logistics_invalidSfResponse:
-                  summary: logistics.invalidSfResponse
+                common_internalError:
+                  summary: common.internalError
+                  description: >-
+                    Waybill creation, provider response processing, or PDF generation or delivery failed. Retry
+                    with the original key and input unless SF confirmed rejection with no waybill.
                   value:
                     success: false
-                    errorKey: logistics.invalidSfResponse
-                    error: Invalid response from SF API
-                logistics_missingPrintFile:
-                  summary: logistics.missingPrintFile
-                  value:
-                    success: false
-                    errorKey: logistics.missingPrintFile
-                    error: No print file returned from SF API
-                logistics_missingWaybill:
-                  summary: logistics.missingWaybill
-                  value:
-                    success: false
-                    errorKey: logistics.missingWaybill
-                    error: No waybill returned from SF API
-                logistics_sfApiError:
-                  summary: logistics.sfApiError
-                  value:
-                    success: false
-                    errorKey: logistics.sfApiError
-                    error: SF API request failed
-                logistics_waybillDeliveryFailed:
-                  summary: logistics.waybillDeliveryFailed
-                  value:
-                    success: false
-                    errorKey: logistics.waybillDeliveryFailed
-                    error: The waybill was created, but its PDF could not be delivered. Retry with the same idempotency
-                      key
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -20549,11 +20588,11 @@ paths:
           application/json:
             examples:
               standard:
-                summary: Standard request
+                summary: Address delivery
                 value:
                   idempotencyKey: example
               alternative:
-                summary: Staff pickup-code correction
+                summary: Pickup using the saved or corrected code
                 value:
                   idempotencyKey: example
                   netCode: EXAMPLE_PICKUP_CODE
@@ -20566,13 +20605,19 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: 'Requires logistics.shipment.ship_any; Reach allows any physical order, including guest orders.'
   /logistics/tokens:
     post:
       tags:
       - logistics
       summary: Get Token
       operationId: R195
-      description: Returns an SF Express access token for the logistics tools.
+      description: >-
+        Issues an SF address-lookup bearer token in data.bearerToken. Omit the body or send {}. Public lookups can
+        obtain a token server-side.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -20598,12 +20643,13 @@ paths:
                     type: object
                     properties:
                       bearerToken:
-                        description: Provider-defined JSON value returned by SF Express; this API does not validate
-                          its fields.
+                        description: >-
+                          Provider-defined JSON value returned by SF Express; this API does not validate its
+                          fields.
                     additionalProperties: true
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -20620,7 +20666,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidQueryParams
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -20634,24 +20679,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -20680,12 +20721,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -20715,12 +20757,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -20749,12 +20799,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '502':
-          description: 'HTTP 502. Possible error keys: logistics.invalidSfResponse, logistics.sfApiError.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -20784,12 +20835,14 @@ paths:
               examples:
                 logistics_invalidSfResponse:
                   summary: logistics.invalidSfResponse
+                  description: SF returned no lookup data.
                   value:
                     success: false
                     errorKey: logistics.invalidSfResponse
                     error: Invalid response from SF API
                 logistics_sfApiError:
                   summary: logistics.sfApiError
+                  description: 'The SF address request failed, including token acquisition or rejection.'
                   value:
                     success: false
                     errorKey: logistics.sfApiError
@@ -20807,6 +20860,10 @@ paths:
             example: {}
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getTokenSchema'
+      x-permission-rule: Requires logistics.provider_token.issue in the acting context.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /notifications/system/outbox/{outboxId}/trigger:
     post:
       tags:

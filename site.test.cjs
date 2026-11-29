@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0, logistics: 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited domains document every declared error and permission rule', () => 
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -331,4 +331,21 @@ test('subscription contracts distinguish scope, checkout outcomes and catalog re
   assert.deepEqual(spec.paths['/subscriptions/promo-codes'].get.parameters.find(parameter => parameter.name === 'active').schema, { type: 'string', enum: ['true', 'false'] });
   const checkout = spec.paths['/users/{userId}/subscriptions/checkouts/{merchantReference}'].get;
   assert.equal(checkout.parameters.find(parameter => parameter.name === 'merchantReference').schema.maxLength, 36);
+});
+
+test('logistics distinguishes lookup errors from shipment failures and preserves pickup correction', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  for (const lookup of ['areas', 'net-codes', 'pickup-locations']) {
+    const operation = spec.paths['/logistics/lookups/' + lookup].post;
+    assert.deepEqual(operation['x-permission-keys'], []);
+    assert.deepEqual(operation.responses['502'].content['application/json'].schema.properties.errorKey.enum, ['logistics.invalidSfResponse', 'logistics.sfApiError']);
+  }
+  const shipment = spec.paths['/logistics/orders/{orderId}/ship'].post;
+  const schema = spec.components.schemas.logistics_src_zodSchema_logisticsSchema_ts_shipOrderSchema;
+  assert.deepEqual(Object.keys(schema.properties), ['idempotencyKey', 'netCode']);
+  assert.deepEqual(schema.required, ['idempotencyKey']);
+  assert.match(shipment.description, /pass the buyer's saved netCode or a corrected code explicitly/);
+  assert.deepEqual(shipment.responses['502'].content['application/json'].schema.properties.errorKey.enum, ['common.internalError']);
+  const delivery = spec.paths['/logistics/orders/{orderId}/deliver'].post;
+  assert.match(delivery.description, /no more than five minutes ahead/);
 });
