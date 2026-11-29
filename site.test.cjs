@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0, logistics: 0, 'device-provisioning': 0, 'device-account': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0, logistics: 0, 'device-provisioning': 0, 'device-account': 0, device: 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited domains document every declared error and permission rule', () => 
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6, 'device-provisioning': 3, 'device-account': 3 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6, 'device-provisioning': 3, 'device-account': 3, device: 8 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -362,4 +362,16 @@ test('monitoring settings expose camera selections and unlimited organization ca
   }
   const devices = spec.paths['/devices'].get;
   assert.deepEqual(devices.parameters.find(parameter => parameter.name === 'enabled').schema, { type: 'string', enum: ['true', 'false'] });
+});
+
+test('signed device routes document the conditional camera agreement separately', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const links = spec.paths['/devices/pet-camera-links'].get;
+  assert.equal(links.parameters.find(parameter => parameter.name === 'dids').required, true);
+  for (const operation of [links, ...['behavior-batch', 'clips/presign', 'clips/complete'].map(path => spec.paths['/devices/upload/' + path].post)]) {
+    assert.deepEqual(operation['x-permission-keys'], ['device.pet_camera_link.update']);
+    assert.match(operation['x-permission-rule'], /For non-owned pets/);
+  }
+  assert.deepEqual(spec.paths['/devices/heartbeat'].post['x-permission-keys'], []);
+  assert.match(spec.paths['/devices/upload/policy'].get.description, /configured maximum/);
 });

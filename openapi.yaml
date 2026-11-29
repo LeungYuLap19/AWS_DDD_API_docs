@@ -11987,20 +11987,22 @@ paths:
       - device
       summary: Resolve Camera Urls
       operationId: R147
-      description: Signed device call that returns the decrypted stream URLs of the cameras registered to this device.
-        Device HMAC signs method, path, query, body hash, and protocol headers.
+      description: >-
+        Returns stream URLs for supported cameras attached to the signing installation. Reports missing and
+        unsupported camera DIDs separately. Cameras without a stream URL return null.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Resolve Camera Urls succeeded.
+          description: Camera URLs resolved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -12052,7 +12054,7 @@ paths:
                     - unsupportedCameraIds
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -12082,19 +12084,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -12126,30 +12129,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -12178,12 +12185,13 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -12212,10 +12220,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -12236,26 +12251,30 @@ paths:
       - $ref: '#/components/parameters/x-timestamp'
       - $ref: '#/components/parameters/x-nonce'
       - $ref: '#/components/parameters/x-signature'
+      x-permission-keys: []
+      x-permission-rule: No human IAM key is checked. The signed device and its current owner determine access.
   /devices/heartbeat:
     post:
       tags:
       - device
       summary: Device Heartbeat
       operationId: R146
-      description: Signed device call that reports that the device is online and records when it was last seen.
-        Device HMAC signs method, path, query, body hash, and protocol headers.
+      description: >-
+        Updates lastSeenAt and returns enabled plus entitlementVersion. Use a changed version to refresh
+        monitoring settings.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Device Heartbeat succeeded.
+          description: Device heartbeat recorded.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -12277,8 +12296,7 @@ paths:
                     - entitlementVersion
                 additionalProperties: true
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -12310,30 +12328,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -12362,12 +12384,13 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -12396,10 +12419,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -12410,27 +12440,31 @@ paths:
       - $ref: '#/components/parameters/x-timestamp'
       - $ref: '#/components/parameters/x-nonce'
       - $ref: '#/components/parameters/x-signature'
+      x-permission-keys: []
+      x-permission-rule: No human IAM key is checked. The signed device and its current owner determine access.
   /devices/monitoring-settings:
     get:
       tags:
       - device
       summary: Get Device Monitoring
       operationId: R143
-      description: 'Signed device call that returns the owner''s monitoring settings for this device: selected cameras,
-        selected AI models, and the plan limits that apply. Device HMAC signs method, path, query, body hash, and
-        protocol headers.'
+      description: >-
+        Returns the current owner’s monitoring selections and entitlement version. Removes stale camera IDs from
+        stored preferences and lists cameras unsupported by this device separately. Organization entitlement caps
+        are unlimited.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Get Device Monitoring succeeded.
+          description: Device monitoring settings retrieved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -12473,24 +12507,41 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date-time
                           endsAt:
                             type:
                             - string
                             - 'null'
+                            format: date-time
                           daysRemaining:
                             type:
                             - number
                             - 'null'
                           cameraLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           aiModelSelectionLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           petCapacity:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           videoRetentionDays:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           healthAlertContactLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           features:
                             type: object
                             required:
@@ -12501,13 +12552,18 @@ paths:
                             - healthAlerts
                             - additionalAiModelAvailable
                             properties:
-                              dailyBehaviorReminders: &id006
+                              dailyBehaviorReminders:
                                 type: boolean
-                              behaviorTrendRecords: *id006
-                              userPrivacyProtection: *id006
-                              dailyHighlight: *id006
-                              healthAlerts: *id006
-                              additionalAiModelAvailable: *id006
+                              behaviorTrendRecords:
+                                type: boolean
+                              userPrivacyProtection:
+                                type: boolean
+                              dailyHighlight:
+                                type: boolean
+                              healthAlerts:
+                                type: boolean
+                              additionalAiModelAvailable:
+                                type: boolean
                           priceHkd:
                             type: number
                           intervalDays:
@@ -12539,8 +12595,7 @@ paths:
                     - entitlementVersion
                 additionalProperties: true
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -12572,30 +12627,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -12624,12 +12683,13 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -12658,10 +12718,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -12672,26 +12739,30 @@ paths:
       - $ref: '#/components/parameters/x-timestamp'
       - $ref: '#/components/parameters/x-nonce'
       - $ref: '#/components/parameters/x-signature'
+      x-permission-keys: []
+      x-permission-rule: No human IAM key is checked. The signed device and its current owner determine access.
   /devices/pet-camera-links:
     get:
       tags:
       - device
       summary: Pet Camera Links
       operationId: R144
-      description: Signed device call that returns the current pet-to-camera links the device may use. Device HMAC
-        signs method, path, query, body hash, and protocol headers.
+      description: >-
+        Resolves the requested camera DIDs to live pets linked to this deployment. Only currently reachable links
+        appear in mapping.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Pet Camera Links succeeded.
+          description: Pet-camera links retrieved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -12711,7 +12782,7 @@ paths:
                     - mapping
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -12740,13 +12811,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -12778,30 +12849,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -12830,12 +12905,13 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -12864,20 +12940,42 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
       parameters:
+      - name: dids
+        in: query
+        required: true
+        description: >-
+          Comma-separated camera DIDs. Empty entries and entries longer than 64 characters are ignored; 1 to 50
+          entries must remain.
+        schema:
+          type: string
+        example: 'camera-1,camera-2'
       - $ref: '#/components/parameters/x-deployment-id'
       - $ref: '#/components/parameters/x-device-id'
       - $ref: '#/components/parameters/x-timestamp'
       - $ref: '#/components/parameters/x-nonce'
       - $ref: '#/components/parameters/x-signature'
+      x-permission-keys:
+      - device.pet_camera_link.update
+      x-permission-rule: >-
+        No human IAM key is checked. The signed device and its current owner determine access. For non-owned pets,
+        an organization needs an active agreement granting device.pet_camera_link.update on the linked pet and
+        deployment camera.
   /devices/support/bug-reports:
     get:
       tags:
@@ -14914,21 +15012,23 @@ paths:
       - device
       summary: Upload Behavior Batch
       operationId: R148
-      description: Signed device call that uploads a batch of behavior detections for linked pets. Rows are stored
-        once even when a batch is retried, and may trigger behavior notifications. Device HMAC signs method, path,
-        query, body hash, and protocol headers.
+      description: >-
+        Ingests up to 5,000 event or summary_v1 rows for one pet and camera DID. Existing rows for the same DID
+        and timestamp are retained. The legacy event format reports deduplicated after collapsing repeated
+        timestamps within the batch.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Upload Behavior Batch succeeded.
+          description: Behavior batch accepted.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -14955,6 +15055,12 @@ paths:
                         type: number
                       uploadedAt:
                         type: string
+                      deduplicated:
+                        type: integer
+                        minimum: 0
+                        description: >-
+                          Distinct rows in the submitted legacy event batch after normalization. Omitted for
+                          summary_v1.
                     additionalProperties: true
                     required:
                     - inserted
@@ -14967,7 +15073,7 @@ paths:
                     - received
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams, device.errors.invalidEventTimestamp.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -14998,25 +15104,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 device_errors_invalidEventTimestamp:
                   summary: device.errors.invalidEventTimestamp
+                  description: An event timestamp cannot be parsed. Send a UTC ISO timestamp.
                   value:
                     success: false
                     errorKey: device.errors.invalidEventTimestamp
                     error: One or more events has an invalid timestamp
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -15048,30 +15156,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled, device.errors.petNotOwned.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -15101,18 +15213,22 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
                 device_errors_petNotOwned:
                   summary: device.errors.petNotOwned
+                  description: >-
+                    The pet is missing, deleted, or outside the device owner’s ownership or active camera
+                    agreement.
                   value:
                     success: false
                     errorKey: device.errors.petNotOwned
                     error: This device is not authorized to write data for that pet
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -15141,10 +15257,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -15183,26 +15306,34 @@ paths:
               oneOf:
               - $ref: '#/components/schemas/device_src_zodSchema_behaviorBatchSchema_ts_behaviorBatchSchema'
               - $ref: '#/components/schemas/device_src_zodSchema_behaviorBatchSchema_ts_behaviorSummaryBatchSchema'
+      x-permission-keys:
+      - device.pet_camera_link.update
+      x-permission-rule: >-
+        No human IAM key is checked. The signed device and its current owner determine access. For non-owned pets,
+        an organization needs an active agreement granting device.pet_camera_link.update on the linked pet and
+        deployment camera.
   /devices/upload/clips/complete:
     post:
       tags:
       - device
       summary: Clip Complete
       operationId: R150
-      description: Signed device call that confirms uploaded clips after their objects are verified in S3. Device
-        HMAC signs method, path, query, body hash, and protocol headers.
+      description: >-
+        Verifies both reserved objects before marking the clip uploaded. Repeating completion rechecks the objects
+        and returns the uploaded status when they still match.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Clip Complete succeeded.
+          description: Clip upload verified.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -15224,7 +15355,7 @@ paths:
                     - record_uuid
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -15254,19 +15385,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -15298,30 +15430,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled, device.errors.petNotOwned.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -15351,18 +15487,22 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
                 device_errors_petNotOwned:
                   summary: device.errors.petNotOwned
+                  description: >-
+                    The pet is missing, deleted, or outside the device owner’s ownership or active camera
+                    agreement.
                   value:
                     success: false
                     errorKey: device.errors.petNotOwned
                     error: This device is not authorized to write data for that pet
         '404':
-          description: 'HTTP 404. Possible error keys: device.errors.clipNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -15391,12 +15531,13 @@ paths:
               examples:
                 device_errors_clipNotFound:
                   summary: device.errors.clipNotFound
+                  description: No matching upload belongs to the signing installation and device.
                   value:
                     success: false
                     errorKey: device.errors.clipNotFound
                     error: Clip upload not found
         '409':
-          description: 'HTTP 409. Possible error keys: device.errors.clipObjectMismatch, device.errors.clipObjectMissing.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -15426,18 +15567,20 @@ paths:
               examples:
                 device_errors_clipObjectMismatch:
                   summary: device.errors.clipObjectMismatch
+                  description: 'The asset status, byte count, content type, or SHA-256 does not match the reserved upload.'
                   value:
                     success: false
                     errorKey: device.errors.clipObjectMismatch
                     error: An uploaded clip object does not match the declared descriptor
                 device_errors_clipObjectMissing:
                   summary: device.errors.clipObjectMissing
+                  description: At least one reserved object has not been uploaded.
                   value:
                     success: false
                     errorKey: device.errors.clipObjectMissing
                     error: An uploaded clip object is missing
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -15466,12 +15609,19 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         '502':
-          description: 'HTTP 502. Possible error keys: device.errors.clipVerifyFailed.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -15500,6 +15650,7 @@ paths:
               examples:
                 device_errors_clipVerifyFailed:
                   summary: device.errors.clipVerifyFailed
+                  description: The reserved assets could not be loaded or verified in object storage.
                   value:
                     success: false
                     errorKey: device.errors.clipVerifyFailed
@@ -15522,26 +15673,34 @@ paths:
               record_uuid: example
             schema:
               $ref: '#/components/schemas/device_src_zodSchema_clipSchema_ts_clipCompleteSchema'
+      x-permission-keys:
+      - device.pet_camera_link.update
+      x-permission-rule: >-
+        No human IAM key is checked. The signed device and its current owner determine access. For non-owned pets,
+        an organization needs an active agreement granting device.pet_camera_link.update on the linked pet and
+        deployment camera.
   /devices/upload/clips/presign:
     post:
       tags:
       - device
       summary: Clip Presign
       operationId: R149
-      description: Signed device call that reserves clip uploads for linked pets and returns presigned S3 upload
-        URLs for each video and its metadata. Device HMAC signs method, path, query, body hash, and protocol headers.
+      description: >-
+        Reserves a video and its metadata and returns presigned PUT URLs with required upload headers. A pending
+        record_uuid can be presigned again. An uploaded record returns 409.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Clip Presign succeeded.
+          description: Clip uploads reserved or refreshed.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -15560,7 +15719,7 @@ paths:
                         - video
                         - metadata
                         properties:
-                          video: &id009
+                          video:
                             type: object
                             required:
                             - key
@@ -15570,26 +15729,53 @@ paths:
                             - sha256
                             - size
                             properties:
-                              key: &id008
+                              key:
                                 type: string
                               url:
                                 type: string
                                 format: uri
                               headers:
                                 type: object
-                                additionalProperties: *id008
-                              content_type: *id008
-                              sha256: *id008
+                                additionalProperties:
+                                  type: string
+                              content_type:
+                                type: string
+                              sha256:
+                                type: string
                               size:
                                 type: integer
-                          metadata: *id009
+                          metadata:
+                            type: object
+                            required:
+                            - key
+                            - url
+                            - headers
+                            - content_type
+                            - sha256
+                            - size
+                            properties:
+                              key:
+                                type: string
+                              url:
+                                type: string
+                                format: uri
+                              headers:
+                                type: object
+                                additionalProperties:
+                                  type: string
+                              content_type:
+                                type: string
+                              sha256:
+                                type: string
+                              size:
+                                type: integer
                     additionalProperties: true
                     required:
                     - record_uuid
                     - objects
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -15619,19 +15805,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -15663,30 +15850,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled, device.errors.petNotOwned.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -15716,18 +15907,22 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
                 device_errors_petNotOwned:
                   summary: device.errors.petNotOwned
+                  description: >-
+                    The pet is missing, deleted, or outside the device owner’s ownership or active camera
+                    agreement.
                   value:
                     success: false
                     errorKey: device.errors.petNotOwned
                     error: This device is not authorized to write data for that pet
         '404':
-          description: 'HTTP 404. Possible error keys: device.errors.clipNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -15756,12 +15951,13 @@ paths:
               examples:
                 device_errors_clipNotFound:
                   summary: device.errors.clipNotFound
+                  description: No matching upload belongs to the signing installation and device.
                   value:
                     success: false
                     errorKey: device.errors.clipNotFound
                     error: Clip upload not found
         '409':
-          description: 'HTTP 409. Possible error keys: device.errors.clipAlreadyCompleted.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -15790,12 +15986,13 @@ paths:
               examples:
                 device_errors_clipAlreadyCompleted:
                   summary: device.errors.clipAlreadyCompleted
+                  description: The record is already uploaded and cannot be presigned again.
                   value:
                     success: false
                     errorKey: device.errors.clipAlreadyCompleted
                     error: Clip upload already completed for this record
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -15824,12 +16021,19 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         '502':
-          description: 'HTTP 502. Possible error keys: device.errors.clipVerifyFailed.'
+          description: Upstream outcome unavailable.
           content:
             application/json:
               schema:
@@ -15858,6 +16062,7 @@ paths:
               examples:
                 device_errors_clipVerifyFailed:
                   summary: device.errors.clipVerifyFailed
+                  description: The reserved assets could not be loaded or verified in object storage.
                   value:
                     success: false
                     errorKey: device.errors.clipVerifyFailed
@@ -15891,26 +16096,32 @@ paths:
                   content_type: example
             schema:
               $ref: '#/components/schemas/device_src_zodSchema_clipSchema_ts_clipPresignSchema'
+      x-permission-keys:
+      - device.pet_camera_link.update
+      x-permission-rule: >-
+        No human IAM key is checked. The signed device and its current owner determine access. For non-owned pets,
+        an organization needs an active agreement granting device.pet_camera_link.update on the linked pet and
+        deployment camera.
   /devices/upload/policy:
     get:
       tags:
       - device
       summary: Upload Policy
       operationId: R145
-      description: Signed device call that returns what the device may upload and the limits that apply, based on
-        the owner's plan. Device HMAC signs method, path, query, body hash, and protocol headers.
+      description: Returns the configured maximum clip uploads per run. enabled is true for an authenticated active device.
       security:
       - apiKeyAuth: []
       x-source-router: functions/device/src/router.ts
       responses:
         '200':
-          description: Upload Policy succeeded.
+          description: Device clip upload policy retrieved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -15932,8 +16143,7 @@ paths:
                     - max_uploads_per_run
                 additionalProperties: true
         '401':
-          description: 'HTTP 401. Possible error keys: device.errors.invalidSignature, device.errors.missingSyncHeaders,
-            device.errors.nonceReplay, device.errors.timestampSkew.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -15965,30 +16175,34 @@ paths:
               examples:
                 device_errors_invalidSignature:
                   summary: device.errors.invalidSignature
+                  description: The signature does not verify against the deployment’s current accepted credentials.
                   value:
                     success: false
                     errorKey: device.errors.invalidSignature
                     error: Device signature verification failed
                 device_errors_missingSyncHeaders:
                   summary: device.errors.missingSyncHeaders
+                  description: A device signature header is missing or malformed. See Request headers for the five fields.
                   value:
                     success: false
                     errorKey: device.errors.missingSyncHeaders
                     error: Missing device authentication headers
                 device_errors_nonceReplay:
                   summary: device.errors.nonceReplay
+                  description: The nonce was already used for this deployment. Sign retries with a fresh nonce.
                   value:
                     success: false
                     errorKey: device.errors.nonceReplay
                     error: Duplicate device request detected
                 device_errors_timestampSkew:
                   summary: device.errors.timestampSkew
+                  description: The signed timestamp is invalid or outside the permitted clock window.
                   value:
                     success: false
                     errorKey: device.errors.timestampSkew
                     error: Device request timestamp is outside the allowed window
         '403':
-          description: 'HTTP 403. Possible error keys: device.errors.deviceDisabled.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -16017,12 +16231,13 @@ paths:
               examples:
                 device_errors_deviceDisabled:
                   summary: device.errors.deviceDisabled
+                  description: The authenticated installation is disabled or has no active current owner.
                   value:
                     success: false
                     errorKey: device.errors.deviceDisabled
                     error: This device has been disabled
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -16051,10 +16266,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -16065,6 +16287,8 @@ paths:
       - $ref: '#/components/parameters/x-timestamp'
       - $ref: '#/components/parameters/x-nonce'
       - $ref: '#/components/parameters/x-signature'
+      x-permission-keys: []
+      x-permission-rule: No human IAM key is checked. The signed device and its current owner determine access.
   /devices/{deploymentId}/cameras:
     get:
       tags:
@@ -84764,8 +84988,9 @@ components:
       properties:
         petId:
           type: string
-          minLength: 1
-          maxLength: 64
+          minLength: 24
+          maxLength: 24
+          pattern: '^[A-Fa-f0-9]{24}$'
         did:
           type: string
           minLength: 1
@@ -84781,6 +85006,9 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 64
+                description: >-
+                  Send an ISO timestamp with a UTC or numeric offset. Legacy YYYY-MM-DD HH:mm:ss is interpreted in
+                  UTC.
               behavior:
                 type: string
                 maxLength: 500
@@ -84794,6 +85022,18 @@ components:
             required:
             - timestamp
             additionalProperties: false
+            anyOf:
+            - required:
+              - behavior
+              properties:
+                behavior:
+                  type: string
+                  pattern: \S
+            - required:
+              - behaviors
+              properties:
+                behaviors:
+                  minItems: 1
       required:
       - petId
       - did
@@ -84804,8 +85044,9 @@ components:
       properties:
         petId:
           type: string
-          minLength: 1
-          maxLength: 64
+          minLength: 24
+          maxLength: 24
+          pattern: '^[A-Fa-f0-9]{24}$'
         did:
           type: string
           minLength: 1
@@ -84854,13 +85095,16 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+          description: Client-generated stable record identifier. Reuse it to resume this upload.
         record_date:
           type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          format: date
         petId:
           type: string
-          minLength: 1
-          maxLength: 64
+          minLength: 24
+          maxLength: 24
+          pattern: '^[A-Fa-f0-9]{24}$'
         did:
           type: string
           maxLength: 64
@@ -84872,7 +85116,7 @@ components:
               properties:
                 sha256:
                   type: string
-                  pattern: ^[0-9a-f]{64}$
+                  pattern: '^[0-9a-f]{64}$'
                 size:
                   type: integer
                   minimum: 1
@@ -84891,7 +85135,7 @@ components:
               properties:
                 sha256:
                   type: string
-                  pattern: ^[0-9a-f]{64}$
+                  pattern: '^[0-9a-f]{64}$'
                 size:
                   type: integer
                   minimum: 1
