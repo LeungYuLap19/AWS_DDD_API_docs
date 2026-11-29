@@ -29184,16 +29184,16 @@ paths:
       - pet-placement
       summary: List Sites
       operationId: R236
-      description: Lists an organization's placement sites and their areas with page/limit pagination, `search`
-        on site name, and sorting by `createdAt` or `name`. The acting organization only, or an internal caller
-        choosing an organization.
+      description: >-
+        Lists the organization’s placement sites with their areas. search matches a case-insensitive substring of
+        the site name.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '200':
-          description: List Sites succeeded.
+          description: Matching sites with pagination.
           content:
             application/json:
               schema:
@@ -29272,7 +29272,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -29302,18 +29302,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -29342,12 +29344,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -29377,12 +29380,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -29411,10 +29422,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -29428,24 +29446,33 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
         required: false
-        schema: &id150
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
-        schema: &id151
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
-        schema: &id152 {}
+        schema:
+          type: string
+          maxLength: 100
       - name: sortBy
         in: query
         required: false
-        schema: &id153
+        schema:
           default: createdAt
           type: string
           enum:
@@ -29454,27 +29481,32 @@ paths:
       - name: sortOrder
         in: query
         required: false
-        schema: &id154
+        schema:
           default: desc
           type: string
           enum:
           - asc
           - desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.placement_site.list_any for any path organization, or pet.placement_site.list for the
+        matching acting organization.
     post:
       tags:
       - pet-placement
       summary: Create Site
       operationId: R237
-      description: Creates a placement site with an optional list of areas; each area gets a stable `areaId`. Site
-        names are unique within the organization and area names within the site, ignoring case. A duplicate site
-        name returns 409.
+      description: >-
+        Creates a site with up to 200 areas and assigns each a stable areaId. Names are case-insensitively unique
+        within their organization or site.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '201':
-          description: Create Site succeeded.
+          description: Site created.
           content:
             application/json:
               schema:
@@ -29534,8 +29566,7 @@ paths:
                     - site
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -29567,30 +29598,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -29619,12 +29654,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -29654,12 +29690,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -29688,12 +29732,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: Another site in the organization already has this name.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -29722,10 +29767,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -29739,6 +29791,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -29747,21 +29802,23 @@ paths:
               name: example
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_createSiteBodySchema'
+      x-permission-rule: >-
+        Requires pet.placement_site.create_any for any path organization, or pet.placement_site.create for the
+        matching acting organization.
   /organizations/{organizationId}/placement-sites/{siteId}:
     get:
       tags:
       - pet-placement
       summary: Read Site
       operationId: R238
-      description: Returns one placement site with its areas and current `revision`. A site of another organization
-        returns 404.
+      description: Reads one site with its area IDs and current revision.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '200':
-          description: Read Site succeeded.
+          description: Site and areas.
           content:
             application/json:
               schema:
@@ -29821,7 +29878,7 @@ paths:
                     - site
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -29851,18 +29908,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -29891,12 +29950,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -29926,12 +29986,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -29960,12 +30028,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The site does not exist in the path organization.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -29994,10 +30063,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -30011,27 +30087,33 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: siteId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.placement_site.read_any for any path organization, or pet.placement_site.read for the
+        matching acting organization.
     patch:
       tags:
       - pet-placement
       summary: Update Site
       operationId: R239
-      description: 'Renames a site or replaces its area list, with the current `expectedRevision`. `areas` is the
-        complete new list: entries with an `areaId` keep their identity (renames allowed), entries without one are
-        new, and omitted areas are removed. Removing an area a pet is placed in returns 409; an unknown `areaId`
-        returns 400.'
+      description: >-
+        Renames a site or replaces its entire area list using expectedRevision. Include an existing areaId to keep
+        that area, or omit it for a new one.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '200':
-          description: Update Site succeeded.
+          description: Site updated.
           content:
             application/json:
               schema:
@@ -30091,8 +30173,7 @@ paths:
                     - site
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -30124,30 +30205,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The update is empty or invalid, or the area list contains an unknown ID or duplicate ID or
+                    name.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -30176,12 +30263,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -30211,12 +30299,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -30245,12 +30341,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The site does not exist in the path organization.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -30279,12 +30376,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: 'The revision changed, the name is taken, or an omitted area is still assigned to a pet.'
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -30313,10 +30411,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -30330,11 +30435,15 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: siteId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -30344,20 +30453,22 @@ paths:
               name: Updated name
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_updateSiteBodySchema'
+      x-permission-rule: >-
+        Requires pet.placement_site.update_any for any path organization, or pet.placement_site.update for the
+        matching acting organization.
     delete:
       tags:
       - pet-placement
       summary: Delete Site
       operationId: R240
-      description: Deletes a placement site with the current `expectedRevision`. A site with any pet placed in it
-        returns 409; clear or move those placements first.
+      description: Deletes an unused site using its current expectedRevision. Clear or move existing placements first.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '200':
-          description: Delete Site succeeded.
+          description: Site deleted.
           content:
             application/json:
               schema:
@@ -30382,8 +30493,7 @@ paths:
                     - siteId
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -30415,30 +30525,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -30467,12 +30581,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -30502,12 +30617,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -30536,12 +30659,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The site does not exist in the path organization.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -30570,12 +30694,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The site still has placements or the revision changed.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -30604,10 +30729,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -30621,11 +30753,15 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: siteId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -30634,21 +30770,25 @@ paths:
               expectedRevision: '1'
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_deleteSiteBodySchema'
+      x-permission-rule: >-
+        Requires pet.placement_site.delete_any for any path organization, or pet.placement_site.delete for the
+        matching acting organization.
   /organizations/{organizationId}/pets/{petId}/placement:
     get:
       tags:
       - pet-placement
       summary: Read Placement
       operationId: R241
-      description: 'Returns the pet''s current site and area, or `placement: null` when none is recorded. The path
-        organization must currently own the pet.'
+      description: >-
+        Reads the pet’s current site and optional area. Returns placement null when no current placement belongs
+        to this organization.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '200':
-          description: Read Placement succeeded.
+          description: Current placement or null.
           content:
             application/json:
               schema:
@@ -30696,7 +30836,7 @@ paths:
                     - placement
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -30726,18 +30866,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -30766,12 +30908,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -30801,12 +30944,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -30835,12 +30986,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The pet is missing or deleted.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -30869,10 +31021,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -30886,26 +31045,33 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: petId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.placement.read_any for any path organization, or pet.placement.read for the matching acting
+        organization. The path organization must currently own the pet for either key.
     put:
       tags:
       - pet-placement
       summary: Assign Placement
       operationId: R242
-      description: Creates or replaces the pet's single current placement with a `siteId` and optional `areaId`.
-        The path organization must currently own the pet, the site must belong to it, and the area must belong to
-        the site. Returns 201 when created and 200 when replaced; ownership is never changed.
+      description: >-
+        Creates or replaces the pet’s single placement. Use a site in the path organization and, if set, an area
+        in that site.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
-        '200': &id023
-          description: Assign Placement succeeded.
+        '200':
+          description: Placement replaced.
           content:
             application/json:
               schema:
@@ -30950,10 +31116,54 @@ paths:
                     required:
                     - placement
                 additionalProperties: true
-        '201': *id023
+        '201':
+          description: Placement created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      placement:
+                        type: object
+                        properties:
+                          petId:
+                            type: string
+                          siteId:
+                            type: string
+                          areaId:
+                            type:
+                            - string
+                            - 'null'
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
+                        required:
+                        - petId
+                        - siteId
+                        - areaId
+                        - createdAt
+                        - updatedAt
+                    additionalProperties: true
+                    required:
+                    - placement
+                additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -30985,30 +31195,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The body is invalid, the site is outside this organization, or the area is outside the
+                    selected site.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -31037,12 +31253,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -31072,12 +31289,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -31106,12 +31331,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The pet is missing or deleted.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -31140,10 +31366,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -31166,25 +31399,31 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: petId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.placement.assign_any for any path organization, or pet.placement.assign for the matching
+        acting organization. The path organization must currently own the pet for either key.
     delete:
       tags:
       - pet-placement
       summary: Clear Placement
       operationId: R243
-      description: Clears the pet's current placement. The path organization must currently own the pet; no placement
-        returns 404. Ownership transfer and pet deletion also clear the placement automatically.
+      description: Clears the pet’s current placement. Ownership transfer and pet deletion also clear it.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-placement/src/router.ts
       responses:
         '200':
-          description: Clear Placement succeeded.
+          description: Placement cleared.
           content:
             application/json:
               schema:
@@ -31209,7 +31448,7 @@ paths:
                     - petId
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -31239,18 +31478,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -31279,12 +31520,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -31314,12 +31556,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required permission or cannot reach the organization or pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -31348,12 +31598,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The active pet or its placement is missing.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -31382,10 +31633,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -31399,11 +31657,18 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: petId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.placement.clear_any for any path organization, or pet.placement.clear for the matching acting
+        organization. The path organization must currently own the pet for either key.
   /reference-data/animal-species:
     get:
       tags:
@@ -86117,10 +86382,12 @@ components:
       properties:
         siteId:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
         areaId:
           default: null
           anyOf:
           - type: string
+            pattern: '^[0-9a-fA-F]{24}$'
           - type: 'null'
       required:
       - siteId
@@ -90040,6 +90307,7 @@ components:
             required:
             - name
             additionalProperties: false
+          description: 'Area names must be unique within the site, ignoring case.'
       required:
       - name
       additionalProperties: false
@@ -90048,7 +90316,7 @@ components:
       properties:
         expectedRevision:
           type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          pattern: '^(0|[1-9]\d{0,18})$'
         name:
           type: string
           minLength: 1
@@ -90061,6 +90329,7 @@ components:
             properties:
               areaId:
                 type: string
+                pattern: '^[0-9a-fA-F]{24}$'
               name:
                 type: string
                 minLength: 1
@@ -90068,9 +90337,11 @@ components:
             required:
             - name
             additionalProperties: false
+          description: 'Complete replacement list. Names and supplied area IDs must be unique, ignoring case.'
       required:
       - expectedRevision
       additionalProperties: false
+      minProperties: 2
     pet_placement_src_zodSchema_placementSchemas_ts_deleteSiteBodySchema:
       type: object
       properties:
@@ -90401,17 +90672,31 @@ components:
     pet_placement_src_zodSchema_placementSchemas_ts_listSitesQuerySchema:
       type: object
       properties:
-        page: *id150
-        limit: *id151
-        search: *id152
-        sortBy: *id153
-        sortOrder: *id154
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        search:
+          type: string
+          maxLength: 100
+        sortBy:
+          default: createdAt
+          type: string
+          enum:
+          - createdAt
+          - name
+        sortOrder:
+          default: desc
+          type: string
+          enum:
+          - asc
+          - desc
       additionalProperties: false
     reference_catalogs_src_zodSchema_catalogSchemas_ts_catalogListQuerySchema:
       type: object
