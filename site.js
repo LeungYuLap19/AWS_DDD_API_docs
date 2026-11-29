@@ -27,7 +27,14 @@
       const resolved = value.$ref.slice(2).split('/').reduce((part, key) => part?.[key.replace(/~1/g, '/').replace(/~0/g, '~')], state.spec);
       return { ...schema(resolved), ...Object.fromEntries(Object.entries(value).filter(([key]) => key !== '$ref')) };
     }
-    if (value.allOf) return { ...value, ...Object.assign({}, ...value.allOf.map(schema)) };
+    if (value.allOf) {
+      const parts = [value, ...value.allOf.map(schema)];
+      return {
+        ...Object.assign({}, ...parts),
+        properties: Object.assign({}, ...parts.map((part) => part.properties || {})),
+        required: [...new Set(parts.flatMap((part) => part.required || []))],
+      };
+    }
     if (value.oneOf || value.anyOf) {
       const variants = value.oneOf || value.anyOf;
       return value.properties ? value : { ...value, ...schema(variants.find((part) => schema(part).type !== 'null') || variants[0]) };
@@ -85,7 +92,8 @@
     if (!request) return '';
     const value = schema(request.schema);
     if (request.mime === 'application/json') {
-      return `<label class="request-field" for="request-body"><span class="request-field-title">JSON body ${operation.requestBody?.required ? '<span class="required-label">required</span>' : ''}</span></label><textarea id="request-body" data-body-json spellcheck="false" ${operation.requestBody?.required ? 'required' : ''}>${escape(JSON.stringify(example(request.schema), null, 2))}</textarea><details class="body-schema"><summary>Body field types and structure</summary>${fields(request.schema, value.required || [])}</details>`;
+      const exampleValue = request.example ?? Object.values(request.examples || {})[0]?.value ?? example(request.schema);
+      return `<label class="request-field" for="request-body"><span class="request-field-title">JSON body ${operation.requestBody?.required ? '<span class="required-label">required</span>' : ''}</span></label><textarea id="request-body" data-body-json spellcheck="false" ${operation.requestBody?.required ? 'required' : ''}>${escape(JSON.stringify(exampleValue, null, 2))}</textarea><details class="body-schema"><summary>Body field types and structure</summary>${fields(request.schema, value.required || [])}</details>`;
     }
     return `<div class="request-fields">${Object.entries(value.properties || {}).map(([name, prop]) => {
       const fieldSchema = schema(prop);
@@ -112,23 +120,37 @@
   }).join('') || '<p class="empty-content">No responses are specified.</p>';
   const example = (raw, depth = 0, includeAll = false) => {
     const value = schema(raw);
-    if (depth > 6) return null;
+    if (depth > 12) return null;
     if (value.example !== undefined) return value.example;
     if (value.default !== undefined) return value.default;
     if (value.const !== undefined) return value.const;
     if (value.enum?.length) return value.enum[0];
-    if (value.type === 'array') return [example(value.items, depth + 1, includeAll)];
+    if (value.oneOf || value.anyOf) {
+      const variant = (value.oneOf || value.anyOf).find((part) => schema(part).type !== 'null') || (value.oneOf || value.anyOf)[0];
+      const { oneOf, anyOf, ...base } = value;
+      const selected = schema(variant);
+      return example({ ...base, ...selected,
+        ...(base.properties || selected.properties ? { properties: { ...base.properties, ...selected.properties } } : {}),
+        required: [...new Set([...(base.required || []), ...(selected.required || [])])],
+      }, depth + 1, includeAll);
+    }
+    if (value.type === 'array') return Array.from({ length: Math.min(value.maxItems ?? Infinity, value.minItems || (includeAll ? 1 : 0)) }, () => example(value.items, depth + 1, includeAll));
     if (value.type === 'object' || value.properties) {
       const entries = Object.entries(value.properties || {});
       const required = new Set([...(value.required || []), ...((value.oneOf || value.anyOf)?.[0]?.required || [])]);
       const chosen = entries.filter(([name]) => required.has(name));
-      return Object.fromEntries((includeAll ? entries : (chosen.length ? chosen : entries.slice(0, 2)).slice(0, 10)).map(([name, prop]) => [name, example(prop, depth + 1, includeAll)]));
+      return Object.fromEntries((includeAll ? entries : (chosen.length ? chosen : entries.slice(0, 2))).map(([name, prop]) => [name, example(prop, depth + 1, includeAll)]));
     }
-    if (value.type === 'integer' || value.type === 'number') return 0;
-    if (value.type === 'boolean') return true;
+    const type = Array.isArray(value.type) ? value.type.find((item) => item !== 'null') : value.type;
+    if (type === 'integer' || type === 'number') return value.exclusiveMinimum !== undefined ? value.exclusiveMinimum + 1 : value.minimum ?? 0;
+    if (type === 'boolean') return true;
     if (value.format === 'date-time') return '2026-10-14T00:00:00Z';
     if (value.format === 'date') return '2026-10-14';
-    return `<${value.format || 'string'}>`;
+    if (value.format === 'email') return 'user@example.com';
+    if (value.format === 'uuid') return '00000000-0000-4000-8000-000000000000';
+    if (value.format === 'uri' || value.format === 'url') return 'https://example.com';
+    if (type === 'string') return 'example'.padEnd(value.minLength || 0, 'x').slice(0, value.maxLength || undefined);
+    return null;
   };
   const serverUrl = (strict = false) => {
     const server = state.spec.servers?.[0];

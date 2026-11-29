@@ -1,0 +1,137 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { readFileSync } = require('node:fs');
+const vm = require('node:vm');
+
+const elements = new Map();
+const stub = () => ({
+  addEventListener() {},
+  setAttribute() {},
+  classList: { add() {}, remove() {}, toggle() {} },
+});
+const element = (selector) => {
+  if (!elements.has(selector)) elements.set(selector, stub());
+  return elements.get(selector);
+};
+const content = element('#endpoint-content');
+let parameters = [];
+let bodyFields = [];
+let jsonBody = null;
+content.querySelectorAll = (selector) => selector === '[data-param-location]' ? parameters : bodyFields;
+content.querySelector = () => jsonBody;
+
+const source = readFileSync('site.js', 'utf8').replace(/\}\)\(\);\s*$/, 'globalThis.siteTest = { state, buildRequest, snippet, example, bodyInput }; })();');
+const context = {
+  document: { querySelector: element, querySelectorAll: () => [], addEventListener() {} },
+  window: { addEventListener() {} },
+  fetch: () => new Promise(() => {}),
+  URL, URLSearchParams, FormData,
+};
+vm.runInNewContext(source, context);
+const { state, buildRequest, snippet, example, bodyInput } = context.siteTest;
+const scheme = {
+  bearerAuth: { type: 'http', scheme: 'bearer' },
+  apiKeyAuth: { type: 'apiKey', in: 'header', name: 'x-api-key' },
+};
+state.spec = {
+  servers: [{ url: 'https://{apiId}.execute-api.{region}.amazonaws.com/{stage}', variables: {} }],
+  components: { securitySchemes: scheme },
+};
+state.serverVariables = { apiId: 'abc123', region: 'ap-southeast-1', stage: 'prod' };
+state.credentials = { bearerAuth: 'secret-jwt', apiKeyAuth: 'secret-key' };
+
+test('request inputs drive the URL, headers, body, and every language preview', () => {
+  state.active = {
+    path: '/pets/{petId}', method: 'patch',
+    operation: { security: [{ bearerAuth: [], apiKeyAuth: [] }], requestBody: { required: true, content: { 'application/json': {} } } },
+  };
+  state.mime = 'application/json';
+  parameters = [
+    { dataset: { paramLocation: 'path', paramName: 'petId' }, value: 'cat/1', required: true },
+    { dataset: { paramLocation: 'query', paramName: 'limit' }, value: '2', required: false },
+  ];
+  jsonBody = { value: '{"name":"Milo"}' };
+  const request = buildRequest(true);
+  assert.equal(request.url, 'https://abc123.execute-api.ap-southeast-1.amazonaws.com/prod/pets/cat%2F1?limit=2');
+  assert.equal(request.headers.Authorization, 'Bearer secret-jwt');
+  assert.equal(request.headers['x-api-key'], 'secret-key');
+  assert.equal(request.body, '{"name":"Milo"}');
+  for (const language of ['http', 'curl', 'node', 'ruby', 'php']) {
+    state.language = language;
+    const preview = snippet(request);
+    assert.match(preview, /cat%2F1/);
+    assert.match(preview, /Milo/);
+    assert.doesNotMatch(preview, /secret-jwt|secret-key/);
+  }
+  jsonBody.value = '{"name":"O\'Neil"}';
+  state.language = 'curl';
+  assert.match(snippet(buildRequest(true)), /O'\\''Neil/);
+  jsonBody.value = '{"name":';
+  assert.throws(() => buildRequest(true), /valid JSON/);
+  jsonBody.value = '{"name":"Milo"}';
+  state.credentials.bearerAuth = '';
+  assert.throws(() => buildRequest(true), /JWT/);
+  state.credentials.bearerAuth = 'secret-jwt';
+  state.serverVariables.apiId = 'your-api-id';
+  assert.throws(() => buildRequest(true), /valid apiId/);
+  state.serverVariables.apiId = 'abc123';
+});
+
+test('form bodies use the chosen content type and leave multipart boundaries to the browser', () => {
+  state.active = {
+    path: '/notify', method: 'post',
+    operation: { security: [], requestBody: { required: true, content: { 'application/x-www-form-urlencoded': {}, 'multipart/form-data': {} } } },
+  };
+  parameters = [];
+  bodyFields = [{ dataset: { bodyField: 'code' }, type: 'text', value: 'A+B', required: true }];
+  state.mime = 'application/x-www-form-urlencoded';
+  const encoded = buildRequest(true);
+  assert.equal(encoded.body, 'code=A%2BB');
+  assert.equal(encoded.headers['Content-Type'], 'application/x-www-form-urlencoded');
+  state.mime = 'multipart/form-data';
+  const multipart = buildRequest(true);
+  assert.equal(multipart.body.get('code'), 'A+B');
+  assert.equal(multipart.headers['Content-Type'], undefined);
+});
+
+test('generated JSON includes every required field and respects basic schema constraints', () => {
+  const properties = Object.fromEntries(Array.from({ length: 12 }, (_, index) => ['field' + index, { type: 'string' }]));
+  const sample = example({ type: 'object', required: Object.keys(properties), properties });
+  assert.deepEqual(Object.keys(sample), Object.keys(properties));
+  assert.equal(example({ type: 'integer', minimum: 3 }), 3);
+  assert.equal(example({ type: 'array', minItems: 2, items: { type: 'string' } }).length, 2);
+  assert.equal(example({ type: 'string', format: 'email' }), 'user@example.com');
+  assert.deepEqual(Object.keys(example({ allOf: [
+    { type: 'object', required: ['first'], properties: { first: { type: 'string' } } },
+    { type: 'object', required: ['second'], properties: { second: { type: 'string' } } },
+  ] })), ['first', 'second']);
+});
+
+test('JSON body prefers an explicit OpenAPI example', () => {
+  const operation = {
+    requestBody: { required: true, content: { 'application/json': {
+      schema: { type: 'object', properties: { value: { type: 'string' } } },
+      example: { value: 'curated' },
+    } } },
+  };
+  state.mime = 'application/json';
+  assert.match(bodyInput(operation), /curated/);
+  const media = operation.requestBody.content['application/json'];
+  delete media.example;
+  media.examples = { first: { value: { value: 'named example' } } };
+  assert.match(bodyInput(operation), /named example/);
+});
+
+test('required-only union branches retain their parent object fields', () => {
+  const value = example({ type: 'object', properties: {
+    email: { type: 'string', format: 'email' }, phone: { type: 'string' },
+  }, oneOf: [{ required: ['email'] }, { required: ['phone'] }] });
+  assert.equal(value.email, 'user@example.com');
+  assert.equal(value.phone, undefined);
+});
+
+test('response array examples still show their item structure', () => {
+  const value = example({ type: 'array', items: { type: 'object', properties: { name: { type: 'string' } } } }, 0, true);
+  assert.equal(value.length, 1);
+  assert.equal(value[0].name, 'example');
+});

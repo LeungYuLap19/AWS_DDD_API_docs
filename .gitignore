@@ -6,7 +6,7 @@ _base_openapi.yaml
 _draft_openapi.yaml
 _type_probe.cjs
 
-# Local generators, audits, and tests; site.js runs the published site
+# Local generators, audits, and tests; the site regression test is versioned
 *.py
 *.cjs
 *.mjs
@@ -16,3 +16,4 @@ _type_probe.cjs
 *.cmd
 *.js
 !site.js
+!site.test.cjs

@@ -4,6 +4,8 @@ Run `python -m http.server 8000` in this directory and open `http://localhost:80
 
 The reference describes 255 implemented operations across 182 paths. Printing-photo upload and response additions are preview-deployed; paid guest/user photo reads passed live verification. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
+All 135 JSON request bodies include examples checked against current Lambda input validators. Replace sample IDs, tokens, codes and catalog selections with values from your environment before sending requests. Run `node --test site.test.cjs` to check the reference UI's request rendering.
+
 `GET /subscriptions/payments/{purchaseId}` reads a purchase listed by the subscription-payment directory.
 It requires independent `subscription.payment.read` for the personal subscriber or internal
 `subscription.payment.read_any`. Missing and foreign purchases both return 404. The response exposes

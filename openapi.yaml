@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-11-27.2
+  version: 2026-11-29.1
   description: The API documents 255 implemented HTTP operations. Printing-photo upload and response additions are
     preview-deployed on 2026-11-24; paid guest/user order and private PTag photo reads passed live verification. Paths, gateway credentials, request validation, and permission keys are checked against
     current source. Deferred and preview/smoke routes are omitted. Success responses document handler payload fields.
@@ -12,7 +12,8 @@ info:
     contracts. Operations marked [PUBLIC] and x-public=true require no account access token or API key. Request
     credentials such as login passwords or OTPs, validation, and abuse controls still apply. Routes using refresh
     sessions, checkout/provisioning tokens, or device/provider/worker signatures are not marked public merely because
-    they do not use a bearer JWT.
+    they do not use a bearer JWT. JSON request examples are checked against Lambda input validators; replace sample
+    IDs, tokens, codes and catalog selections before sending requests. Examples do not prove authorization or resource existence.
 servers:
 - url: https://{apiId}.execute-api.{region}.amazonaws.com/{stage}
   description: Set these variables to the deployed API Gateway stage.
@@ -1112,6 +1113,19 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  decision: declined
+              alternative:
+                summary: Grant a limited consent
+                value:
+                  decision: granted
+                  consentedPermissionKeys:
+                  - pet.profile.read
+                  consentedFrom: '2026-11-29T00:00:00Z'
+                  consentedUntil: '2026-11-30T00:00:00Z'
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_accessSchemas_ts_consentBodySchema'
       x-request-schema-source: functions/pet-access/src/zodSchema/accessSchemas.ts#consentBodySchema
@@ -1597,6 +1611,15 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+              alternative:
+                summary: Phone destination
+                value:
+                  phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_challengeBodySchema_ts_createChallengeBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/challengeBodySchema.ts#createChallengeBodySchema
@@ -1807,6 +1830,17 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+                  code: '123456'
+              alternative:
+                summary: Phone destination
+                value:
+                  code: '123456'
+                  phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_challengeBodySchema_ts_verifyChallengeBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/challengeBodySchema.ts#verifyChallengeBodySchema
@@ -1976,6 +2010,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              deploymentId: 507f1f77bcf86cd799439011
+              provisioningToken: '0000000000000000000000000000000000000000000000000000000000000000'
             schema:
               $ref: '#/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceClaimSecretBodySchema'
       x-request-schema-source: functions/device-provisioning/src/zodSchema/deviceProvisioningSchema.ts#deviceClaimSecretBodySchema
@@ -2193,6 +2230,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              deploymentId: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceEdgeGrantBodySchema'
       x-request-schema-source: functions/device-provisioning/src/zodSchema/deviceProvisioningSchema.ts#deviceEdgeGrantBodySchema
@@ -2397,6 +2436,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              deploymentId: 507f1f77bcf86cd799439011
+              deviceId: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceRegisterBodySchema'
       x-request-schema-source: functions/device-provisioning/src/zodSchema/deviceProvisioningSchema.ts#deviceRegisterBodySchema
@@ -2592,6 +2634,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              email: user@example.com
+              password: ExamplePass123!
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_passwordLoginBodySchema_ts_passwordLoginBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/passwordLoginBodySchema.ts#passwordLoginBodySchema
@@ -2886,6 +2931,23 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  givenName: Alex
+                  familyName: Chan
+                  email: user@example.com
+                  role:
+                    code: internal_developer
+              alternative:
+                summary: Phone destination
+                value:
+                  givenName: Alex
+                  familyName: Chan
+                  role:
+                    code: internal_developer
+                  phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createInternalMembershipBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#createInternalMembershipBodySchema
@@ -3191,6 +3253,12 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              type: ngo
+              displayName: example
+              permissions:
+                default:
+                  code: example
             schema:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createOrganizationBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#createOrganizationBodySchema
@@ -3557,6 +3625,13 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              givenName: example
+              familyName: example
+              email: user@example.com
+              password: ExamplePass123!
+              role:
+                code: example
             schema:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createOrganizationMembershipBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#createOrganizationMembershipBodySchema
@@ -3835,6 +3910,7 @@ paths:
         required: false
         content:
           application/json:
+            example: {}
             schema:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_verifyOrganizationBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#verifyOrganizationBodySchema
@@ -3973,6 +4049,19 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  givenName: Alex
+                  familyName: Chan
+                  email: user@example.com
+              alternative:
+                summary: Phone destination
+                value:
+                  givenName: Alex
+                  familyName: Chan
+                  phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_registerUserBodySchema_ts_registerUserBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/registerUserBodySchema.ts#registerUserBodySchema
@@ -4374,6 +4463,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              refreshToken: example
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_desktopRefreshBodySchema_ts_desktopRefreshBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/desktopRefreshBodySchema.ts#desktopRefreshBodySchema
@@ -4574,6 +4665,8 @@ paths:
         required: false
         content:
           application/json:
+            example:
+              refreshToken: '0000000000000000000000000000000000000000000000000000000000000000'
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_sessionBodySchema_ts_refreshTokenBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/sessionBodySchema.ts#refreshTokenBodySchema
@@ -4708,6 +4801,8 @@ paths:
         required: false
         content:
           application/json:
+            example:
+              refreshToken: '0000000000000000000000000000000000000000000000000000000000000000'
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_sessionBodySchema_ts_revokeTokenBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/sessionBodySchema.ts#revokeTokenBodySchema
@@ -5298,6 +5393,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              name: Camera 1
+              streamUrl: rtsp://192.0.2.1:554/live
             schema:
               $ref: '#/components/schemas/camera_src_zodSchema_cameraSchema_ts_cameraPatchSchema'
   /commerce/catalog/products/ptags:
@@ -5593,6 +5691,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              name: example
+              tiers:
+              - type: example
+                price: 0
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_productSchemas_ts_createProductBodySchema'
   /commerce/catalog/products/ptags/{productId}:
@@ -6015,6 +6118,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Updated name
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema'
   /commerce/checkouts/drafts:
@@ -6307,6 +6413,40 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      country: HK
+                  shipping:
+                    recipientName: example
+                    address: example
+                    country: HK
+              alternative:
+                summary: SF pickup selected from lookup
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      country: HK
+                  shipping:
+                    recipientName: Alex Chan
+                    address: SF pickup address from lookup
+                    country: HK
+                    pickup:
+                      netCode: EXAMPLE_PICKUP_CODE
+                      locationName: SF pickup location from lookup
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
@@ -6458,6 +6598,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              items:
+              - productId: 507f1f77bcf86cd799439011
+                deliveryMethodCode: example
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutQuoteRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutQuoteRequestSchema
@@ -7076,6 +7220,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              shopCode: example
+              shopName: example
+              price: 0
             schema:
               type: object
               required:
@@ -7255,6 +7403,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              shopCode: example
             schema:
               type: object
               minProperties: 1
@@ -7598,6 +7748,8 @@ paths:
           common.requestBodyTooLarge. When shopCode is non-empty, it takes precedence and uploaded files are ignored.
         content:
           application/json:
+            example:
+              shopCode: ''
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_verifyShopCodeBodySchema_ts_verifyShopCodeBodySchema'
           multipart/form-data:
@@ -8686,6 +8838,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              idempotencyKey: example
+              reason: example
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_cancelOrderRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/orderCommandContractSchema.ts#cancelOrderRequestSchema
@@ -8997,6 +9152,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              requestedNetwork: Alipay
+              returnContext:
+                clientOrigin: https://example.com
+              idempotencyKey: example
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createOrderPaymentRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createOrderPaymentRequestSchema
@@ -9276,6 +9436,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              idempotencyKey: example
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_approveOrderRefundSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/orderCommandContractSchema.ts#approveOrderRefundSchema
@@ -9568,6 +9730,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              idempotencyKey: example
+              reason: example
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_requestOrderRefundSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/orderCommandContractSchema.ts#requestOrderRefundSchema
@@ -10736,6 +10901,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              cameraIds:
+              - 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/device_src_zodSchema_cameraSchema_ts_resolveDeviceCamerasSchema'
       x-request-schema-source: functions/device/src/zodSchema/cameraSchema.ts#resolveDeviceCamerasSchema
@@ -12104,6 +12272,20 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              clientRequestId: 00000000-0000-4000-8000-000000000000
+              appVersion: example
+              collectedAt: '2026-11-29T00:00:00Z'
+              schemaVersion: example
+              redactionVersion: example
+              runtimeSnapshot: {}
+              artifacts:
+              - clientId: 507f1f77bcf86cd799439011
+                kind: diagnostic_bundle
+                filename: example
+                contentType: application/zip
+                size: 1
+                sha256: '0000000000000000000000000000000000000000000000000000000000000000'
             schema:
               $ref: '#/components/schemas/support_src_zodSchema_bugReportSchema_ts_bugReportPresignSchema'
       x-request-schema-source: functions/support/src/zodSchema/bugReportSchema.ts#bugReportPresignSchema
@@ -12714,6 +12896,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              status: new
             schema:
               $ref: '#/components/schemas/support_src_zodSchema_bugReportSchema_ts_bugReportPatchSchema'
       x-request-schema-source: functions/support/src/zodSchema/bugReportSchema.ts#bugReportPatchSchema
@@ -13389,6 +13573,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              artifactIds:
+              - 00000000-0000-4000-8000-000000000000
             schema:
               $ref: '#/components/schemas/support_src_zodSchema_bugReportSchema_ts_bugReportDownloadSchema'
       x-request-schema-source: functions/support/src/zodSchema/bugReportSchema.ts#bugReportDownloadSchema
@@ -13649,6 +13836,26 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  petId: 507f1f77bcf86cd799439011
+                  did: '123456789'
+                  events:
+                  - timestamp: '2026-11-29T00:00:00Z'
+                    behavior: walking
+              alternative:
+                summary: Summary batch
+                value:
+                  petId: 507f1f77bcf86cd799439011
+                  did: '123456789'
+                  format: summary_v1
+                  events:
+                  - timestamp: '2026-11-29T00:00:00Z'
+                    durationSeconds: 60
+                    counts:
+                      walking: 12
             schema:
               oneOf:
               - $ref: '#/components/schemas/device_src_zodSchema_behaviorBatchSchema_ts_behaviorBatchSchema'
@@ -13988,6 +14195,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              record_uuid: example
             schema:
               $ref: '#/components/schemas/device_src_zodSchema_clipSchema_ts_clipCompleteSchema'
   /devices/upload/clips/presign:
@@ -14344,6 +14553,19 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              record_uuid: example
+              record_date: '2026-11-29'
+              petId: 507f1f77bcf86cd799439011
+              objects:
+                video:
+                  sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+                  size: 1
+                  content_type: example
+                metadata:
+                  sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+                  size: 1
+                  content_type: example
             schema:
               $ref: '#/components/schemas/device_src_zodSchema_clipSchema_ts_clipPresignSchema'
   /devices/upload/policy:
@@ -15048,6 +15270,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              value: example
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_petSchemas_ts_updateIdentifierBodySchema'
   /internal/memberships:
@@ -16374,6 +16598,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              role:
+                code: example
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipBodySchema
@@ -16833,6 +17060,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              permissionOverrides:
+                grantKeys: []
+                revokeKeys: []
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipPermissionsBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipPermissionsBodySchema
@@ -17287,6 +17518,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
@@ -17741,6 +17974,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
@@ -17925,6 +18160,8 @@ paths:
         required: false
         content:
           application/json:
+            example:
+              token: example
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getAreaSchema'
       x-public: true
@@ -18117,6 +18354,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              typeId: 507f1f77bcf86cd799439011
+              areaId: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getNetCodeSchema'
       x-public: true
@@ -18302,6 +18542,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              netCode:
+              - example
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getPickupLocationsSchema'
       x-public: true
@@ -18589,6 +18832,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              idempotencyKey: example
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_deliverOrderSchema'
       x-request-schema-source: functions/logistics/src/zodSchema/logisticsSchema.ts#deliverOrderSchema
@@ -19015,6 +19260,16 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  idempotencyKey: example
+              alternative:
+                summary: Staff pickup-code correction
+                value:
+                  idempotencyKey: example
+                  netCode: EXAMPLE_PICKUP_CODE
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_shipOrderSchema'
       x-request-schema-source: functions/logistics/src/zodSchema/logisticsSchema.ts#shipOrderSchema
@@ -19262,6 +19517,7 @@ paths:
         required: false
         content:
           application/json:
+            example: {}
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getTokenSchema'
   /notifications/system/outbox/{outboxId}/trigger:
@@ -20922,6 +21178,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              role:
+                code: example
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipBodySchema
@@ -21382,6 +21641,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              permissionOverrides:
+                grantKeys: []
+                revokeKeys: []
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipPermissionsBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipPermissionsBodySchema
@@ -21837,6 +22100,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
@@ -22293,6 +22558,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
@@ -23012,6 +23279,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              displayName: example
             schema:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#updateOrganizationBodySchema
@@ -23338,6 +23607,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              phoneNumber: '+85212345678'
+              clientName: Alex
+              message: Your pet report is ready.
             schema:
               $ref: '#/components/schemas/ClientOutboxRequest'
   /organizations/{organizationId}/client/outbox/artifacts/presign:
@@ -23647,6 +23920,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              files:
+              - type: document
+                contentType: application/pdf
+                fileSize: 1024
             schema:
               $ref: '#/components/schemas/ClientArtifactPresignRequest'
   /organizations/{organizationId}/close:
@@ -23929,6 +24207,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_lifecycleBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#lifecycleBodySchema
@@ -25198,6 +25478,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              contact:
+                email: user@example.com
             schema:
               $ref: '#/components/schemas/notifications_src_zodSchema_contactSchema_ts_organizationContactPatchSchema'
     put:
@@ -25534,6 +25817,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              contact:
+                email: user@example.com
             schema:
               $ref: '#/components/schemas/notifications_src_zodSchema_contactSchema_ts_organizationContactPutSchema'
   /organizations/{organizationId}/notifications/contact/challenges:
@@ -25844,6 +26130,15 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+              alternative:
+                summary: Phone destination
+                value:
+                  phone: '+85212345678'
             schema: &id062
               $ref: '#/components/schemas/notifications_src_zodSchema_contactChallengeBodySchema_ts_createContactChallengeBodySchema'
   /organizations/{organizationId}/notifications/contact/challenges/verify:
@@ -26136,6 +26431,17 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+                  code: '123456'
+              alternative:
+                summary: Phone destination
+                value:
+                  code: '123456'
+                  phone: '+85212345678'
             schema: &id063
               $ref: '#/components/schemas/notifications_src_zodSchema_contactChallengeBodySchema_ts_verifyContactChallengeBodySchema'
   /organizations/{organizationId}/placement-sites:
@@ -26703,6 +27009,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              name: example
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_createSiteBodySchema'
   /organizations/{organizationId}/placement-sites/{siteId}:
@@ -27297,6 +27605,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Updated name
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_updateSiteBodySchema'
     delete:
@@ -27585,6 +27896,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_deleteSiteBodySchema'
   /organizations/{organizationId}/pets/{petId}/placement:
@@ -28108,6 +28421,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              siteId: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/pet_placement_src_zodSchema_placementSchemas_ts_assignPlacementBodySchema'
       x-request-schema-source: functions/pet-placement/src/zodSchema/placementSchemas.ts#assignPlacementBodySchema
@@ -28885,6 +29200,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              key: example
+              labels:
+                en: example
+                zh: example
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_createSpeciesBodySchema'
   /reference-data/animal-species/{speciesId}:
@@ -29245,6 +29565,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              labels:
+                en: example
+                zh: example
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_updateSpeciesBodySchema'
     get:
@@ -30029,6 +30353,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              key: example
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_createBrandBodySchema'
   /reference-data/anthelmintic-brands/{brandId}:
@@ -30301,6 +30627,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              active: false
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_updateBrandBodySchema'
   /reference-data/adoption-listings:
@@ -30831,6 +31159,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              siteName: example
+              listingUrl: https://example.com
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_createAdoptionListingBodySchema'
       x-request-schema-source: functions/reference-catalogs/src/zodSchema/adoptionListingSchemas.ts#createAdoptionListingBodySchema
@@ -31415,6 +31746,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Milo
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_updateAdoptionListingBodySchema'
       x-request-schema-source: functions/reference-catalogs/src/zodSchema/adoptionListingSchemas.ts#updateAdoptionListingBodySchema
@@ -31698,6 +32032,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_deleteAdoptionListingBodySchema'
       x-request-schema-source: functions/reference-catalogs/src/zodSchema/adoptionListingSchemas.ts#deleteAdoptionListingBodySchema
@@ -32412,6 +32748,13 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              reason: Update permission override
+              permissionOverrides:
+                grantKeys:
+                - pet.profile.read
+                revokeKeys: []
             schema:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationPermissionsBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#updateOrganizationPermissionsBodySchema
@@ -33634,6 +33977,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              description: example
             schema:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationProfileBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#updateOrganizationProfileBodySchema
@@ -33923,6 +34268,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_lifecycleBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#lifecycleBodySchema
@@ -34976,6 +35323,24 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              key: pet.profile.read
+              domainKey: pet
+              resourceKey: profile
+              actionKey: read
+              name: Read pet profile
+              description: Read a reachable pet profile
+              applicability:
+                contexts:
+                - personal
+                - organization
+                assignmentTargets:
+                - personal_account_default
+                - organization_role
+                agreementEligible: true
+              sensitivity: standard
+              status: draft
+              reason: Documented permission example
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_createPermissionSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#createPermissionSchema
@@ -35714,6 +36079,15 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              code: example
+              name: example
+              description: example
+              organizationTypeKeys:
+              - ngo
+              permissionKeys: []
+              status: draft
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_createOrganizationDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#createOrganizationDefaultSchema
@@ -36471,6 +36845,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Updated name
+              reason: Update display name
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_updateOrganizationDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#updateOrganizationDefaultSchema
@@ -37276,6 +37654,17 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              code: example
+              scope: personal
+              organizationTypeKeys: []
+              name: example
+              description: example
+              permissionKeys: []
+              protectionClass: standard
+              assignmentMode: account_class_default
+              status: draft
+              reason: example
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_createRoleDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#createRoleDefaultSchema
@@ -38087,6 +38476,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Updated name
+              reason: Update display name
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_updateRoleDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#updateRoleDefaultSchema
@@ -38899,6 +39292,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Updated name
+              reason: Update display name
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_updatePermissionSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#updatePermissionSchema
@@ -39152,6 +39549,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              auditReason: Correct event notes
+              notes: Corrected notes
             schema:
               $ref: '#/components/schemas/PetOwnershipEventPatch'
       responses:
@@ -39430,6 +39831,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              mapUrl: https://www.google.com/maps?q=22.3,114.1
             schema:
               type: object
               additionalProperties: false
@@ -40544,6 +40947,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              kind: lost
+              species: example
+              district: example
             schema:
               $ref: '#/components/schemas/pet_recovery_src_zodSchema_caseSchemas_ts_createCaseSchema'
           multipart/form-data:
@@ -41245,6 +41652,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              species: example
             schema:
               $ref: '#/components/schemas/pet_recovery_src_zodSchema_caseSchemas_ts_patchCaseSchema'
           multipart/form-data:
@@ -41902,6 +42311,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_petSchemas_ts_deletePetBodySchema'
     get:
@@ -42708,6 +43119,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              name: Updated name
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_petSchemas_ts_updatePetBodySchema'
           multipart/form-data:
@@ -43024,6 +43438,12 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              requestedPermissionKeys:
+              - pet.profile.read
+              purpose: Read pet profile during care
+              requestedFrom: '2026-11-29T00:00:00Z'
+              requestedUntil: '2026-11-30T00:00:00Z'
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_accessSchemas_ts_requestBodySchema'
       x-request-schema-source: functions/pet-access/src/zodSchema/accessSchemas.ts#requestBodySchema
@@ -44085,6 +44505,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              namespace: chip
+              value: example
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_petSchemas_ts_createIdentifierBodySchema'
   /pets/{petId}/monitoring-camera:
@@ -44635,6 +45058,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              cameraId: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/camera_src_zodSchema_petCameraLinkSchema_ts_petCameraLinkSchema'
       x-request-schema-source: functions/camera/src/zodSchema/petCameraLinkSchema.ts#petCameraLinkSchema
@@ -44926,6 +45351,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              toOwner:
+                type: personal
+                id: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/pet_ownership_src_zodSchema_transferBodySchema_ts_transferBodySchema'
       x-request-schema-source: functions/pet-ownership/src/zodSchema/transferBodySchema.ts#transferBodySchema
@@ -45672,6 +46102,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              father:
+                name: example
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_pedigreeSchemas_ts_patchPedigreeBodySchema'
     put:
@@ -46161,6 +46594,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              father:
+                name: example
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_pedigreeSchemas_ts_putPedigreeBodySchema'
   /pets/{petId}/records:
@@ -47735,6 +48171,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              details:
+                results:
+                - analyte: example
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_create_blood_tests'
   /pets/{petId}/records/deworms:
@@ -48483,6 +48924,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              details:
+                productBrand: example
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_create_deworms'
   /pets/{petId}/records/medicals:
@@ -49180,6 +49625,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              details:
+                place: example
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_create_medicals'
   /pets/{petId}/records/medications:
@@ -49879,6 +50328,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              details:
+                drugName: example
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_create_medications'
   /pets/{petId}/records/services:
@@ -50574,6 +51027,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              service: example
+              occurredAt: '2026-11-29T00:00:00Z'
+              summary: example
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_serviceRecordSchemas_ts_createServiceRecordSchema'
   /pets/{petId}/records/vaccines:
@@ -51271,6 +51728,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              details:
+                vaccineName: example
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_create_vaccines'
   /pets/{petId}/recovery-cases:
@@ -52242,6 +52703,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              channel: rescue
+              rescueCategories: []
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_sourceSchemas_ts_sourceBodySchema'
       x-request-schema-source: functions/pet-profile/src/zodSchema/sourceSchemas.ts#sourceBodySchema
@@ -52630,6 +53094,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              channel: rescue
+              rescueCategories: []
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_sourceSchemas_ts_sourceBodySchema'
       x-request-schema-source: functions/pet-profile/src/zodSchema/sourceSchemas.ts#sourceBodySchema
@@ -53646,6 +54113,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
+              petId: 507f1f77bcf86cd799439011
             schema:
               $ref: '#/components/schemas/ptag_src_zodSchema_ptagSchemas_ts_assignPtagBodySchema'
       x-request-schema-source: functions/ptag/src/zodSchema/ptagSchemas.ts#assignPtagBodySchema
@@ -54000,6 +54470,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
             schema:
               $ref: '#/components/schemas/ptag_src_zodSchema_ptagSchemas_ts_transitionPtagBodySchema'
       x-request-schema-source: functions/ptag/src/zodSchema/ptagSchemas.ts#transitionPtagBodySchema
@@ -54353,6 +54825,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedRevision: '1'
             schema:
               $ref: '#/components/schemas/ptag_src_zodSchema_ptagSchemas_ts_transitionPtagBodySchema'
       x-request-schema-source: functions/ptag/src/zodSchema/ptagSchemas.ts#transitionPtagBodySchema
@@ -54704,6 +55178,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_patch_blood_tests'
     delete:
@@ -55642,6 +56118,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_patch_deworms'
     delete:
@@ -56567,6 +57045,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_patch_medicals'
     delete:
@@ -57454,6 +57934,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_patch_medications'
     delete:
@@ -58362,6 +58844,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              service: example
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_serviceRecordSchemas_ts_patchServiceRecordSchema'
     get:
@@ -58996,6 +59480,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              occurredDate: '2026-11-29'
             schema:
               $ref: '#/components/schemas/PetMedical_patch_vaccines'
     delete:
@@ -60256,6 +60742,25 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              code: free
+              cameraLimit: 0
+              aiModelSelectionLimit: 0
+              petCapacity: 0
+              videoRetentionDays: 0
+              healthAlertContactLimit: 0
+              features:
+                dailyBehaviorReminders: false
+                behaviorTrendRecords: false
+                userPrivacyProtection: false
+                dailyHighlight: false
+                healthAlerts: false
+                additionalAiModelAvailable: false
+              priceHkd: 0
+              intervalDays: 0
+              annualPriceHkd: 0
+              active: false
+              displayOrder: 0
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_planSchemas_ts_createPlanBodySchema'
   /subscriptions/plans/{planId}:
@@ -61013,6 +61518,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              cameraLimit: 0
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_planSchemas_ts_updatePlanBodySchema'
   /subscriptions/{subscriptionId}/cancel:
@@ -61316,6 +61823,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              idempotencyKey: example
+              reason: example
             schema: &id076
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_subscriptionPaymentContractSchema_ts_cancelSubscriptionRequestSchema'
   /users:
@@ -62446,6 +62956,11 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              profile:
+                name:
+                  given: Alex
+                  family: Chan
             schema:
               $ref: '#/components/schemas/iam_user_src_zodSchema_updateUserBodySchema_ts_updateUserBodySchema'
           multipart/form-data:
@@ -62488,6 +63003,13 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              intent:
+                action: add
+                channel: email
+                value: user@example.com
+                expectedIdentifierRevision: '1'
+              proofChannel: email
             schema:
               $ref: '#/components/schemas/CreateIdentifierChangeChallenge'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChangeBodySchema.ts#createChangeAuthorizationSchema
@@ -62725,6 +63247,16 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              intent:
+                action: add
+                channel: email
+                value: user@example.com
+                expectedIdentifierRevision: '1'
+              currentProof:
+                method: otp
+                challengeId: '00000000000000000000000000000000'
+                code: '123456'
             schema:
               $ref: '#/components/schemas/CreateIdentifierChange'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChangeBodySchema.ts#createIdentifierChangeSchema
@@ -62968,6 +63500,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              value: user@example.com
+              code: '123456'
             schema:
               $ref: '#/components/schemas/VerifyIdentifierChange'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChangeBodySchema.ts#verifyIdentifierChangeSchema
@@ -63220,6 +63755,12 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              expectedIdentifierRevision: '1'
+              currentProof:
+                method: otp
+                challengeId: '00000000000000000000000000000000'
+                code: '123456'
             schema:
               $ref: '#/components/schemas/RemoveUserIdentifier'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChangeBodySchema.ts#removeIdentifierSchema
@@ -63739,6 +64280,15 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+              alternative:
+                summary: Phone destination
+                value:
+                  phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_user_src_zodSchema_identifierChallengeBodySchema_ts_createIdentifierChallengeBodySchema'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChallengeBodySchema.ts#createIdentifierChallengeBodySchema
@@ -64025,6 +64575,17 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+                  code: '123456'
+              alternative:
+                summary: Phone destination
+                value:
+                  code: '123456'
+                  phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_user_src_zodSchema_identifierChallengeBodySchema_ts_verifyIdentifierChallengeBodySchema'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChallengeBodySchema.ts#verifyIdentifierChallengeBodySchema
@@ -65060,6 +65621,40 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      country: HK
+                  shipping:
+                    recipientName: example
+                    address: example
+                    country: HK
+              alternative:
+                summary: SF pickup selected from lookup
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      country: HK
+                  shipping:
+                    recipientName: Alex Chan
+                    address: SF pickup address from lookup
+                    country: HK
+                    pickup:
+                      netCode: EXAMPLE_PICKUP_CODE
+                      locationName: SF pickup location from lookup
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
@@ -65911,6 +66506,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              contact:
+                email: user@example.com
             schema:
               $ref: '#/components/schemas/notifications_src_zodSchema_contactSchema_ts_userContactPatchSchema'
     put:
@@ -66255,6 +66853,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              contact:
+                email: user@example.com
             schema:
               $ref: '#/components/schemas/notifications_src_zodSchema_contactSchema_ts_userContactPutSchema'
   /users/{userId}/notifications/contact/challenges:
@@ -66565,6 +67166,15 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+              alternative:
+                summary: Phone destination
+                value:
+                  phone: '+85212345678'
             schema: *id062
   /users/{userId}/notifications/contact/challenges/verify:
     post:
@@ -66856,6 +67466,17 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  email: user@example.com
+                  code: '123456'
+              alternative:
+                summary: Phone destination
+                value:
+                  code: '123456'
+                  phone: '+85212345678'
             schema: *id063
   /users/{userId}/password-change:
     post:
@@ -66898,6 +67519,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              currentPassword: ExamplePass123!
+              newPassword: ExamplePass123!
             schema:
               type: object
               properties:
@@ -67329,6 +67953,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              scope: session
             schema:
               $ref: '#/components/schemas/iam_user_src_zodSchema_revokeUserSessionsBodySchema_ts_revokeUserSessionsBodySchema'
       x-request-schema-source: functions/iam-user/src/zodSchema/revokeUserSessionsBodySchema.ts#revokeUserSessionsBodySchema
@@ -68327,6 +68953,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              code: '00000000000000000000000000000000'
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_promoSchemas_ts_redeemPromoSchema'
   /subscriptions/promo-codes:
@@ -68818,6 +69446,12 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              code: '00000000000000000000000000000000'
+              planCode: basic
+              durationDays: 1
+              expiresAt: '2026-11-29T00:00:00Z'
+              maxRedemptions: 1
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_promoSchemas_ts_createPromoCodeSchema'
   /subscriptions/promo-codes/{promoCodeId}:
@@ -69136,6 +69770,8 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              active: false
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_promoSchemas_ts_updatePromoCodeSchema'
   /users/{userId}/subscriptions/cancel:
@@ -69440,6 +70076,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              idempotencyKey: example
+              reason: example
             schema: *id076
   /users/{userId}/subscriptions/purchase:
     post:
@@ -69894,6 +70533,18 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              planCode: basic
+              billingMode: one_time
+              requestedNetwork: CreditCard
+              returnContext:
+                clientOrigin: https://example.com
+              idempotencyKey: example
+              billing:
+                address: 1 Example Road
+                state: HK
+                country: HK
+                postalCode: '000000'
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_subscriptionPaymentContractSchema_ts_purchaseSubscriptionRequestSchema'
   /users/{userId}/suspend:
@@ -74259,6 +74910,10 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              name: example
+              species: example
+              sex: male
             schema:
               $ref: '#/components/schemas/pet_profile_src_zodSchema_petSchemas_ts_createPetBodySchema'
       x-request-schema-source: functions/pet-profile/src/zodSchema/petSchemas.ts#createPetBodySchema
@@ -75938,6 +76593,9 @@ paths:
         required: true
         content:
           application/json:
+            example:
+              selectedCameraIds: []
+              selectedAiModelKeys: []
             schema:
               $ref: '#/components/schemas/device_account_src_zodSchema_monitoringSettingsSchema_ts_monitoringSettingsPatchSchema'
       x-request-schema-source: functions/device-account/src/zodSchema/monitoringSettingsSchema.ts#monitoringSettingsPatchSchema
@@ -76277,6 +76935,22 @@ paths:
         required: true
         content:
           application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  cameras:
+                  - sourceType: rtsp
+                    name: Camera 1
+                    streamUrl: rtsp://192.0.2.1:554/live
+              alternative:
+                summary: Xiaomi camera
+                value:
+                  cameras:
+                  - sourceType: xiaomi
+                    did: '123456789'
+                    name: Camera 1
+                    streamUrl: xiaomi://123456789
             schema:
               $ref: '#/components/schemas/camera_src_zodSchema_cameraSchema_ts_cameraRegisterRequestSchema'
   /notifications/system:
@@ -77085,7 +77759,7 @@ components:
           description: Required for add/replace; forbidden for remove. Canonical email or E.164 phone.
         expectedIdentifierRevision:
           type: string
-          pattern: ^(0|[1-9][0-9]*)$
+          pattern: ^(0|[1-9]\d{0,18})$
           description: Canonical nonnegative Int64 revision from the current user read.
       required:
       - action
@@ -77098,6 +77772,7 @@ components:
         properties:
           method:
             const: otp
+            type: string
           challengeId:
             type: string
             pattern: ^[a-f0-9]{32}$
@@ -77113,6 +77788,7 @@ components:
         properties:
           method:
             const: password
+            type: string
           password:
             type: string
             minLength: 1
@@ -77167,7 +77843,7 @@ components:
       properties:
         expectedIdentifierRevision:
           type: string
-          pattern: ^(0|[1-9][0-9]*)$
+          pattern: ^(0|[1-9]\d{0,18})$
           description: Canonical nonnegative Int64 revision from the current user read.
         currentProof:
           $ref: '#/components/schemas/IdentifierCurrentProof'
@@ -77237,8 +77913,14 @@ components:
             items:
               type: string
               pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
-          consentedFrom: {}
-          consentedUntil: {}
+          consentedFrom:
+            type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          consentedUntil:
+            type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         required:
         - decision
         additionalProperties: false
@@ -77405,9 +78087,6 @@ components:
               items:
                 type: string
                 pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
-          required:
-          - grantKeys
-          - revokeKeys
           additionalProperties: false
         reason:
           type: string
@@ -77417,7 +78096,6 @@ components:
       - givenName
       - familyName
       - role
-      - permissionOverrides
       additionalProperties: false
     iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createOrganizationBodySchema:
       type: object
@@ -77593,18 +78271,13 @@ components:
                   items:
                     type: string
                     pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
-              required:
-              - grantKeys
-              - revokeKeys
               additionalProperties: false
           required:
           - default
-          - permissionOverrides
           additionalProperties: false
       required:
       - type
       - displayName
-      - profile
       - permissions
       additionalProperties: false
     iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createOrganizationMembershipBodySchema:
@@ -77664,9 +78337,6 @@ components:
               items:
                 type: string
                 pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
-          required:
-          - grantKeys
-          - revokeKeys
           additionalProperties: false
         reason:
           type: string
@@ -77678,7 +78348,6 @@ components:
       - email
       - password
       - role
-      - permissionOverrides
       additionalProperties: false
     iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_verifyOrganizationBodySchema:
       type: object
@@ -77740,7 +78409,6 @@ components:
           - all
       required:
       - refreshToken
-      - scope
       additionalProperties: false
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema:
       type: object
@@ -77776,11 +78444,17 @@ components:
                   type: string
                   minLength: 1
                   maxLength: 500
-                state: {}
-                country: {}
+                state:
+                  type: string
+                  pattern: ^[A-Za-z]{2}$
+                country:
+                  type: string
+                  pattern: ^[A-Za-z]{2}$
                 postalCode:
                   type: string
                   pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+                  minLength: 1
+                  maxLength: 32
               required:
               - address
               - country
@@ -77815,6 +78489,8 @@ components:
               postalCode:
                 type: string
                 pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+                minLength: 1
+                maxLength: 32
             required:
             - recipientName
             - address
@@ -77835,6 +78511,7 @@ components:
                 maxLength: 500
               country:
                 const: HK
+                type: string
               pickup:
                 type: object
                 properties:
@@ -77882,7 +78559,6 @@ components:
       - quoteId
       - customer
       - shipping
-      - locale
       additionalProperties: false
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutQuoteRequestSchema:
       type: object
@@ -77934,7 +78610,6 @@ components:
                 pattern: ^[A-Za-z0-9_-]+$
             required:
             - productId
-            - quantity
             - deliveryMethodCode
             additionalProperties: false
       required:
@@ -77947,8 +78622,6 @@ components:
           default: ''
           type: string
           maxLength: 64
-      required:
-      - shopCode
       additionalProperties: false
     commerce_orders_src_zodSchema_orderCommandContractSchema_ts_cancelOrderRequestSchema:
       type: object
@@ -78524,7 +79197,10 @@ components:
       properties:
         selectedCameraIds:
           type: array
-          items: {}
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
         selectedAiModelKeys:
           maxItems: 2
           type: array
@@ -78549,7 +79225,6 @@ components:
           - type: 'null'
       required:
       - siteId
-      - areaId
       additionalProperties: false
     iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationPermissionsBodySchema:
       type: object
@@ -78638,7 +79313,10 @@ components:
               unit:
                 type: string
                 const: kg
-              measuredAt: {}
+              measuredAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
             required:
             - value
             - unit
@@ -78892,7 +79570,6 @@ components:
       - applicability
       - sensitivity
       - status
-      - replacementKeys
       - reason
       additionalProperties: false
     iam_policy_src_zodSchema_policySchemas_ts_createOrganizationDefaultSchema:
@@ -78944,7 +79621,6 @@ components:
           maxLength: 500
       required:
       - code
-      - version
       - name
       - description
       - organizationTypeKeys
@@ -79023,8 +79699,8 @@ components:
             - ngo
             - hotel
             - clinic
-          description: Unique supported organization types. Organization roles require at least one; personal/internal require
-            []. PATCH validates against the immutable stored scope.
+          description: Unique supported organization types. Organization roles require at least one; personal/internal
+            require []. PATCH validates against the immutable stored scope.
           uniqueItems: true
         code:
           type: string
@@ -79081,7 +79757,6 @@ components:
           maxLength: 500
       required:
       - code
-      - version
       - scope
       - name
       - description
@@ -79251,7 +79926,9 @@ components:
           - type: 'null'
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -79319,7 +79996,9 @@ components:
           - type: 'null'
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -79353,8 +80032,14 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
-        requestedFrom: {}
-        requestedUntil: {}
+        requestedFrom:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        requestedUntil:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
       required:
       - requestedPermissionKeys
       - purpose
@@ -79372,21 +80057,48 @@ components:
       additionalProperties: false
     RegisteredPetOwner:
       type: object
-      required: [type, id]
+      required:
+      - type
+      - id
       additionalProperties: false
       properties:
-        type: {enum: [personal, organization]}
-        id: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        type:
+          enum:
+          - personal
+          - organization
+          type: string
+        id:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
     ExternalPetTransferParty:
-      description: Private historical contact information for a party outside the system. Provide at least one nonempty field.
+      description: Private historical contact information for a party outside the system. Provide at least one nonempty
+        field.
       type: object
-      required: [type]
+      required:
+      - type
       additionalProperties: false
       properties:
-        type: {const: external}
-        displayName: {type: [string, 'null'], maxLength: 200}
-        phone: {type: [string, 'null'], pattern: '^\+[1-9][0-9]{1,14}$'}
-        email: {type: [string, 'null'], format: email, maxLength: 254}
+        type:
+          const: external
+          type: string
+        displayName:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        phone:
+          type:
+          - string
+          - 'null'
+          pattern: ^\+[1-9][0-9]{1,14}$
+          default: null
+        email:
+          type:
+          - string
+          - 'null'
+          format: email
+          maxLength: 254
+          default: null
     PetTransferParty:
       oneOf:
       - $ref: '#/components/schemas/RegisteredPetOwner'
@@ -79422,12 +80134,19 @@ components:
         updatedAt: {type: string, format: date-time}
     PetOwnershipEventPatch:
       type: object
-      required: [expectedRevision, auditReason]
+      required:
+      - expectedRevision
+      - auditReason
       minProperties: 3
       additionalProperties: false
       properties:
-        expectedRevision: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$'}
-        auditReason: {type: string, minLength: 1, maxLength: 500}
+        expectedRevision:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        auditReason:
+          type: string
+          minLength: 1
+          maxLength: 500
         fromOwner:
           description: Null is allowed for imported evidence only.
           oneOf:
@@ -79438,10 +80157,27 @@ components:
           oneOf:
           - $ref: '#/components/schemas/PetTransferParty'
           - type: 'null'
-        reasonKey: {enum: [transfer, unknown]}
-        effectiveAt: {type: [string, 'null'], format: date-time}
-        placeDescription: {type: [string, 'null'], maxLength: 200}
-        notes: {type: [string, 'null'], maxLength: 2000}
+        reasonKey:
+          enum:
+          - transfer
+          - unknown
+          type: string
+        effectiveAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        placeDescription:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
     pet_ownership_src_zodSchema_transferBodySchema_ts_transferBodySchema:
       type: object
       required: [expectedRevision, toOwner]
@@ -79463,7 +80199,12 @@ components:
           - type: string
             maxLength: 200
           - type: 'null'
-        rescueCategories: {}
+        rescueCategories:
+          maxItems: 50
+          type: array
+          items:
+            type: string
+            maxLength: 200
         placeOfOrigin:
           anyOf:
           - type: string
@@ -79623,7 +80364,10 @@ components:
     camera_src_zodSchema_cameraSchema_ts_cameraPatchSchema:
       type: object
       properties:
-        name: {}
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
         streamUrl:
           type: string
           minLength: 1
@@ -79650,7 +80394,10 @@ components:
                 did:
                   type: string
                   pattern: ^\d{1,64}$
-                name: {}
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
                 streamUrl:
                   type: string
                   minLength: 1
@@ -79666,7 +80413,10 @@ components:
                 sourceType:
                   type: string
                   const: rtsp
-                name: {}
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
                 streamUrl:
                   type: string
                   minLength: 1
@@ -79738,8 +80488,6 @@ components:
             additionalProperties: false
       required:
       - name
-      - deliveryCharge
-      - options
       - tiers
       additionalProperties: false
     commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema:
@@ -80245,7 +80993,10 @@ components:
               unit:
                 type: string
                 const: kg
-              measuredAt: {}
+              measuredAt:
+                type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
             required:
             - value
             - unit
@@ -80538,7 +81289,10 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-        occurredAt: {}
+        occurredAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         status:
           default: in_progress
           type: string
@@ -80547,7 +81301,9 @@ components:
           - completed
         completedAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         summary:
           type: string
@@ -80555,12 +81311,14 @@ components:
           maxLength: 2000
         details:
           anyOf:
-          - {}
+          - type: object
+            propertyNames:
+              type: string
+            additionalProperties: {}
           - type: 'null'
       required:
       - service
       - occurredAt
-      - status
       - summary
       additionalProperties: false
     pet_access_src_zodSchema_serviceRecordSchemas_ts_patchServiceRecordSchema:
@@ -80570,7 +81328,10 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-        occurredAt: {}
+        occurredAt:
+          type: string
+          format: date-time
+          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         status:
           type: string
           enum:
@@ -80579,7 +81340,9 @@ components:
           - cancelled
         completedAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         summary:
           type: string
@@ -80587,7 +81350,10 @@ components:
           maxLength: 2000
         details:
           anyOf:
-          - {}
+          - type: object
+            propertyNames:
+              type: string
+            additionalProperties: {}
           - type: 'null'
       additionalProperties: false
     commerce_subscriptions_src_zodSchema_planSchemas_ts_createPlanBodySchema:
@@ -80789,9 +81555,16 @@ components:
         billing:
           type: object
           properties:
-            address: {}
-            state: {}
-            country: {}
+            address:
+              type: string
+              minLength: 1
+              maxLength: 255
+            state:
+              type: string
+              pattern: ^[A-Za-z]{2}$
+            country:
+              type: string
+              pattern: ^[A-Za-z]{2}$
             postalCode:
               type: string
               maxLength: 32
@@ -80799,6 +81572,11 @@ components:
             phone:
               type: string
               pattern: ^\+[1-9]\d{1,14}$
+          required:
+          - address
+          - state
+          - country
+          - postalCode
           additionalProperties: false
       required:
       - planCode
@@ -80806,6 +81584,7 @@ components:
       - requestedNetwork
       - returnContext
       - idempotencyKey
+      - billing
       additionalProperties: false
     commerce_subscriptions_src_zodSchema_subscriptionPaymentContractSchema_ts_cancelSubscriptionRequestSchema:
       type: object
@@ -80815,7 +81594,10 @@ components:
           minLength: 1
           maxLength: 128
           pattern: ^[A-Za-z0-9._:-]+$
-        reason: {}
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
       required:
       - idempotencyKey
       - reason
@@ -80825,7 +81607,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -80867,7 +81651,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -80905,7 +81691,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -80989,7 +81777,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81071,7 +81861,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81113,7 +81905,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81153,7 +81947,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81199,7 +81995,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81243,7 +82041,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81254,7 +82054,9 @@ components:
           properties:
             cbcDate:
               anyOf:
-              - {}
+              - type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
               - type: 'null'
             knownFipHistory:
               anyOf:
@@ -81295,7 +82097,9 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - {}
+          - type: string
+            format: date-time
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         occurredDate:
           anyOf:
@@ -81306,7 +82110,9 @@ components:
           properties:
             cbcDate:
               anyOf:
-              - {}
+              - type: string
+                format: date-time
+                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
               - type: 'null'
             knownFipHistory:
               anyOf:
@@ -81351,6 +82157,7 @@ components:
         filename:
           type: string
           maxLength: 255
+          minLength: 1
     ClientOutboxRequest:
       type: object
       required:
@@ -81364,9 +82171,11 @@ components:
         clientName:
           type: string
           maxLength: 120
+          minLength: 1
         petName:
           type: string
           maxLength: 120
+          minLength: 1
         language:
           type: string
           enum:
@@ -81376,6 +82185,7 @@ components:
         message:
           type: string
           maxLength: 1024
+          minLength: 1
         report:
           $ref: '#/components/schemas/ClientArtifactReference'
         clip:
@@ -81417,12 +82227,17 @@ components:
               fileSize:
                 type: integer
                 minimum: 1
+                maximum: 9007199254740991
+                exclusiveMinimum: 0
               filename:
                 type: string
                 maxLength: 255
+                minLength: 1
         expiresIn:
           type: integer
           minimum: 1
+          maximum: 9007199254740991
+          exclusiveMinimum: 0
       description: At most one file of each type; MIME type and size are checked against server policy.
     iam_user_src_zodSchema_listUsersQuerySchema_ts_listUsersQuerySchema:
       type: object
@@ -81941,7 +82756,6 @@ components:
             additionalProperties: false
       required:
       - name
-      - areas
       additionalProperties: false
     pet_placement_src_zodSchema_placementSchemas_ts_updateSiteBodySchema:
       type: object
@@ -82108,7 +82922,6 @@ components:
           type: boolean
       required:
       - key
-      - active
       additionalProperties: false
     reference_catalogs_src_zodSchema_catalogSchemas_ts_updateBrandBodySchema:
       type: object
@@ -82202,6 +83015,7 @@ components:
           - string
           - 'null'
           format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$
       required:
       - siteName
       - listingUrl
@@ -82284,6 +83098,7 @@ components:
           - string
           - 'null'
           format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$
       required:
       - expectedRevision
       minProperties: 2
