@@ -47102,22 +47102,23 @@ paths:
       - pet-behavior
       summary: Read Behavior Summary
       operationId: R138
-      description: Returns eating, drinking, moving, and resting totals for a pet between the required `from` and
-        `to` dates, aggregated from device behavior logs. Readable by the pet's current owner, an organization with
-        a live access agreement, or an internal caller.
+      description: >-
+        Totals eating, drinking, moving, and resting from recorded behavior summaries. Returns zero counts when no
+        matching summaries exist.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-behavior/src/router.ts
       responses:
         '200':
-          description: Read Behavior Summary succeeded.
+          description: Behavior totals for the requested period.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -47144,11 +47145,14 @@ paths:
                         - moving
                         - resting
                         properties:
-                          eating: &id028
+                          eating:
                             type: integer
-                          drinking: *id028
-                          moving: *id028
-                          resting: *id028
+                          drinking:
+                            type: integer
+                          moving:
+                            type: integer
+                          resting:
+                            type: integer
                     additionalProperties: true
                     required:
                     - petId
@@ -47157,7 +47161,7 @@ paths:
                     - stats
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -47187,18 +47191,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal pet ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A date is missing or invalid, from is later than to, or an unsupported parameter was supplied.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -47227,12 +47233,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -47262,12 +47269,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required behavior permission or reach for this pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -47296,6 +47311,7 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The pet is missing or deleted.
                   value:
                     success: false
                     errorKey: common.notFound
@@ -47313,42 +47329,57 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: from
         in: query
         required: true
-        schema: &id133
+        schema:
           type: string
           minLength: 1
           maxLength: 64
+          example: '2026-11-25'
+        description: >-
+          Inclusive start. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601 timestamp. YYYY-MM-DD starts at
+          midnight UTC.
       - name: to
         in: query
         required: true
-        schema: &id134
+        schema:
           type: string
           minLength: 1
           maxLength: 64
+          example: '2026-11-25'
+        description: >-
+          Includes timestamps before this value plus 24 hours. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601
+          timestamp. YYYY-MM-DD starts at midnight UTC.
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires standing pet.behavior.read_any, standing pet.behavior.read with current pet ownership, or a live
+        exact-pet agreement granting pet.behavior.read.
   /pets/{petId}/behavior/timeline:
     get:
       tags:
       - pet-behavior
       summary: Read Behavior Timeline
       operationId: R139
-      description: Returns behavior counts for a pet between `from` and `to`, grouped into `5m`, `1h`, or `1d` buckets
-        (default `1d`). Readable by the pet's current owner, an organization with a live access agreement, or an
-        internal caller.
+      description: >-
+        Returns behavior counts in ascending UTC buckets, filling empty buckets with zeros. The default bucket is
+        1d. The maximum is 10,000 points.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-behavior/src/router.ts
       responses:
         '200':
-          description: Read Behavior Timeline succeeded.
+          description: Behavior timeline by UTC bucket.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -47374,6 +47405,9 @@ paths:
                           properties:
                             label:
                               type: string
+                              description: >-
+                                UTC bucket start. Daily labels use YYYY-MM-DD. Hourly and five-minute labels use
+                                YYYY-MM-DDTHH:mm.
                             counts:
                               type: object
                               properties:
@@ -47393,6 +47427,7 @@ paths:
                           required:
                           - label
                           - counts
+                        maxItems: 10000
                     additionalProperties: true
                     required:
                     - petId
@@ -47400,7 +47435,7 @@ paths:
                     - points
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -47430,18 +47465,22 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal pet ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: >-
+                    The date range or bucket is invalid, the range exceeds 10,000 buckets, or an unsupported
+                    parameter was supplied.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -47470,12 +47509,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -47505,12 +47545,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks the required behavior permission or reach for this pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -47539,6 +47587,7 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The pet is missing or deleted.
                   value:
                     success: false
                     errorKey: common.notFound
@@ -47556,30 +47605,44 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: from
         in: query
         required: true
-        schema: &id135
+        schema:
           type: string
           minLength: 1
           maxLength: 64
+          example: '2026-11-25'
+        description: >-
+          Inclusive start. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601 timestamp. YYYY-MM-DD starts at
+          midnight UTC.
       - name: to
         in: query
         required: true
-        schema: &id136
+        schema:
           type: string
           minLength: 1
           maxLength: 64
+          example: '2026-11-25'
+        description: >-
+          Ends at the UTC bucket containing this value. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601
+          timestamp. YYYY-MM-DD starts at midnight UTC.
       - name: bucket
         in: query
         required: false
-        schema: &id137
+        schema:
           default: 1d
           type: string
           enum:
           - 5m
           - 1h
           - 1d
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires standing pet.behavior.read_any, standing pet.behavior.read with current pet ownership, or a live
+        exact-pet agreement granting pet.behavior.read.
   /pets/{petId}/external-identifiers:
     get:
       tags:
@@ -90821,8 +90884,16 @@ components:
     pet_behavior_src_zodSchema_behaviorReadSchemas_ts_behaviorSummaryQuerySchema:
       type: object
       properties:
-        from: *id133
-        to: *id134
+        from:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: '2026-11-25'
+        to:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: '2026-11-25'
       required:
       - from
       - to
@@ -90830,13 +90901,26 @@ components:
     pet_behavior_src_zodSchema_behaviorReadSchemas_ts_behaviorTimelineQuerySchema:
       type: object
       properties:
-        from: *id135
-        to: *id136
-        bucket: *id137
+        from:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: '2026-11-25'
+        to:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: '2026-11-25'
+        bucket:
+          default: 1d
+          type: string
+          enum:
+          - 5m
+          - 1h
+          - 1d
       required:
       - from
       - to
-      - bucket
       additionalProperties: false
     pet_profile_src_zodSchema_pedigreeSchemas_ts_readPedigreeQuerySchema:
       type: object
