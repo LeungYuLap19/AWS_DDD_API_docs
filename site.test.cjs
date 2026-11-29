@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited domains document every declared error and permission rule', () => 
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -311,4 +311,24 @@ test('payment returns do not expose swallowed errors or claim payment success', 
   assert.equal(replay.parameters.find((parameter) => parameter.name === 'eventId').schema.maxLength, 128);
   assert.deepEqual(replay.responses['429'].content['application/json'].schema.properties.errorKey.enum, ['common.rateLimited']);
   assert.equal(spec.components.schemas.PaymentNotification.anyOf[0].oneOf[0].properties.card_type.type, 'string');
+});
+
+test('subscription contracts distinguish scope, checkout outcomes and catalog refinements', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  assert.deepEqual(spec.paths['/subscriptions/plans'].get['x-permission-keys'], []);
+  assert.match(spec.paths['/subscriptions/payments'].get['x-permission-rule'], /list_all is excluded/);
+  assert.match(spec.paths['/users/{userId}/subscriptions'].get.description, /Only a first self-read/);
+  const detail = spec.paths['/subscriptions/payments/{purchaseId}'].get;
+  assert.deepEqual(detail.responses['404'].content['application/json'].schema.properties.errorKey.enum, ['subscription.errors.paymentNotFound']);
+  assert.ok(detail.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.invalidBodyParams'));
+  const purchase = spec.paths['/users/{userId}/subscriptions/purchase'].post;
+  for (const status of ['200', '201', '202', '402', '502', '503']) assert.ok(purchase.responses[status], status);
+  assert.ok(!purchase.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('subscription.errors.planWithdrawn'));
+  assert.ok(purchase.responses['409'].content['application/json'].schema.properties.errorKey.enum.includes('payments.errors.upgradeQuoteChanged'));
+  const prefix = 'commerce_subscriptions_src_zodSchema_';
+  assert.equal(spec.components.schemas[prefix + 'planSchemas_ts_updatePlanBodySchema'].minProperties, 1);
+  assert.equal(spec.components.schemas[prefix + 'promoSchemas_ts_updatePromoCodeSchema'].minProperties, 1);
+  assert.deepEqual(spec.paths['/subscriptions/promo-codes'].get.parameters.find(parameter => parameter.name === 'active').schema, { type: 'string', enum: ['true', 'false'] });
+  const checkout = spec.paths['/users/{userId}/subscriptions/checkouts/{merchantReference}'].get;
+  assert.equal(checkout.parameters.find(parameter => parameter.name === 'merchantReference').schema.maxLength, 36);
 });

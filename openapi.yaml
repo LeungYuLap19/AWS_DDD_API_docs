@@ -61762,14 +61762,13 @@ paths:
         - commerce-subscriptions
       summary: Read Subscription Payment
       operationId: R286
+      x-permission-rule: >-
+        Any of subscription.payment.read_any (any purchase) or subscription.payment.read (own purchase only). IAM
+        resolves the key before lookup; Reach checks stored ownerUserId.
       description: >-
-        Reads one subscription purchase by the purchaseId returned by the payment list. Requires
-        subscription.payment.read for the personal subscriber or subscription.payment.read_any for internal
-        access. IAM resolves the detail key before the purchase lookup; shared Reach checks the stored
-        ownerUserId. Missing and foreign purchases both return 404. List and entitlement-read grants do not
-        authorize this route. Returns original purchase terms and safe lifecycle fields only. Excludes checkout
-        capabilities, action URLs, customer contacts/IPs, idempotency keys and private provider references. Does
-        not query the payment provider or change entitlement. Accepts no query parameters or request body.
+        Reads a subscription purchase, not an individual recurring charge. Missing and inaccessible purchases both
+        return 404. Returns original terms and safe lifecycle fields; excludes checkout actions, billing contacts,
+        idempotency keys, and private provider references. No query parameters or body are accepted.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -61778,12 +61777,14 @@ paths:
         - subscription.payment.read_any
         - subscription.payment.read
       parameters:
-        - name: purchaseId
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[a-fA-F0-9]{24}$'
+      - name: purchaseId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       responses:
         '200':
           description: Subscription purchase detail retrieved.
@@ -61792,8 +61793,8 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
-                  - data
+                - success
+                - data
                 properties:
                   success:
                     const: true
@@ -61804,358 +61805,7 @@ paths:
                   data:
                     $ref: '#/components/schemas/SubscriptionPaymentDetail'
         '400':
-          $ref: '#/components/responses/ClientError'
-        '401':
-          $ref: '#/components/responses/ClientError'
-        '403':
-          $ref: '#/components/responses/ClientError'
-        '404':
-          description: Purchase missing or unreachable; errorKey subscription.errors.paymentNotFound.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
-        '429':
-          $ref: '#/components/responses/ClientError'
-        '500':
-          $ref: '#/components/responses/ServerError'
-  /subscriptions/payments:
-    get:
-      tags:
-        - commerce-subscriptions
-      summary: List Subscription Payments
-      operationId: R281
-      description: >-
-        Lists purchase attempts, not individual recurring charges. Personal subscribers must provide their own
-        userId and hold subscription.payment.list. Omit userId for internal subscription.payment.list_all.
-        Checkout secrets, billing contact details, and private provider references are excluded.
-      security:
-        - bearerAuth: []
-          apiKeyAuth: []
-      x-source-router: functions/commerce-subscriptions/src/router.ts
-      responses:
-        '200':
-          description: List Subscription Payments succeeded.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - success
-                  - data
-                  - pagination
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  requestId:
-                    type: string
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - purchaseId
-                        - userId
-                        - status
-                        - planCode
-                        - billingMode
-                        - amount
-                        - currency
-                        - merchantReference
-                        - paymentStatus
-                        - createdAt
-                        - updatedAt
-                      properties:
-                        purchaseId:
-                          type: string
-                          pattern: '^[a-fA-F0-9]{24}$'
-                        userId:
-                          type: string
-                          pattern: '^[a-fA-F0-9]{24}$'
-                        status:
-                          type: string
-                          enum:
-                            - awaiting_payment
-                            - active
-                            - cancel_requested
-                            - cancelled
-                            - failed
-                            - expired
-                        planCode:
-                          type: string
-                          enum:
-                            - basic
-                            - pro
-                            - travel
-                        billingMode:
-                          type: string
-                          enum:
-                            - one_time
-                            - recurring
-                        amount:
-                          type: string
-                          description: Original price as a decimal string.
-                        currency:
-                          const: HKD
-                        merchantReference:
-                          type:
-                            - string
-                            - 'null'
-                        paymentStatus:
-                          type:
-                            - string
-                            - 'null'
-                        createdAt:
-                          type: string
-                          format: date-time
-                        updatedAt:
-                          type: string
-                          format: date-time
-                  pagination:
-                    type: object
-                    required:
-                      - page
-                      - limit
-                      - total
-                      - totalPages
-                    properties:
-                      page:
-                        type: integer
-                        minimum: 1
-                      limit:
-                        type: integer
-                        minimum: 1
-                      total:
-                        type: integer
-                        minimum: 0
-                      totalPages:
-                        type: integer
-                        minimum: 0
-        '400':
-          $ref: '#/components/responses/ClientError'
-        '401':
-          $ref: '#/components/responses/ClientError'
-        '403':
-          $ref: '#/components/responses/ClientError'
-        '429':
-          $ref: '#/components/responses/ClientError'
-        '500':
-          $ref: '#/components/responses/ServerError'
-      x-permission-keys:
-        - subscription.payment.list
-        - subscription.payment.list_all
-      parameters:
-        - name: userId
-          in: query
-          required: false
-          description: Subscriber self scope. Omit for the global internal list.
-          schema:
-            type: string
-            pattern: '^[a-fA-F0-9]{24}$'
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 1000
-            default: 1
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 50
-            default: 20
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-            enum:
-              - awaiting_payment
-              - active
-              - cancel_requested
-              - cancelled
-              - failed
-              - expired
-        - name: planCode
-          in: query
-          required: false
-          schema:
-            type: string
-            enum:
-              - basic
-              - pro
-              - travel
-        - name: billingMode
-          in: query
-          required: false
-          schema:
-            type: string
-            enum:
-              - one_time
-              - recurring
-        - name: createdAtFrom
-          in: query
-          required: false
-          description: Inclusive lower bound.
-          schema:
-            type: string
-            format: date-time
-        - name: createdAtTo
-          in: query
-          required: false
-          description: Inclusive upper bound.
-          schema:
-            type: string
-            format: date-time
-        - name: sortBy
-          in: query
-          required: false
-          schema:
-            type: string
-            enum:
-              - updatedAt
-              - createdAt
-              - status
-            default: updatedAt
-        - name: sortOrder
-          in: query
-          required: false
-          schema:
-            type: string
-            enum:
-              - asc
-              - desc
-            default: desc
-  /subscriptions/plans:
-    get:
-      tags:
-      - commerce-subscriptions
-      summary: '[PUBLIC] List Plans'
-      operationId: R159
-      x-public: true
-      description: Public list of active subscription plans with plan document IDs, server-held prices, billing intervals, and
-        feature limits. Purchases always reload the price from this catalog.
-      security: []
-      x-source-router: functions/commerce-subscriptions/src/router.ts
-      responses:
-        '200':
-          description: List Plans succeeded.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  requestId:
-                    type: string
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - planId
-                        - code
-                        - cameraLimit
-                        - aiModelSelectionLimit
-                        - petCapacity
-                        - videoRetentionDays
-                        - healthAlertContactLimit
-                        - features
-                        - priceHkd
-                        - intervalDays
-                        - annualPriceHkd
-                        - displayOrder
-                      properties:
-                        planId:
-                          type: string
-                          pattern: '^[a-fA-F0-9]{24}$'
-                        code:
-                          type: string
-                          enum:
-                            - basic
-                            - pro
-                            - travel
-                            - free
-                        cameraLimit:
-                          type: number
-                        aiModelSelectionLimit:
-                          type: number
-                        petCapacity:
-                          type: number
-                        videoRetentionDays:
-                          type: number
-                        healthAlertContactLimit:
-                          type: number
-                        features:
-                          type: object
-                          properties:
-                            dailyBehaviorReminders:
-                              oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
-                            behaviorTrendRecords:
-                              oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
-                            userPrivacyProtection:
-                              oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
-                            dailyHighlight:
-                              oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
-                            healthAlerts:
-                              oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
-                            additionalAiModelAvailable:
-                              oneOf:
-                                - type: boolean
-                                  const: false
-                                - type: boolean
-                                  const: true
-                          required:
-                            - dailyBehaviorReminders
-                            - behaviorTrendRecords
-                            - userPrivacyProtection
-                            - dailyHighlight
-                            - healthAlerts
-                            - additionalAiModelAvailable
-                        priceHkd:
-                          type: number
-                        intervalDays:
-                          type: number
-                        annualPriceHkd:
-                          type:
-                            - number
-                            - 'null'
-                        displayOrder:
-                          type: number
-                additionalProperties: true
-        '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62170,7 +61820,9 @@ paths:
                   errorKey:
                     type: string
                     enum:
+                    - common.invalidPathParam
                     - common.invalidQueryParams
+                    - common.invalidBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -62182,14 +61834,142 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path value is invalid.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - subscription.errors.paymentNotFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                subscription_errors_paymentNotFound:
+                  summary: subscription.errors.paymentNotFound
+                  description: The purchase does not exist or is outside the caller's permitted scope.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.paymentNotFound
+                    error: The purchase does not exist or is outside the caller's permitted scope.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -62218,6 +61998,561 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /subscriptions/payments:
+    get:
+      tags:
+        - commerce-subscriptions
+      summary: List Subscription Payments
+      operationId: R281
+      x-permission-rule: >-
+        With userId, requires subscription.payment.list and the caller's own user ID; list_all is excluded. Without
+        userId, requires subscription.payment.list_all for the unscoped list.
+      description: >-
+        Lists subscription purchase attempts, not individual recurring charges. Omitting status includes all
+        statuses. Dates are inclusive offset timestamps; createdAtFrom must not exceed createdAtTo. Checkout
+        secrets, billing contacts, and private provider references are excluded.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/commerce-subscriptions/src/router.ts
+      responses:
+        '200':
+          description: List Subscription Payments succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - pagination
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - purchaseId
+                      - userId
+                      - status
+                      - planCode
+                      - billingMode
+                      - amount
+                      - currency
+                      - merchantReference
+                      - paymentStatus
+                      - createdAt
+                      - updatedAt
+                      properties:
+                        purchaseId:
+                          type: string
+                          pattern: '^[a-fA-F0-9]{24}$'
+                        userId:
+                          type: string
+                          pattern: '^[a-fA-F0-9]{24}$'
+                        status:
+                          type: string
+                          enum:
+                          - awaiting_payment
+                          - active
+                          - cancel_requested
+                          - cancelled
+                          - failed
+                          - expired
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        billingMode:
+                          type: string
+                          enum:
+                          - one_time
+                          - recurring
+                        amount:
+                          type: string
+                          description: Original price as a decimal string.
+                        currency:
+                          const: HKD
+                        merchantReference:
+                          type:
+                          - string
+                          - 'null'
+                        paymentStatus:
+                          type:
+                          - string
+                          - 'null'
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                  pagination:
+                    type: object
+                    required:
+                    - page
+                    - limit
+                    - total
+                    - totalPages
+                    properties:
+                      page:
+                        type: integer
+                        minimum: 1
+                      limit:
+                        type: integer
+                        minimum: 1
+                      total:
+                        type: integer
+                        minimum: 0
+                      totalPages:
+                        type: integer
+                        minimum: 0
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        '500':
+          $ref: '#/components/responses/ServerError'
+      x-permission-keys:
+        - subscription.payment.list
+        - subscription.payment.list_all
+      parameters:
+      - name: userId
+        in: query
+        required: false
+        description: Subscriber self scope. Omit for the global internal list.
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - awaiting_payment
+          - active
+          - cancel_requested
+          - cancelled
+          - failed
+          - expired
+      - name: planCode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - basic
+          - pro
+          - travel
+      - name: billingMode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - one_time
+          - recurring
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound.
+        schema:
+          type: string
+          format: date-time
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound.
+        schema:
+          type: string
+          format: date-time
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - updatedAt
+          - createdAt
+          - status
+          default: updatedAt
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+  /subscriptions/plans:
+    get:
+      tags:
+      - commerce-subscriptions
+      summary: '[PUBLIC] List Plans'
+      operationId: R159
+      x-permission-keys: []
+      x-public: true
+      description: >-
+        Public, unpaginated active-plan catalog ordered by displayOrder, then planId. Each item includes planId,
+        prices, intervals, and feature limits. No query parameters are accepted.
+      security: []
+      x-source-router: functions/commerce-subscriptions/src/router.ts
+      responses:
+        '200':
+          description: List Plans succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - planId
+                      - code
+                      - cameraLimit
+                      - aiModelSelectionLimit
+                      - petCapacity
+                      - videoRetentionDays
+                      - healthAlertContactLimit
+                      - features
+                      - priceHkd
+                      - intervalDays
+                      - annualPriceHkd
+                      - displayOrder
+                      properties:
+                        planId:
+                          type: string
+                          pattern: '^[a-fA-F0-9]{24}$'
+                        code:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                          - free
+                        cameraLimit:
+                          type: number
+                        aiModelSelectionLimit:
+                          type: number
+                        petCapacity:
+                          type: number
+                        videoRetentionDays:
+                          type: number
+                        healthAlertContactLimit:
+                          type: number
+                        features:
+                          type: object
+                          properties:
+                            dailyBehaviorReminders:
+                              oneOf:
+                              - type: boolean
+                                const: false
+                              - type: boolean
+                                const: true
+                            behaviorTrendRecords:
+                              oneOf:
+                              - type: boolean
+                                const: false
+                              - type: boolean
+                                const: true
+                            userPrivacyProtection:
+                              oneOf:
+                              - type: boolean
+                                const: false
+                              - type: boolean
+                                const: true
+                            dailyHighlight:
+                              oneOf:
+                              - type: boolean
+                                const: false
+                              - type: boolean
+                                const: true
+                            healthAlerts:
+                              oneOf:
+                              - type: boolean
+                                const: false
+                              - type: boolean
+                                const: true
+                            additionalAiModelAvailable:
+                              oneOf:
+                              - type: boolean
+                                const: false
+                              - type: boolean
+                                const: true
+                          required:
+                          - dailyBehaviorReminders
+                          - behaviorTrendRecords
+                          - userPrivacyProtection
+                          - dailyHighlight
+                          - healthAlerts
+                          - additionalAiModelAvailable
+                        priceHkd:
+                          type: number
+                        intervalDays:
+                          type: number
+                        annualPriceHkd:
+                          type:
+                          - number
+                          - 'null'
+                        displayOrder:
+                          type: number
+                additionalProperties: true
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -62231,8 +62566,13 @@ paths:
       - commerce-subscriptions
       summary: Create Plan
       operationId: R160
-      description: Internal operation that creates a plan. The `free` plan must cost 0 and every paid plan needs
-        a billing interval; an existing plan code returns 409.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires subscription.plan.create. IAM validates the acting identity and permission standing.
+      description: >-
+        Creates a plan. The free plan must cost zero; every other plan requires a positive billing interval. All
+        fields, including all feature flags, are required.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -62271,7 +62611,7 @@ paths:
                     - code
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62302,24 +62642,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -62348,12 +62691,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -62383,12 +62727,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -62417,12 +62769,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: A plan with this code already exists.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -62451,6 +62804,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -62492,7 +62846,8 @@ paths:
         - commerce-subscriptions
       summary: Read Plan
       operationId: R280
-      description: Internal detail by plan document ID. Includes inactive plans.
+      x-permission-rule: Requires subscription.plan.read. IAM validates the acting identity and permission standing.
+      description: 'Reads a plan by document ID, including inactive plans and timestamps. No query parameters are accepted.'
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -62505,8 +62860,8 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
-                  - data
+                - success
+                - data
                 properties:
                   success:
                     const: true
@@ -62517,21 +62872,21 @@ paths:
                   data:
                     type: object
                     required:
-                      - planId
-                      - code
-                      - cameraLimit
-                      - aiModelSelectionLimit
-                      - petCapacity
-                      - videoRetentionDays
-                      - healthAlertContactLimit
-                      - features
-                      - priceHkd
-                      - intervalDays
-                      - annualPriceHkd
-                      - active
-                      - displayOrder
-                      - createdAt
-                      - updatedAt
+                    - planId
+                    - code
+                    - cameraLimit
+                    - aiModelSelectionLimit
+                    - petCapacity
+                    - videoRetentionDays
+                    - healthAlertContactLimit
+                    - features
+                    - priceHkd
+                    - intervalDays
+                    - annualPriceHkd
+                    - active
+                    - displayOrder
+                    - createdAt
+                    - updatedAt
                     properties:
                       planId:
                         type: string
@@ -62539,10 +62894,10 @@ paths:
                       code:
                         type: string
                         enum:
-                          - basic
-                          - pro
-                          - travel
-                          - free
+                        - basic
+                        - pro
+                        - travel
+                        - free
                       cameraLimit:
                         type: number
                       aiModelSelectionLimit:
@@ -62558,61 +62913,61 @@ paths:
                         properties:
                           dailyBehaviorReminders:
                             oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                            - type: boolean
+                              const: false
+                            - type: boolean
+                              const: true
                           behaviorTrendRecords:
                             oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                            - type: boolean
+                              const: false
+                            - type: boolean
+                              const: true
                           userPrivacyProtection:
                             oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                            - type: boolean
+                              const: false
+                            - type: boolean
+                              const: true
                           dailyHighlight:
                             oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                            - type: boolean
+                              const: false
+                            - type: boolean
+                              const: true
                           healthAlerts:
                             oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                            - type: boolean
+                              const: false
+                            - type: boolean
+                              const: true
                           additionalAiModelAvailable:
                             oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                            - type: boolean
+                              const: false
+                            - type: boolean
+                              const: true
                         required:
-                          - dailyBehaviorReminders
-                          - behaviorTrendRecords
-                          - userPrivacyProtection
-                          - dailyHighlight
-                          - healthAlerts
-                          - additionalAiModelAvailable
+                        - dailyBehaviorReminders
+                        - behaviorTrendRecords
+                        - userPrivacyProtection
+                        - dailyHighlight
+                        - healthAlerts
+                        - additionalAiModelAvailable
                       priceHkd:
                         type: number
                       intervalDays:
                         type: number
                       annualPriceHkd:
                         type:
-                          - number
-                          - 'null'
+                        - number
+                        - 'null'
                       active:
                         oneOf:
-                          - type: boolean
-                            const: false
-                          - type: boolean
-                            const: true
+                        - type: boolean
+                          const: false
+                        - type: boolean
+                          const: true
                       displayOrder:
                         type: number
                       createdAt:
@@ -62622,33 +62977,218 @@ paths:
                         type: string
                         format: date-time
         '400':
-          $ref: '#/components/responses/ClientError'
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidPathParam
+                    - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path value is invalid.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
         '401':
-          $ref: '#/components/responses/ClientError'
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
         '403':
-          $ref: '#/components/responses/ClientError'
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          $ref: '#/components/responses/ClientError'
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: The requested record does not exist.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
         '429':
-          $ref: '#/components/responses/ClientError'
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
         '500':
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
         - subscription.plan.read
       parameters:
-        - name: planId
-          in: path
-          required: true
-          schema:
-            type: string
-            pattern: '^[a-fA-F0-9]{24}$'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
     delete:
       tags:
       - commerce-subscriptions
       summary: Delete Plan
       operationId: R162
-      description: Internal operation that deactivates a plan so it can no longer be bought. Historic purchases
-        and current entitlements stay readable.
+      x-permission-rule: Requires subscription.plan.delete. IAM validates the acting identity and permission standing.
+      description: >-
+        Deactivates a plan; no document is deleted. An already inactive plan returns 409. Historic purchases and
+        existing entitlements remain readable.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -62690,7 +63230,7 @@ paths:
                     - active
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62720,18 +63260,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -62760,12 +63302,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -62795,12 +63338,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -62829,12 +63380,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -62863,12 +63415,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The plan is already inactive.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -62897,6 +63450,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -62913,13 +63467,18 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
     patch:
       tags:
       - commerce-subscriptions
       summary: Update Plan
       operationId: R161
-      description: Internal operation that updates a plan's price, interval, features, or availability. The plan
-        code cannot change. Existing purchases keep the price snapshot they were bought at.
+      x-permission-rule: Requires subscription.plan.update. IAM validates the acting identity and permission standing.
+      description: >-
+        Updates one or more plan fields; code cannot change. Supplied features must include all six flags. The
+        merged plan is validated, and concurrent changes return 409. Existing purchase snapshots are unchanged.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -62965,8 +63524,7 @@ paths:
                     - active
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62998,30 +63556,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -63050,12 +63612,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -63085,12 +63648,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -63119,12 +63690,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -63153,12 +63725,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The plan changed concurrently; reload and retry.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '422':
-          description: 'HTTP 422. Possible error keys: common.invalidBodyParams.'
+          description: Request cannot be applied.
           content:
             application/json:
               schema:
@@ -63187,12 +63760,13 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The updated plan would violate free-price or billing-interval rules.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -63221,6 +63795,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -63237,6 +63812,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -63251,8 +63829,10 @@ paths:
       - commerce-subscriptions
       summary: Cancel Subscription By Id
       operationId: R166
-      description: Internal cancellation of any subscription by its ID, with the same provider stop and access-until-paid-end
-        rules as self-service cancellation.
+      x-permission-rule: Requires subscription.subscription.cancel_any; Reach allows any subscription owner.
+      description: >-
+        Cancels any subscription by document ID. Uses the same paid-through access and provider retry rules as
+        self-cancellation; providerStatus reports pending_retry when confirmation is outstanding.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -63297,8 +63877,7 @@ paths:
                     - accessEndsAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -63330,30 +63909,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -63382,12 +63965,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -63417,12 +64001,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: subscription.errors.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -63451,12 +64043,13 @@ paths:
               examples:
                 subscription_errors_notFound:
                   summary: subscription.errors.notFound
+                  description: No subscription exists for the specified user or subscription ID.
                   value:
                     success: false
                     errorKey: subscription.errors.notFound
                     error: No subscription was found for this account.
         '409':
-          description: 'HTTP 409. Possible error keys: subscription.errors.concurrentChange, subscription.errors.notCancellable.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -63486,18 +64079,20 @@ paths:
               examples:
                 subscription_errors_concurrentChange:
                   summary: subscription.errors.concurrentChange
+                  description: The subscription changed during cancellation; reload before retrying.
                   value:
                     success: false
                     errorKey: subscription.errors.concurrentChange
                     error: The subscription changed during this request. Please try again.
                 subscription_errors_notCancellable:
                   summary: subscription.errors.notCancellable
+                  description: 'The subscription is neither active nor cancelled, or has no end date.'
                   value:
                     success: false
                     errorKey: subscription.errors.notCancellable
                     error: The subscription cannot be cancelled in its current state.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -63526,6 +64121,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -63542,6 +64138,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -70339,9 +70938,13 @@ paths:
       - commerce-subscriptions
       summary: Read Subscription
       operationId: R163
-      description: 'Returns the user''s effective subscription: plan, status, billing mode, paid-through date, renewal
-        and grace state, any pending next-period plan change, Travel pass, and feature limits. A first read creates
-        a two-week Basic trial for a new user. Self only, or an internal caller.'
+      x-permission-rule: >-
+        Any of subscription.subscription.read_any (any personal user) or subscription.subscription.read (own user ID
+        only).
+      description: >-
+        Returns effective entitlement, billing and renewal state, pending plan changes, Travel pass, and feature
+        limits. Only a first self-read starts the 14-day Basic trial; reading another user does not. No query
+        parameters are accepted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -70394,7 +70997,7 @@ paths:
                     - status
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -70424,18 +71027,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -70464,12 +71069,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -70499,12 +71105,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -70533,12 +71147,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -70567,6 +71182,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -70584,15 +71200,22 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /users/{userId}/subscriptions/checkouts/{merchantReference}:
     get:
       tags:
       - commerce-subscriptions
       summary: Checkout Status
       operationId: R228
-      description: Reports the status of one subscription checkout by its PA-SYS merchant reference, including card-verification
-        progress for a recurring signup. Poll it after the customer returns from the payment page. Self only, or
-        an internal caller with the broad key.
+      x-permission-rule: >-
+        Any of subscription.subscription.read_any (any personal user) or subscription.subscription.read (own user ID
+        only).
+      description: >-
+        Polls one user's checkout after returning from the payment page. Returns card-verification/payment progress
+        and an action only while reopenable. Does not confirm payment from the browser redirect alone. Query
+        parameters are rejected as common.invalidPathParam.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -70647,7 +71270,7 @@ paths:
                     additionalProperties: true
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -70676,12 +71299,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: 'A path value is invalid, or any query parameter was supplied.'
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -70710,12 +71334,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -70745,12 +71370,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: subscription.errors.checkoutNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -70779,12 +71412,13 @@ paths:
               examples:
                 subscription_errors_checkoutNotFound:
                   summary: subscription.errors.checkoutNotFound
+                  description: No matching checkout exists for this user and merchant reference.
                   value:
                     success: false
                     errorKey: subscription.errors.checkoutNotFound
                     error: No checkout attempt was found for this reference.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -70813,6 +71447,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -70830,21 +71465,29 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: merchantReference
         in: path
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 36
+          pattern: '^[A-Za-z0-9_-]+$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /users/{userId}/subscriptions/upgrade-quotes/{planCode}:
     get:
       tags:
       - commerce-subscriptions
       summary: Upgrade Quote
       operationId: R229
-      description: 'Prices an instant upgrade of the caller''s active recurring subscription to a higher plan (`basic`
-        or `pro`). The response states whether the upgrade is available, the charge for the rest of the current
-        period, and when the new price applies; send that charge back as `expectedChargeAmount` when purchasing.
-        Returns `available: false` with a reason when a downgrade is already pending. Self only.'
+      x-permission-rule: Requires subscription.subscription.quote and the caller's own user ID. No broad-user override exists.
+      description: >-
+        Quotes a higher Basic or Pro plan for the caller's active paid recurring subscription. A 200 response may be
+        unavailable with a reason, or available with blockedReason when the current period is unsettled. Send
+        chargeNow as expectedChargeAmount on purchase to detect price changes. Query parameters are rejected as
+        common.invalidPathParam.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -70867,10 +71510,12 @@ paths:
                     type: string
                   data:
                     type: object
-                    description: Shape returned by upgradeQuoteOperation in functions/commerce-subscriptions/src/operations/subscriptionExtras.ts.
+                    description: >-
+                      Shape returned by upgradeQuoteOperation in
+                      functions/commerce-subscriptions/src/operations/subscriptionExtras.ts.
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -70899,12 +71544,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: 'A path value is invalid, or any query parameter was supplied.'
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -70933,12 +71579,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -70968,12 +71615,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: subscription.errors.upgradeUnavailable.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -71002,12 +71657,13 @@ paths:
               examples:
                 subscription_errors_upgradeUnavailable:
                   summary: subscription.errors.upgradeUnavailable
+                  description: No active paid recurring subscription is eligible for this higher plan.
                   value:
                     success: false
                     errorKey: subscription.errors.upgradeUnavailable
                     error: An upgrade quote is not available for this subscription.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -71036,6 +71692,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -71052,20 +71709,30 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: planCode
         in: path
         required: true
         schema:
           type: string
+          enum:
+          - basic
+          - pro
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /users/{userId}/subscriptions/promo-redemptions:
     post:
       tags:
       - commerce-subscriptions
       summary: Redeem Promo
       operationId: R230
-      description: Redeems a promo code for the caller. A Basic or Pro code grants a trial of that plan for the
-        code's duration; a Travel code grants a Travel pass. Users with an active paid plan, an already active Travel
-        pass, or a previously used code get 409.
+      x-permission-rule: >-
+        Requires subscription.promo_code.redeem, personal acting context, a personal account, and the caller's own
+        user ID.
+      description: >-
+        Redeems a code once per user. Basic/Pro grants trial entitlement; Travel grants a Travel pass. An active
+        paid plan prevents redemption; an active Travel pass prevents another Travel grant. Codes are trimmed and
+        uppercased.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -71107,7 +71774,7 @@ paths:
                     - endsAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, subscription.errors.promoCodeInvalid.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -71137,18 +71804,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 subscription_errors_promoCodeInvalid:
                   summary: subscription.errors.promoCodeInvalid
+                  description: 'The required code body is missing, malformed, or contains unsupported fields.'
                   value:
                     success: false
                     errorKey: subscription.errors.promoCodeInvalid
                     error: This promotion code is invalid or unavailable.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -71177,12 +71846,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -71212,13 +71882,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: subscription.errors.promoCodeAlreadyUsed, subscription.errors.promoCodeInvalid,
-            subscription.errors.promoRequiresNoPaidPlan, subscription.errors.travelAlreadyActive.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -71250,30 +71927,34 @@ paths:
               examples:
                 subscription_errors_promoCodeAlreadyUsed:
                   summary: subscription.errors.promoCodeAlreadyUsed
+                  description: This user has already redeemed the code.
                   value:
                     success: false
                     errorKey: subscription.errors.promoCodeAlreadyUsed
                     error: This promotion code has already been redeemed on this account.
                 subscription_errors_promoCodeInvalid:
                   summary: subscription.errors.promoCodeInvalid
+                  description: 'The code is malformed, inactive, expired, unknown, or exhausted.'
                   value:
                     success: false
                     errorKey: subscription.errors.promoCodeInvalid
                     error: This promotion code is invalid or unavailable.
                 subscription_errors_promoRequiresNoPaidPlan:
                   summary: subscription.errors.promoRequiresNoPaidPlan
+                  description: An active paid subscription prevents promo redemption.
                   value:
                     success: false
                     errorKey: subscription.errors.promoRequiresNoPaidPlan
                     error: Promotion codes are available when no paid plan is active.
                 subscription_errors_travelAlreadyActive:
                   summary: subscription.errors.travelAlreadyActive
+                  description: This user already has an active Travel pass.
                   value:
                     success: false
                     errorKey: subscription.errors.travelAlreadyActive
                     error: A Travel pass is already active for this account.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -71302,6 +71983,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -71318,6 +72000,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -71332,8 +72017,11 @@ paths:
       - commerce-subscriptions
       summary: List Promo Codes
       operationId: R231
-      description: Internal list of promo codes with their plan, duration, expiry, redemption limit, usage count,
-        and active flag.
+      x-permission-rule: Requires subscription.promo_code.list_all. IAM validates the acting identity and permission standing.
+      description: >-
+        Unpaginated promo-code list, including document _id, terms, expiry, usage count, and active flag. Omit
+        active to include both values. Expiry bounds are inclusive and must be ordered. Unknown query parameters are
+        rejected.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -71351,11 +72039,14 @@ paths:
         required: false
         description: Filter by the stored active flag. Omit to include both values.
         schema:
-          type: boolean
+          type: string
+          enum:
+          - 'true'
+          - 'false'
       - name: expiresAtFrom
         in: query
         required: false
-        description: Inclusive expiry lower bound. Supply an offset or UTC, and do not exceed expiresAtTo.
+        description: 'Inclusive expiry lower bound. Supply an offset or UTC, and do not exceed expiresAtTo.'
         schema:
           type: string
           format: date-time
@@ -71385,6 +72076,8 @@ paths:
           enum:
           - asc
           - desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       responses:
         '200':
           description: List Promo Codes succeeded.
@@ -71414,7 +72107,7 @@ paths:
                       - _id
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -71443,12 +72136,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -71477,12 +72171,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -71512,12 +72207,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -71546,6 +72249,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -71561,8 +72265,13 @@ paths:
       - commerce-subscriptions
       summary: Create Promo Code
       operationId: R232
-      description: Internal operation that creates a promo code for `basic`, `pro`, or `travel` with a duration
-        in days, an expiry time in the future, and a maximum redemption count. A duplicate code returns 409.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires subscription.promo_code.create. IAM validates the acting identity and permission standing.
+      description: >-
+        Creates an active promo code for Basic, Pro, or Travel. Codes are trimmed and uppercased. Expiry must be in
+        the future; duplicate codes return 409.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -71594,7 +72303,7 @@ paths:
                     - promoCodeId
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -71624,18 +72333,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -71664,12 +72375,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -71699,12 +72411,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -71733,12 +72453,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: This normalized promo code already exists.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '422':
-          description: 'HTTP 422. Possible error keys: common.invalidBodyParams.'
+          description: Request cannot be applied.
           content:
             application/json:
               schema:
@@ -71767,12 +72488,13 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The supplied expiry is not in the future.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -71801,6 +72523,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -71819,7 +72542,7 @@ paths:
               code: '00000000000000000000000000000000'
               planCode: basic
               durationDays: 1
-              expiresAt: '2026-11-29T00:00:00Z'
+              expiresAt: '2099-01-01T00:00:00Z'
               maxRedemptions: 1
             schema:
               $ref: '#/components/schemas/commerce_subscriptions_src_zodSchema_promoSchemas_ts_createPromoCodeSchema'
@@ -71829,7 +72552,10 @@ paths:
       - commerce-subscriptions
       summary: Update Promo Code
       operationId: R233
-      description: Internal operation that changes a promo code's active flag, expiry, or maximum redemptions.
+      x-permission-rule: Requires subscription.promo_code.update. IAM validates the acting identity and permission standing.
+      description: >-
+        Updates at least one of active, expiresAt, or maxRedemptions by promo document ID. Expiry must be in the
+        future; the limit cannot fall below existing usage. Concurrent redemption changes return 409.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -71871,7 +72597,7 @@ paths:
                     - maxRedemptions
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -71901,18 +72627,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -71941,12 +72669,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -71976,12 +72705,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -72010,12 +72747,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -72044,12 +72782,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: Redemption usage changed concurrently; reload and retry.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '422':
-          description: 'HTTP 422. Possible error keys: common.invalidBodyParams, subscription.errors.promoLimitBelowCount.'
+          description: Request cannot be applied.
           content:
             application/json:
               schema:
@@ -72079,18 +72818,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The supplied expiry is not in the future.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 subscription_errors_promoLimitBelowCount:
                   summary: subscription.errors.promoLimitBelowCount
+                  description: The new redemption limit is below the number already redeemed.
                   value:
                     success: false
                     errorKey: subscription.errors.promoLimitBelowCount
                     error: The redemption limit cannot be lower than the number already redeemed.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -72119,6 +72860,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -72135,6 +72877,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -72149,9 +72894,11 @@ paths:
       - commerce-subscriptions
       summary: Cancel Own Subscription
       operationId: R165
-      description: Cancels the caller's own paid subscription with an `idempotencyKey` and a `reason`. Future PA-SYS
-        charges are stopped and the stored card is revoked, but access continues until the paid end date returned
-        as `accessEndsAt`. A provider outage leaves a cancellation that the server retries. No refund is issued.
+      x-permission-rule: Requires subscription.subscription.cancel and the caller's own user ID. No broad-user override exists.
+      description: >-
+        Cancels the caller's subscription. Recurring cancellation is requested from the provider; pending_retry
+        means that confirmation is outstanding, not that charges are already stopped. Access normally lasts through
+        accessEndsAt; an unpaid setup may end immediately. No refund is issued.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -72196,8 +72943,7 @@ paths:
                     - accessEndsAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -72229,30 +72975,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -72281,12 +73031,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -72316,12 +73067,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: subscription.errors.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -72350,12 +73109,13 @@ paths:
               examples:
                 subscription_errors_notFound:
                   summary: subscription.errors.notFound
+                  description: No subscription exists for the specified user or subscription ID.
                   value:
                     success: false
                     errorKey: subscription.errors.notFound
                     error: No subscription was found for this account.
         '409':
-          description: 'HTTP 409. Possible error keys: subscription.errors.concurrentChange, subscription.errors.notCancellable.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -72385,18 +73145,20 @@ paths:
               examples:
                 subscription_errors_concurrentChange:
                   summary: subscription.errors.concurrentChange
+                  description: The subscription changed during cancellation; reload before retrying.
                   value:
                     success: false
                     errorKey: subscription.errors.concurrentChange
                     error: The subscription changed during this request. Please try again.
                 subscription_errors_notCancellable:
                   summary: subscription.errors.notCancellable
+                  description: 'The subscription is neither active nor cancelled, or has no end date.'
                   value:
                     success: false
                     errorKey: subscription.errors.notCancellable
                     error: The subscription cannot be cancelled in its current state.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -72425,6 +73187,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -72441,6 +73204,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -72455,20 +73221,21 @@ paths:
       - commerce-subscriptions
       summary: Purchase Subscription
       operationId: R164
-      description: 'Buys or changes a paid plan for the caller only; `idempotencyKey` makes retries return the same
-        checkout, and a reused key with different input returns 409. Travel is one-time only. A new recurring plan
-        returns a PA-SYS card-verification link: access starts only after the first real-time charge succeeds, and
-        renewals are scheduled from the next period. An upgrade on an active recurring plan charges the quoted difference
-        now and requires `expectedChargeAmount` from the upgrade quote (a changed price returns 409); a downgrade
-        is scheduled for the next billing date. Card purchases require billing address, state, country, and postal
-        code.'
+      x-permission-rule: Requires subscription.subscription.purchase and the caller's own user ID. No broad-user override exists.
+      description: >-
+        Creates a CreditCard purchase or changes the caller's plan. Travel is one-time only. A new recurring
+        purchase opens card verification; entitlement starts after the first successful charge. Recurring upgrades
+        return 200, downgrades 202, and new checkouts 201. Reuse the same key only for a resumable attempt; terminal
+        attempts require a new key. Prices come from the active plan catalog. All billing address fields and a
+        verified user email are required.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/commerce-subscriptions/src/router.ts
       responses:
-        '201':
-          description: Purchase Subscription succeeded.
+        '200':
+          description: >-
+            Recurring upgrade completed or still processing; inspect data.status. A declined charge returns 402.
           content:
             application/json:
               schema:
@@ -72484,13 +73251,284 @@ paths:
                   requestId:
                     type: string
                   data:
-                    $ref: '#/components/schemas/Response_purchaseSubscriptionData'
+                    anyOf:
+                    - type: object
+                      properties:
+                        subscriptionPurchaseId:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        billingMode:
+                          type: string
+                          const: recurring
+                        status:
+                          type: string
+                          enum:
+                          - upgraded
+                          - processing
+                          - failed
+                        amount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        currency:
+                          type: string
+                          const: HKD
+                        effectiveAt:
+                          type: string
+                          format: date-time
+                          pattern: >-
+                            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                        adjust:
+                          type: string
+                          enum:
+                          - scheduled
+                          - pending
+                      required:
+                      - subscriptionPurchaseId
+                      - planCode
+                      - billingMode
+                      - status
+                      - amount
+                      - currency
+                      - effectiveAt
+                      - adjust
+                      additionalProperties: false
+                additionalProperties: true
+        '201':
+          description: New or resumed one-time checkout or recurring card verification.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    anyOf:
+                    - type: object
+                      properties:
+                        subscriptionPurchaseId:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        billingMode:
+                          type: string
+                          enum:
+                          - one_time
+                          - recurring
+                        status:
+                          type: string
+                          const: awaiting_payment
+                        amount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        currency:
+                          type: string
+                          const: HKD
+                        payment:
+                          anyOf:
+                          - type: object
+                            properties:
+                              merchantReference:
+                                type: string
+                                minLength: 1
+                                maxLength: 36
+                              status:
+                                type: string
+                                const: checkout_ready
+                              action:
+                                type: string
+                                minLength: 1
+                                maxLength: 2048
+                                format: uri
+                              method:
+                                type: string
+                                const: POST
+                              fields:
+                                type: object
+                                propertyNames:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_]+$'
+                                additionalProperties:
+                                  type: string
+                                  maxLength: 4096
+                            required:
+                            - merchantReference
+                            - status
+                            - action
+                            - method
+                            - fields
+                            additionalProperties: false
+                          - type: object
+                            properties:
+                              merchantReference:
+                                type: string
+                                minLength: 1
+                                maxLength: 36
+                              status:
+                                type: string
+                                const: tokenization_ready
+                              action:
+                                type: string
+                                minLength: 1
+                                maxLength: 2048
+                                format: uri
+                              method:
+                                type: string
+                                const: GET
+                            required:
+                            - merchantReference
+                            - status
+                            - action
+                            - method
+                            additionalProperties: false
+                      required:
+                      - subscriptionPurchaseId
+                      - planCode
+                      - billingMode
+                      - status
+                      - amount
+                      - currency
+                      - payment
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        subscriptionPurchaseId:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        billingMode:
+                          type: string
+                          const: recurring
+                        status:
+                          type: string
+                          const: tokenization_ready
+                        amount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        currency:
+                          type: string
+                          const: HKD
+                        payment:
+                          type: object
+                          properties:
+                            merchantReference:
+                              type: string
+                              minLength: 1
+                              maxLength: 36
+                            status:
+                              type: string
+                              const: tokenization_ready
+                            action:
+                              type: string
+                              minLength: 1
+                              maxLength: 2048
+                              format: uri
+                            method:
+                              type: string
+                              const: GET
+                          required:
+                          - merchantReference
+                          - status
+                          - action
+                          - method
+                          additionalProperties: false
+                      required:
+                      - subscriptionPurchaseId
+                      - planCode
+                      - billingMode
+                      - status
+                      - amount
+                      - currency
+                      - payment
+                      additionalProperties: false
+                additionalProperties: true
+        '202':
+          description: Downgrade scheduled for data.effectiveAt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    anyOf:
+                    - type: object
+                      properties:
+                        subscriptionPurchaseId:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        billingMode:
+                          type: string
+                          const: recurring
+                        status:
+                          type: string
+                          const: scheduled
+                        amount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        currency:
+                          type: string
+                          const: HKD
+                        effectiveAt:
+                          type: string
+                          format: date-time
+                          pattern: >-
+                            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                      required:
+                      - subscriptionPurchaseId
+                      - planCode
+                      - billingMode
+                      - status
+                      - amount
+                      - currency
+                      - effectiveAt
+                      additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams, subscription.errors.billingAddressRequired, subscription.errors.billingCountryRequired,
-            subscription.errors.billingPostalCodeRequired, subscription.errors.billingStateRequired, subscription.errors.planWithdrawn,
-            subscription.errors.travelOneTimeOnly.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -72513,7 +73551,6 @@ paths:
                     - subscription.errors.billingCountryRequired
                     - subscription.errors.billingPostalCodeRequired
                     - subscription.errors.billingStateRequired
-                    - subscription.errors.planWithdrawn
                     - subscription.errors.travelOneTimeOnly
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -72528,66 +73565,69 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 subscription_errors_billingAddressRequired:
                   summary: subscription.errors.billingAddressRequired
+                  description: Supply a nonempty billing.address for CreditCard.
                   value:
                     success: false
                     errorKey: subscription.errors.billingAddressRequired
                     error: A billing address is required for card payments.
                 subscription_errors_billingCountryRequired:
                   summary: subscription.errors.billingCountryRequired
+                  description: Supply billing.country as a two-letter country code.
                   value:
                     success: false
                     errorKey: subscription.errors.billingCountryRequired
                     error: A billing country is required for card payments.
                 subscription_errors_billingPostalCodeRequired:
                   summary: subscription.errors.billingPostalCodeRequired
+                  description: Supply billing.postalCode for CreditCard.
                   value:
                     success: false
                     errorKey: subscription.errors.billingPostalCodeRequired
                     error: A billing postal code is required for card payments.
                 subscription_errors_billingStateRequired:
                   summary: subscription.errors.billingStateRequired
+                  description: Supply billing.state as a two-letter region code.
                   value:
                     success: false
                     errorKey: subscription.errors.billingStateRequired
                     error: A billing state or region is required for card payments.
-                subscription_errors_planWithdrawn:
-                  summary: subscription.errors.planWithdrawn
-                  value:
-                    success: false
-                    errorKey: subscription.errors.planWithdrawn
-                    error: The selected plan is no longer available for purchase.
                 subscription_errors_travelOneTimeOnly:
                   summary: subscription.errors.travelOneTimeOnly
+                  description: Travel only accepts billingMode one_time.
                   value:
                     success: false
                     errorKey: subscription.errors.travelOneTimeOnly
                     error: Travel access is available as a one-time purchase only.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -72616,12 +73656,48 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
+        '402':
+          description: Payment declined.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - payments.errors.upgradeChargeDeclined
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                payments_errors_upgradeChargeDeclined:
+                  summary: payments.errors.upgradeChargeDeclined
+                  description: The provider declined the upgrade top-up charge.
+                  value:
+                    success: false
+                    errorKey: payments.errors.upgradeChargeDeclined
+                    error: The provider declined the upgrade top-up charge.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -72638,6 +73714,7 @@ paths:
                     enum:
                     - common.forbidden
                     - common.passwordChangeRequired
+                    - payments.errors.returnUrlNotAllowed
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -72651,12 +73728,27 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+                payments_errors_returnUrlNotAllowed:
+                  summary: payments.errors.returnUrlNotAllowed
+                  description: The requested client origin is not allowed by the payment return URL configuration.
+                  value:
+                    success: false
+                    errorKey: payments.errors.returnUrlNotAllowed
+                    error: payments.errors.returnUrlNotAllowed
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound, subscription.errors.planNotFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -72673,6 +73765,7 @@ paths:
                     enum:
                     - common.notFound
                     - subscription.errors.planNotFound
+                    - payments.errors.purchaseNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -72686,22 +73779,27 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The target user is not an active personal account.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
                 subscription_errors_planNotFound:
                   summary: subscription.errors.planNotFound
+                  description: The selected plan is missing or inactive.
                   value:
                     success: false
                     errorKey: subscription.errors.planNotFound
                     error: The selected plan could not be found.
+                payments_errors_purchaseNotFound:
+                  summary: payments.errors.purchaseNotFound
+                  description: The underlying subscription purchase could not be loaded.
+                  value:
+                    success: false
+                    errorKey: payments.errors.purchaseNotFound
+                    error: The purchase could not be found.
         '409':
-          description: 'HTTP 409. Possible error keys: payments.errors.downgradePending, payments.errors.paymentRetryRequiresNewKey,
-            payments.errors.recurringCancellationRequested, subscription.errors.alreadyOnPlan, subscription.errors.downgradeRequiresRecurring,
-            subscription.errors.idempotencyConflict, subscription.errors.planNotPurchasable, subscription.errors.planWithdrawn,
-            subscription.errors.purchaseNotPayable, subscription.errors.replacementPending, subscription.errors.travelAlreadyActive,
-            subscription.errors.travelNotAvailableOnPro.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -72723,11 +73821,28 @@ paths:
                     - subscription.errors.downgradeRequiresRecurring
                     - subscription.errors.idempotencyConflict
                     - subscription.errors.planNotPurchasable
-                    - subscription.errors.planWithdrawn
                     - subscription.errors.purchaseNotPayable
                     - subscription.errors.replacementPending
                     - subscription.errors.travelAlreadyActive
                     - subscription.errors.travelNotAvailableOnPro
+                    - payments.errors.purchaseMismatch
+                    - payments.errors.networkNotAllowed
+                    - payments.errors.idempotencyConflict
+                    - payments.errors.paymentConfirmationPending
+                    - payments.errors.recurringAlreadyConfigured
+                    - payments.errors.recurringSchedulePending
+                    - payments.errors.recurringScheduleNotFound
+                    - payments.errors.recurringScheduleReconciliationRequired
+                    - payments.errors.recurringReEnrollmentRequired
+                    - payments.errors.recurringTokenizationIncomplete
+                    - payments.errors.recurringActionRequired
+                    - payments.errors.upgradePending
+                    - payments.errors.downgradeEffectiveDateInvalid
+                    - payments.errors.recurringAdjustConflict
+                    - payments.errors.recurringAdjustRejected
+                    - payments.errors.upgradeNotPayable
+                    - payments.errors.upgradeCurrentPeriodUnsettled
+                    - payments.errors.upgradeQuoteChanged
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -72737,82 +73852,229 @@ paths:
                   details:
                     type: object
                     additionalProperties: true
+                  data:
+                    type: object
+                    description: >-
+                      When supplied, checkout describes the existing attempt. Rejected downgrades include fallback
+                      requiring explicit confirmation; uncertain outcomes include retry guidance.
+                    additionalProperties: true
                 additionalProperties: false
               examples:
                 payments_errors_downgradePending:
                   summary: payments.errors.downgradePending
+                  description: Another next-period plan change is pending or conflicts with this request.
                   value:
                     success: false
                     errorKey: payments.errors.downgradePending
                     error: A subscription plan change is already pending.
                 payments_errors_paymentRetryRequiresNewKey:
                   summary: payments.errors.paymentRetryRequiresNewKey
+                  description: This attempt is terminal; inspect data.checkout and start a new attempt with a new key.
                   value:
                     success: false
                     errorKey: payments.errors.paymentRetryRequiresNewKey
                     error: Use a new idempotency key to retry this payment.
                 payments_errors_recurringCancellationRequested:
                   summary: payments.errors.recurringCancellationRequested
+                  description: The recurring subscription is cancelled or cancellation is in progress.
                   value:
                     success: false
                     errorKey: payments.errors.recurringCancellationRequested
                     error: The recurring schedule is already being cancelled.
                 subscription_errors_alreadyOnPlan:
                   summary: subscription.errors.alreadyOnPlan
+                  description: The user already holds this non-trial plan within its access window.
                   value:
                     success: false
                     errorKey: subscription.errors.alreadyOnPlan
                     error: You are already subscribed to this plan.
                 subscription_errors_downgradeRequiresRecurring:
                   summary: subscription.errors.downgradeRequiresRecurring
+                  description: The current and requested plans cannot be changed through a recurring downgrade.
                   value:
                     success: false
                     errorKey: subscription.errors.downgradeRequiresRecurring
                     error: A recurring subscription is required to schedule a plan change.
                 subscription_errors_idempotencyConflict:
                   summary: subscription.errors.idempotencyConflict
+                  description: This user and plan already used the key with a different amount or billing mode.
                   value:
                     success: false
                     errorKey: subscription.errors.idempotencyConflict
                     error: The idempotency key was already used with different purchase details.
                 subscription_errors_planNotPurchasable:
                   summary: subscription.errors.planNotPurchasable
+                  description: The selected plan has no positive purchase price.
                   value:
                     success: false
                     errorKey: subscription.errors.planNotPurchasable
                     error: The selected plan cannot be purchased.
-                subscription_errors_planWithdrawn:
-                  summary: subscription.errors.planWithdrawn
-                  value:
-                    success: false
-                    errorKey: subscription.errors.planWithdrawn
-                    error: The selected plan is no longer available for purchase.
                 subscription_errors_purchaseNotPayable:
                   summary: subscription.errors.purchaseNotPayable
+                  description: The existing purchase is no longer awaiting payment.
                   value:
                     success: false
                     errorKey: subscription.errors.purchaseNotPayable
                     error: The subscription purchase is no longer payable.
                 subscription_errors_replacementPending:
                   summary: subscription.errors.replacementPending
+                  description: Another plan replacement is still awaiting payment; inspect data.checkout when present.
                   value:
                     success: false
                     errorKey: subscription.errors.replacementPending
                     error: A plan change for this subscription is already awaiting payment.
                 subscription_errors_travelAlreadyActive:
                   summary: subscription.errors.travelAlreadyActive
+                  description: This user already has an active Travel pass.
                   value:
                     success: false
                     errorKey: subscription.errors.travelAlreadyActive
                     error: A Travel pass is already active for this account.
                 subscription_errors_travelNotAvailableOnPro:
                   summary: subscription.errors.travelNotAvailableOnPro
+                  description: Travel cannot be purchased while Pro access remains active.
                   value:
                     success: false
                     errorKey: subscription.errors.travelNotAvailableOnPro
                     error: Travel is unavailable while Pro access is active.
+                payments_errors_purchaseMismatch:
+                  summary: payments.errors.purchaseMismatch
+                  description: The stored purchase does not match the requested purchase type or ID.
+                  value:
+                    success: false
+                    errorKey: payments.errors.purchaseMismatch
+                    error: payments.errors.purchaseMismatch
+                payments_errors_networkNotAllowed:
+                  summary: payments.errors.networkNotAllowed
+                  description: The requested network is not allowed by the stored purchase.
+                  value:
+                    success: false
+                    errorKey: payments.errors.networkNotAllowed
+                    error: payments.errors.networkNotAllowed
+                payments_errors_idempotencyConflict:
+                  summary: payments.errors.idempotencyConflict
+                  description: The payment key already identifies different payment terms or return URL.
+                  value:
+                    success: false
+                    errorKey: payments.errors.idempotencyConflict
+                    error: payments.errors.idempotencyConflict
+                payments_errors_paymentConfirmationPending:
+                  summary: payments.errors.paymentConfirmationPending
+                  description: >-
+                    The payment outcome is not confirmed. Inspect data.checkout or data.retry; do not blindly start
+                    another payment.
+                  value:
+                    success: false
+                    errorKey: payments.errors.paymentConfirmationPending
+                    error: payments.errors.paymentConfirmationPending
+                payments_errors_recurringAlreadyConfigured:
+                  summary: payments.errors.recurringAlreadyConfigured
+                  description: The recurring attempt has succeeded or already has an active schedule.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringAlreadyConfigured
+                    error: payments.errors.recurringAlreadyConfigured
+                payments_errors_recurringSchedulePending:
+                  summary: payments.errors.recurringSchedulePending
+                  description: The recurring schedule is not yet in a usable active state.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringSchedulePending
+                    error: The recurring schedule is still being submitted to the payment provider.
+                payments_errors_recurringScheduleNotFound:
+                  summary: payments.errors.recurringScheduleNotFound
+                  description: No recurring schedule exists for this purchase.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringScheduleNotFound
+                    error: The recurring schedule could not be found.
+                payments_errors_recurringScheduleReconciliationRequired:
+                  summary: payments.errors.recurringScheduleReconciliationRequired
+                  description: Stored recurring terms cannot be reconciled with the provider schedule.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringScheduleReconciliationRequired
+                    error: payments.errors.recurringScheduleReconciliationRequired
+                payments_errors_recurringReEnrollmentRequired:
+                  summary: payments.errors.recurringReEnrollmentRequired
+                  description: The completed recurring schedule requires re-enrollment.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringReEnrollmentRequired
+                    error: The completed recurring schedule requires re-enrollment.
+                payments_errors_recurringTokenizationIncomplete:
+                  summary: payments.errors.recurringTokenizationIncomplete
+                  description: Card verification or schedule setup has not finished.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringTokenizationIncomplete
+                    error: Card verification or schedule setup has not finished.
+                payments_errors_recurringActionRequired:
+                  summary: payments.errors.recurringActionRequired
+                  description: The recurring schedule needs customer or staff action before a plan change.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringActionRequired
+                    error: The recurring schedule needs customer or staff action before a plan change.
+                payments_errors_upgradePending:
+                  summary: payments.errors.upgradePending
+                  description: An upgrade charge or its application is still pending.
+                  value:
+                    success: false
+                    errorKey: payments.errors.upgradePending
+                    error: An upgrade charge or its application is still pending.
+                payments_errors_downgradeEffectiveDateInvalid:
+                  summary: payments.errors.downgradeEffectiveDateInvalid
+                  description: The plan-change boundary is no longer in the future; reload the subscription.
+                  value:
+                    success: false
+                    errorKey: payments.errors.downgradeEffectiveDateInvalid
+                    error: The plan-change boundary is no longer in the future; reload the subscription.
+                payments_errors_recurringAdjustConflict:
+                  summary: payments.errors.recurringAdjustConflict
+                  description: >-
+                    Unsettled provider transactions prevent the downgrade. Explicit confirmation is required before
+                    following data.fallback.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringAdjustConflict
+                    error: >-
+                      Unsettled provider transactions prevent the downgrade. Explicit confirmation is required
+                      before following data.fallback.
+                payments_errors_recurringAdjustRejected:
+                  summary: payments.errors.recurringAdjustRejected
+                  description: >-
+                    The provider rejected the downgrade. Explicit confirmation is required before following
+                    data.fallback.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringAdjustRejected
+                    error: >-
+                      The provider rejected the downgrade. Explicit confirmation is required before following
+                      data.fallback.
+                payments_errors_upgradeNotPayable:
+                  summary: payments.errors.upgradeNotPayable
+                  description: The requested upgrade does not produce an eligible positive price difference.
+                  value:
+                    success: false
+                    errorKey: payments.errors.upgradeNotPayable
+                    error: The requested upgrade does not produce an eligible positive price difference.
+                payments_errors_upgradeCurrentPeriodUnsettled:
+                  summary: payments.errors.upgradeCurrentPeriodUnsettled
+                  description: The current billing period is not confirmed paid; no upgrade top-up can be charged.
+                  value:
+                    success: false
+                    errorKey: payments.errors.upgradeCurrentPeriodUnsettled
+                    error: The current billing period is not confirmed paid; no upgrade top-up can be charged.
+                payments_errors_upgradeQuoteChanged:
+                  summary: payments.errors.upgradeQuoteChanged
+                  description: The current top-up differs from expectedChargeAmount; show a fresh quote before retrying.
+                  value:
+                    success: false
+                    errorKey: payments.errors.upgradeQuoteChanged
+                    error: The current top-up differs from expectedChargeAmount; show a fresh quote before retrying.
         '422':
-          description: 'HTTP 422. Possible error keys: subscription.errors.billingEmailRequired, subscription.errors.billingPhoneRequired.'
+          description: Request cannot be applied.
           content:
             application/json:
               schema:
@@ -72829,6 +74091,8 @@ paths:
                     enum:
                     - subscription.errors.billingEmailRequired
                     - subscription.errors.billingPhoneRequired
+                    - payments.errors.unsupportedRecurringInterval
+                    - payments.errors.recurringIntervalMissing
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -72842,18 +74106,34 @@ paths:
               examples:
                 subscription_errors_billingEmailRequired:
                   summary: subscription.errors.billingEmailRequired
+                  description: The user must have a verified email identifier; billing cannot override it.
                   value:
                     success: false
                     errorKey: subscription.errors.billingEmailRequired
                     error: A billing email address is required.
                 subscription_errors_billingPhoneRequired:
                   summary: subscription.errors.billingPhoneRequired
+                  description: Supply billing.phone in E.164 format or add a verified E.164 phone identifier.
                   value:
                     success: false
                     errorKey: subscription.errors.billingPhoneRequired
                     error: A valid billing phone number is required.
+                payments_errors_unsupportedRecurringInterval:
+                  summary: payments.errors.unsupportedRecurringInterval
+                  description: The billing interval is unsupported or differs from the current recurring frequency.
+                  value:
+                    success: false
+                    errorKey: payments.errors.unsupportedRecurringInterval
+                    error: The billing interval is unsupported or differs from the current recurring frequency.
+                payments_errors_recurringIntervalMissing:
+                  summary: payments.errors.recurringIntervalMissing
+                  description: The stored recurring purchase lacks its billing interval.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringIntervalMissing
+                    error: The stored recurring purchase lacks its billing interval.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -72882,10 +74162,97 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+        '502':
+          description: Upstream outcome unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - payments.errors.paymentConfirmationPending
+                    - common.internalError
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                  data:
+                    type: object
+                    description: >-
+                      For an uncertain downgrade, status is confirmation_pending and retry specifies the same
+                      idempotency key.
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                payments_errors_paymentConfirmationPending:
+                  summary: payments.errors.paymentConfirmationPending
+                  description: >-
+                    The payment outcome is not confirmed. Inspect data.checkout or data.retry; do not blindly start
+                    another payment.
+                  value:
+                    success: false
+                    errorKey: payments.errors.paymentConfirmationPending
+                    error: payments.errors.paymentConfirmationPending
+                common_internalError:
+                  summary: common.internalError
+                  description: An internal or upstream failure prevented completion.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.serviceUnavailable
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: The required payment service or recurring configuration is unavailable.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: Service temporarily unavailable. Please try again later.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -72898,6 +74265,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -83991,6 +85361,19 @@ components:
       - active
       - displayOrder
       additionalProperties: false
+      allOf:
+      - if:
+          properties:
+            code:
+              const: free
+        then:
+          properties:
+            priceHkd:
+              const: 0
+        else:
+          properties:
+            intervalDays:
+              minimum: 1
     commerce_subscriptions_src_zodSchema_planSchemas_ts_updatePlanBodySchema:
       type: object
       properties:
@@ -84058,6 +85441,7 @@ components:
           minimum: 0
           maximum: 9007199254740991
       additionalProperties: false
+      minProperties: 1
     commerce_subscriptions_src_zodSchema_subscriptionPaymentContractSchema_ts_purchaseSubscriptionRequestSchema:
       type: object
       properties:
@@ -84096,10 +85480,13 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          pattern: ^[A-Za-z0-9._:-]+$
+          pattern: '^[A-Za-z0-9._:-]+$'
         expectedChargeAmount:
           type: string
-          pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+          pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+          description: >-
+            Optional quoted upgrade top-up. Send chargeNow from the upgrade quote to reject a changed price before
+            charging.
         billing:
           type: object
           properties:
@@ -84109,23 +85496,32 @@ components:
               maxLength: 255
             state:
               type: string
-              pattern: ^[A-Za-z]{2}$
+              pattern: '^[A-Za-z]{2}$'
+              description: 'Two ASCII letters, trimmed and uppercased; this API does not validate an address database.'
             country:
               type: string
-              pattern: ^[A-Za-z]{2}$
+              pattern: '^[A-Za-z]{2}$'
+              description: 'Two ASCII letters, trimmed and uppercased.'
             postalCode:
               type: string
               maxLength: 32
-              pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+              pattern: '^[A-Za-z0-9][A-Za-z0-9 -]*$'
+              description: >-
+                1-32 characters, starting with a letter or digit; subsequent characters may include spaces or
+                hyphens. 00000 passes format validation.
             phone:
               type: string
-              pattern: ^\+[1-9]\d{1,14}$
+              pattern: '^\+[1-9]\d{1,14}$'
+              description: Optional E.164 phone override; otherwise a verified user phone is required.
           required:
           - address
           - state
           - country
           - postalCode
           additionalProperties: false
+          description: >-
+            Required for CreditCard. Email comes from the user's verified identifier; phone uses this override or
+            a verified phone identifier.
       required:
       - planCode
       - billingMode
@@ -84134,6 +85530,15 @@ components:
       - idempotencyKey
       - billing
       additionalProperties: false
+      allOf:
+      - if:
+          properties:
+            planCode:
+              const: travel
+        then:
+          properties:
+            billingMode:
+              const: one_time
     commerce_subscriptions_src_zodSchema_subscriptionPaymentContractSchema_ts_cancelSubscriptionRequestSchema:
       type: object
       properties:
@@ -85228,7 +86633,8 @@ components:
       properties:
         code:
           type: string
-          pattern: ^[A-Z0-9]{4,32}$
+          pattern: '^[A-Za-z0-9]{4,32}$'
+          description: Trimmed and uppercased before lookup or storage.
       required:
       - code
       additionalProperties: false
@@ -85237,7 +86643,8 @@ components:
       properties:
         code:
           type: string
-          pattern: ^[A-Z0-9]{4,32}$
+          pattern: '^[A-Za-z0-9]{4,32}$'
+          description: Trimmed and uppercased before lookup or storage.
         planCode:
           type: string
           enum:
@@ -85251,7 +86658,9 @@ components:
         expiresAt:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          description: Must be in the future; include UTC Z or a numeric offset.
         maxRedemptions:
           type: integer
           minimum: 1
@@ -85271,12 +86680,14 @@ components:
         expiresAt:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         maxRedemptions:
           type: integer
           minimum: 1
           maximum: 1000000
       additionalProperties: false
+      minProperties: 1
     pet_placement_src_zodSchema_placementSchemas_ts_createSiteBodySchema:
       type: object
       properties:
