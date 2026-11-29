@@ -2663,6 +2663,7 @@ paths:
       - iam-bootstrap
       summary: Create Internal Membership
       operationId: R012
+      x-permission-rule: "Required: iam.internal_membership.create. Role-assignment policy is checked separately."
       description: Creates internal staff with an active membership and role. The account remains pending until
         its email or phone is verified by OTP. Names must each contain 1-100 characters after sanitization.
         Protected roles require `reason`; permission overrides must be valid for the role and scope.
@@ -2749,12 +2750,14 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body contains invalid fields, or a protected role change lacks a reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -2789,6 +2792,7 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing, invalid, or no longer authenticates an active account.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -2824,10 +2828,18 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, or role-assignment policy does not allow this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '409':
           description: 'HTTP 409. Possible error keys: iam.bootstrap.identifierConflict.'
           content:
@@ -2928,6 +2940,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -2951,6 +2964,7 @@ paths:
                   email: user@example.com
                   role:
                     code: internal_developer
+                  reason: Provision authorized internal developer access
               alternative:
                 summary: Phone destination
                 value:
@@ -2958,16 +2972,21 @@ paths:
                   familyName: Chan
                   role:
                     code: internal_developer
+                  reason: Provision authorized internal developer access
                   phone: '+85212345678'
             schema:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createInternalMembershipBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#createInternalMembershipBodySchema
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /auth/registrations/organizations:
     post:
       tags:
       - iam-bootstrap
       summary: Create Organization
       operationId: R009
+      x-permission-rule: "Required: iam.organization.create. IAM validates the selected acting context."
       description: Creates an NGO, hotel, or clinic in provisioning with pending verification and an organization
         permission policy. The first admin membership activates it. Overrides must stay within the selected default
         policy's ceiling. A non-null `shortName` must be unique, case-insensitively.
@@ -3051,12 +3070,14 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body contains invalid fields, or a protected role change lacks a reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -3091,6 +3112,7 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing, invalid, or no longer authenticates an active account.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -3126,10 +3148,18 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, or role-assignment policy does not allow this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '409':
           description: 'HTTP 409. Possible error keys: iam.bootstrap.organizationConflict, iam.bootstrap.shortNameConflict.'
           content:
@@ -3238,6 +3268,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -3261,12 +3292,16 @@ paths:
             schema:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createOrganizationBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#createOrganizationBodySchema
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /auth/registrations/organizations/{organizationId}/memberships:
     post:
       tags:
       - iam-bootstrap
       summary: Create Organization Membership
       operationId: R011
+      x-permission-rule: "Any of: iam.organization_membership.create_any for cross-organization access, or iam.organization_membership.create for the acting organization. Role-assignment policy is checked separately."
       description: Creates organization staff with an active membership and password credential. Organization admins
         may add members to their organization; internal callers may add them to any organization. The first member of
         a provisioning organization must be an admin, which activates it. Provisioned staff must change passwords
@@ -3360,18 +3395,21 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body contains invalid fields, or a protected role change lacks a reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The organizationId must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
@@ -3406,6 +3444,7 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing, invalid, or no longer authenticates an active account.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -3441,10 +3480,18 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, or role-assignment policy does not allow this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
           description: 'HTTP 404. Possible error keys: iam.bootstrap.organizationNotFound.'
           content:
@@ -3605,6 +3652,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -3631,6 +3679,8 @@ paths:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_createOrganizationMembershipBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#createOrganizationMembershipBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
@@ -3642,6 +3692,7 @@ paths:
       - iam-bootstrap
       summary: Verify Organization
       operationId: R010
+      x-permission-rule: "Required: iam.organization.verify_any. Unscoped reach is required."
       description: Internal operation that marks an organization's verification as verified. Closed organizations
         return 409; already-verified organizations return 200.
       security:
@@ -3707,12 +3758,14 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body contains invalid fields, or a protected role change lacks a reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The organizationId must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
@@ -3747,6 +3800,7 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing, invalid, or no longer authenticates an active account.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -3782,10 +3836,18 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, or role-assignment policy does not allow this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
           description: 'HTTP 404. Possible error keys: iam.bootstrap.organizationNotFound.'
           content:
@@ -3886,6 +3948,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -3905,6 +3968,8 @@ paths:
               $ref: '#/components/schemas/iam_bootstrap_src_zodSchema_bootstrapBodySchemas_ts_verifyOrganizationBodySchema'
       x-request-schema-source: functions/iam-bootstrap/src/zodSchema/bootstrapBodySchemas.ts#verifyOrganizationBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
@@ -77415,6 +77480,23 @@ components:
       in: header
       name: x-checkout-token
   parameters:
+    ActingContext:
+      name: X-Acting-Context
+      in: header
+      required: false
+      description: Select an existing acting context. Omission selects personal; staff must select organization or internal. This grants no permissions.
+      schema:
+        type: string
+        enum: [personal, organization, internal]
+        default: personal
+    ActingOrganization:
+      name: X-Acting-Organization
+      in: header
+      required: false
+      description: Required when X-Acting-Context is organization. Identifies the caller's acting organization, not necessarily the target resource's organization.
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
     x-deployment-id:
       name: x-deployment-id
       in: header

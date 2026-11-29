@@ -141,6 +141,7 @@ test('endpoint permission block distinguishes absence from missing documentation
   assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /pet\.profile\.read/);
   assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['<script>'] }), /<script>/);
   assert.match(permissionKeysContent({}), /have not been audited/);
+  assert.match(permissionKeysContent({ 'x-permission-keys': ['example.read'], 'x-permission-rule': 'Any of: <scoped>' }), /Any of: &lt;scoped&gt;/);
 });
 
 test('response examples render per-error explanations as escaped text', () => {
@@ -154,4 +155,27 @@ test('response examples render per-error explanations as escaped text', () => {
   assert.match(rendered, /response-description/);
   assert.match(rendered, /example\.error/);
   assert.doesNotMatch(rendered, /<script>/);
+});
+
+test('audited IAM domains document every declared error and permission rule', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0 };
+  for (const methods of Object.values(spec.paths)) {
+    for (const operation of Object.values(methods)) {
+      const domain = operation.tags?.find((tag) => tag in counts);
+      if (!domain) continue;
+      counts[domain]++;
+      assert.ok(Array.isArray(operation['x-permission-keys']), operation.operationId);
+      if (operation['x-permission-keys'].length) assert.ok(operation['x-permission-rule'], operation.operationId);
+      for (const response of Object.values(operation.responses)) {
+        const media = response.content?.['application/json'];
+        const keys = media?.schema?.properties?.errorKey?.enum;
+        if (!keys) continue;
+        const examples = Object.values(media.examples || {});
+        assert.deepEqual(examples.map((example) => example.value.errorKey).sort(), keys.slice().sort(), operation.operationId);
+        for (const example of examples) assert.ok(example.description, operation.operationId + ': ' + example.value.errorKey);
+      }
+    }
+  }
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4 });
 });
