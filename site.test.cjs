@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited IAM domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited IAM domains document every declared error and permission rule', ()
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -249,4 +249,28 @@ test('user lifecycle and proof documentation preserve distinct contracts', () =>
   const multipart = spec.components.schemas.UserUpdateMultipart;
   assert.equal(multipart.additionalProperties, false);
   assert.equal(multipart.properties.payload.maxLength, 4096);
+});
+
+test('catalog separates public lookup from protected shop management', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  for (const [path, method] of [
+    ['/commerce/catalog/products/ptags', 'get'], ['/commerce/catalog/products/ptags/{productId}', 'get'],
+    ['/commerce/discount-codes', 'get'], ['/commerce/discount-codes/verify', 'post'],
+  ]) {
+    assert.deepEqual(spec.paths[path][method]['x-permission-keys'], []);
+    assert.deepEqual(spec.paths[path][method].security, []);
+  }
+  for (const [path, method] of [
+    ['/commerce/discount-codes', 'post'], ['/commerce/discount-codes/{shopId}', 'get'],
+    ['/commerce/discount-codes/{shopId}', 'patch'], ['/commerce/discount-codes/{shopId}', 'delete'],
+  ]) {
+    const operation = spec.paths[path][method];
+    assert.ok(operation.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.invalidQueryParams'));
+    assert.deepEqual(operation.responses['403'].content['application/json'].schema.properties.errorKey.enum, ['common.forbidden', 'common.passwordChangeRequired']);
+  }
+  const verify = spec.paths['/commerce/discount-codes/verify'].post;
+  assert.ok(!verify.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.missingBodyParams'));
+  assert.notEqual(verify.requestBody.content['application/json'].example.shopCode, '');
+  const product = spec.components.schemas.commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema;
+  assert.equal(product.anyOf.length, 4);
 });

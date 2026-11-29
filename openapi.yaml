@@ -5503,7 +5503,7 @@ paths:
       summary: '[PUBLIC] List Products'
       operationId: R175
       x-public: true
-      description: Public list of PTag products available to buy, with their prices and display details.
+      description: "Lists all PTag products, newest first, without pagination. No query parameters are accepted."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -5528,7 +5528,7 @@ paths:
                       $ref: '#/components/schemas/PtagProductView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -5557,12 +5557,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -5591,6 +5592,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -5599,12 +5601,13 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-keys: []
     post:
       tags:
       - commerce-catalog
       summary: Create Product
       operationId: R178
-      description: 'Internal catalog management: creates a PTag product.'
+      description: "Creates a PTag product with revision 0. Monetary values allow up to two decimal places; option and tier names must be unique ignoring case. No query parameters are accepted."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -5629,7 +5632,7 @@ paths:
                     $ref: '#/components/schemas/PtagProductView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -5660,24 +5663,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body, field format, or cross-field constraint is invalid."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -5706,12 +5712,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -5741,12 +5748,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context or required permission does not allow this operation."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -5775,6 +5790,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -5783,6 +5799,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
       - commerce.ptag_product.create
       requestBody:
@@ -5796,6 +5813,9 @@ paths:
                 price: 0
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_productSchemas_ts_createProductBodySchema'
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /commerce/catalog/products/ptags/{productId}:
     get:
       tags:
@@ -5803,7 +5823,7 @@ paths:
       summary: '[PUBLIC] Read Product'
       operationId: R176
       x-public: true
-      description: Public read of one PTag product.
+      description: "Returns one PTag product by document ID. No query parameters are accepted."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -5826,7 +5846,7 @@ paths:
                     $ref: '#/components/schemas/PtagProductView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -5856,18 +5876,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The product or shop ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -5896,12 +5918,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: "The requested product or partner shop does not exist."
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -5930,6 +5953,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -5944,12 +5968,14 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      x-permission-keys: []
     patch:
       tags:
       - commerce-catalog
       summary: Update Product
       operationId: R180
-      description: 'Internal catalog management: updates a PTag product.'
+      description: "Updates supplied product fields using expectedRevision, then increments revision. Provide at least one changed field; options and tiers replace their complete lists. No query parameters are accepted."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -5974,7 +6000,7 @@ paths:
                     $ref: '#/components/schemas/PtagProductView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
+          description: Invalid request.
             common.missingBodyParams.'
           content:
             application/json:
@@ -6007,30 +6033,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body, field format, or cross-field constraint is invalid."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The product or shop ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -6059,12 +6089,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -6094,12 +6125,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context or required permission does not allow this operation."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -6128,12 +6167,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: "The requested product or partner shop does not exist."
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -6162,12 +6202,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: "expectedRevision no longer matches the product; read it again before retrying."
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -6196,6 +6237,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -6204,14 +6246,18 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
       - commerce.ptag_product.update
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: productId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       requestBody:
         required: true
         content:
@@ -7135,7 +7181,7 @@ paths:
       summary: '[PUBLIC] List Shops'
       operationId: R177
       x-public: true
-      description: Public directory of partner shops that offer discount codes. Bank details are not returned.
+      description: "Public partner-shop directory, not a private shop-detail list. Returns shop code, name, address, contacts, and price; bank fields are excluded. Search matches shopName only."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -7201,7 +7247,7 @@ paths:
                         type: integer
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -7230,12 +7276,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -7264,6 +7311,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -7315,12 +7363,13 @@ paths:
           minimum: 1
           maximum: 100
           default: 30
+      x-permission-keys: []
     post:
       tags:
         - commerce-catalog
       summary: Create Partner Shop
       operationId: R282
-      description: Internal only. Shop codes are case-insensitively unique.
+      description: "Creates a partner shop. Shop codes are unique ignoring case; price is a fixed PTag item price in HKD, not a percentage. No query parameters are accepted."
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -7396,26 +7445,219 @@ paths:
                         type: string
                         pattern: '^[a-fA-F0-9]{24}$'
         '400':
-          $ref: '#/components/responses/ClientError'
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidBodyParams
+                      - common.invalidQueryParams
+                      - common.missingBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: "The body, field format, or cross-field constraint is invalid."
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body, field format, or cross-field constraint is invalid.'
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: 'The list query is invalid, or this operation does not accept query parameters.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
         '401':
-          $ref: '#/components/responses/ClientError'
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          $ref: '#/components/responses/ClientError'
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: "The acting context or required permission does not allow this operation."
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: The acting context or required permission does not allow this operation.
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '409':
-          $ref: '#/components/responses/ClientError'
+          description: State conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: "The shop code is already assigned to another shop, ignoring case."
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: 'The supplied product revision is stale, or the shop code is already assigned ignoring case.'
         '429':
-          $ref: '#/components/responses/ClientError'
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.create
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /commerce/discount-codes/{shopId}:
     get:
       tags:
         - commerce-catalog
       summary: Read Partner Shop
       operationId: R283
-      description: 'Internal only. Returns full shop details, including bank fields when present.'
+      description: "Returns full partner-shop details, including bank fields when present. No query parameters are accepted."
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -7478,20 +7720,204 @@ paths:
                         type: string
                         maxLength: 100
         '400':
-          $ref: '#/components/responses/ClientError'
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: "The product or shop ID must be a 24-character hexadecimal document ID."
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: The product or shop ID must be a 24-character hexadecimal document ID.
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: 'The list query is invalid, or this operation does not accept query parameters.'
         '401':
-          $ref: '#/components/responses/ClientError'
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          $ref: '#/components/responses/ClientError'
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: "The acting context or required permission does not allow this operation."
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: The acting context or required permission does not allow this operation.
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          $ref: '#/components/responses/ClientError'
+          description: Resource not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: "The requested product or partner shop does not exist."
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested product or partner shop does not exist.
         '429':
-          $ref: '#/components/responses/ClientError'
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.read
       parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
         - name: shopId
           in: path
           required: true
@@ -7503,7 +7929,7 @@ paths:
         - commerce-catalog
       summary: Update Partner Shop
       operationId: R284
-      description: Internal only. Changes only the supplied fields.
+      description: "Updates only supplied partner-shop fields. No revision is required. No query parameters are accepted."
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -7574,22 +8000,255 @@ paths:
                         type: string
                         pattern: '^[a-fA-F0-9]{24}$'
         '400':
-          $ref: '#/components/responses/ClientError'
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidBodyParams
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                      - common.missingBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: "The body, field format, or cross-field constraint is invalid."
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body, field format, or cross-field constraint is invalid.'
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: "The product or shop ID must be a 24-character hexadecimal document ID."
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: The product or shop ID must be a 24-character hexadecimal document ID.
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: 'The list query is invalid, or this operation does not accept query parameters.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
         '401':
-          $ref: '#/components/responses/ClientError'
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          $ref: '#/components/responses/ClientError'
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: "The acting context or required permission does not allow this operation."
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: The acting context or required permission does not allow this operation.
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          $ref: '#/components/responses/ClientError'
+          description: Resource not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: "The requested product or partner shop does not exist."
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested product or partner shop does not exist.
         '409':
-          $ref: '#/components/responses/ClientError'
+          description: State conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: "The shop code is already assigned to another shop, ignoring case."
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: 'The supplied product revision is stale, or the shop code is already assigned ignoring case.'
         '429':
-          $ref: '#/components/responses/ClientError'
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.update
       parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
         - name: shopId
           in: path
           required: true
@@ -7601,9 +8260,7 @@ paths:
         - commerce-catalog
       summary: Delete Partner Shop
       operationId: R285
-      description: >-
-        Internal only. Removes the shop from future checkouts. Existing quotes and orders retain their saved
-        prices.
+      description: "Permanently deletes the partner-shop record. No query parameters are accepted."
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -7634,20 +8291,204 @@ paths:
                         type: string
                         pattern: '^[a-fA-F0-9]{24}$'
         '400':
-          $ref: '#/components/responses/ClientError'
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: "The product or shop ID must be a 24-character hexadecimal document ID."
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: The product or shop ID must be a 24-character hexadecimal document ID.
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: 'The list query is invalid, or this operation does not accept query parameters.'
         '401':
-          $ref: '#/components/responses/ClientError'
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          $ref: '#/components/responses/ClientError'
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: "The acting context or required permission does not allow this operation."
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: The acting context or required permission does not allow this operation.
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          $ref: '#/components/responses/ClientError'
+          description: Resource not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: "The requested product or partner shop does not exist."
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested product or partner shop does not exist.
         '429':
-          $ref: '#/components/responses/ClientError'
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
         '500':
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
       x-permission-keys:
         - commerce.partner_shop.delete
       parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
         - name: shopId
           in: path
           required: true
@@ -7661,11 +8502,7 @@ paths:
       summary: '[PUBLIC] Verify Shop Code'
       operationId: R179
       x-public: true
-      description: Public check of a partner shop discount code before checkout. Send a shop code as JSON, or a
-        PDF file as multipart form data; the PDF is read in memory and not stored. Supported upload MIME types are
-        application/pdf and application/x-pdf; a filename ending in .pdf is also accepted. Image uploads (JPEG, PNG,
-        WebP) are not supported. The decoded request body must not exceed 5 MiB (5,242,880 bytes), including multipart
-        boundaries, headers and other fields, so the PDF itself must be smaller. This limit also applies to JSON requests.
+      description: "Checks a shop code or scans uploaded PDF bytes for known codes, longest first and ignoring case. This is not document-content or human verification. A supplied code takes precedence. Unknown codes return 200 with isValid=false; PDF bytes are not stored."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -7716,7 +8553,7 @@ paths:
                     - price
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: catalog.errors.invalidVerificationFileType, catalog.errors.shopCodeOrPdfRequired,
+          description: Invalid request.
             common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
           content:
             application/json:
@@ -7736,7 +8573,6 @@ paths:
                     - catalog.errors.shopCodeOrPdfRequired
                     - common.invalidBodyParams
                     - common.invalidQueryParams
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -7750,36 +8586,34 @@ paths:
               examples:
                 catalog_errors_invalidVerificationFileType:
                   summary: catalog.errors.invalidVerificationFileType
+                  description: "Without a shopCode, no upload has a PDF MIME type or .pdf filename."
                   value:
                     success: false
                     errorKey: catalog.errors.invalidVerificationFileType
                     error: Invalid verification file type. Please upload a PDF.
                 catalog_errors_shopCodeOrPdfRequired:
                   summary: catalog.errors.shopCodeOrPdfRequired
+                  description: "Supply a nonempty shopCode or upload a PDF file."
                   value:
                     success: false
                     errorKey: catalog.errors.shopCodeOrPdfRequired
                     error: Either shopCode or a PDF file is required.
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body, field format, or cross-field constraint is invalid."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '413':
-          description: 'HTTP 413. Possible error keys: common.requestBodyTooLarge.'
+          description: Request too large.
           content:
             application/json:
               schema:
@@ -7808,12 +8642,13 @@ paths:
               examples:
                 common_requestBodyTooLarge:
                   summary: common.requestBodyTooLarge
+                  description: "The decoded request exceeds 5,242,880 bytes, including multipart overhead."
                   value:
                     success: false
                     errorKey: common.requestBodyTooLarge
                     error: Request body is too large
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -7842,6 +8677,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP or global action limit was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -7858,7 +8694,7 @@ paths:
         content:
           application/json:
             example:
-              shopCode: ''
+              shopCode: EXAMPLE_SHOP
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_verifyShopCodeBodySchema_ts_verifyShopCodeBodySchema'
           multipart/form-data:
@@ -7884,6 +8720,7 @@ paths:
               file:
                 contentType: application/pdf, application/x-pdf
       x-request-schema-source: functions/commerce-catalog/src/zodSchema/verifyShopCodeBodySchema.ts#verifyShopCodeBodySchema
+      x-permission-keys: []
   /commerce/orders:
     get:
       tags:
@@ -81812,6 +82649,7 @@ components:
           minLength: 1
           maxLength: 120
         deliveryCharge:
+          description: HKD amount with at most two decimal places.
           default: 0
           type: number
           minimum: 0
@@ -81823,6 +82661,8 @@ components:
           type: object
           properties:
             sizes:
+              uniqueItems: true
+              description: Names must be unique ignoring case.
               maxItems: 50
               type: array
               items:
@@ -81830,6 +82670,8 @@ components:
                 minLength: 1
                 maxLength: 120
             colours:
+              uniqueItems: true
+              description: Names must be unique ignoring case.
               maxItems: 50
               type: array
               items:
@@ -81841,6 +82683,7 @@ components:
           - colours
           additionalProperties: false
         tiers:
+          description: Tier types must be unique ignoring case.
           minItems: 1
           maxItems: 20
           type: array
@@ -81852,6 +82695,7 @@ components:
                 minLength: 1
                 maxLength: 120
               price:
+                description: HKD amount with at most two decimal places.
                 type: number
                 minimum: 0
                 maximum: 1000000
@@ -81874,6 +82718,7 @@ components:
           minLength: 1
           maxLength: 120
         deliveryCharge:
+          description: HKD amount with at most two decimal places.
           type: number
           minimum: 0
           maximum: 1000000
@@ -81881,6 +82726,8 @@ components:
           type: object
           properties:
             sizes:
+              uniqueItems: true
+              description: Names must be unique ignoring case.
               maxItems: 50
               type: array
               items:
@@ -81888,6 +82735,8 @@ components:
                 minLength: 1
                 maxLength: 120
             colours:
+              uniqueItems: true
+              description: Names must be unique ignoring case.
               maxItems: 50
               type: array
               items:
@@ -81899,6 +82748,7 @@ components:
           - colours
           additionalProperties: false
         tiers:
+          description: Tier types must be unique ignoring case.
           minItems: 1
           maxItems: 20
           type: array
@@ -81910,6 +82760,7 @@ components:
                 minLength: 1
                 maxLength: 120
               price:
+                description: HKD amount with at most two decimal places.
                 type: number
                 minimum: 0
                 maximum: 1000000
@@ -81917,6 +82768,11 @@ components:
             - type
             - price
             additionalProperties: false
+      anyOf:
+      - required: [name]
+      - required: [deliveryCharge]
+      - required: [options]
+      - required: [tiers]
       required:
       - expectedRevision
       additionalProperties: false
