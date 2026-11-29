@@ -287,7 +287,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -650,7 +650,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -1065,7 +1065,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -1466,7 +1466,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -2353,7 +2353,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -2595,7 +2595,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -3775,7 +3775,7 @@ paths:
                     error: The first membership must use an active organization administrator role
                 iam_bootstrap_organizationClosed:
                   summary: iam.bootstrap.organizationClosed
-                  description: The organization is closed and cannot accept a membership.
+                  description: Membership creation requires a provisioning or active organization. Suspended and closed organizations return this error.
                   value:
                     success: false
                     errorKey: iam.bootstrap.organizationClosed
@@ -3884,8 +3884,9 @@ paths:
       - name: organizationId
         in: path
         required: true
+        description: Organization MongoDB ObjectId. URL-encode any surrounding whitespace, which the API trims.
         schema:
-          type: string
+          $ref: '#/components/schemas/ObjectIdInput'
   /auth/registrations/organizations/{organizationId}/verify:
     post:
       tags:
@@ -4173,8 +4174,9 @@ paths:
       - name: organizationId
         in: path
         required: true
+        description: Organization MongoDB ObjectId. URL-encode any surrounding whitespace, which the API trims.
         schema:
-          type: string
+          $ref: '#/components/schemas/ObjectIdInput'
   /auth/registrations/users:
     post:
       tags:
@@ -4361,9 +4363,6 @@ paths:
                         type: string
                       id:
                         type: string
-                      expiresAt:
-                        type: string
-                        format: date-time
                       mustChangePassword:
                         type: boolean
                         description: Present for organization-staff sessions only.
@@ -4536,9 +4535,6 @@ paths:
                         type: string
                       id:
                         type: string
-                      expiresAt:
-                        type: string
-                        format: date-time
                       mustChangePassword:
                         type: boolean
                         description: Present for organization-staff sessions only; reflects current credential state.
@@ -5246,7 +5242,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -5581,7 +5577,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -6000,7 +5996,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -6377,7 +6373,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -7761,21 +7757,21 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body, field format, or cross-field constraint is invalid.'
+                    error: 'Invalid request body parameters'
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
                   description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: 'The list query is invalid, or this operation does not accept query parameters.'
+                    error: 'Invalid query parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
         '401':
           description: Authentication required.
           content:
@@ -7810,7 +7806,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -7846,14 +7842,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: The acting context or required permission does not allow this operation.
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: "Change the staff password before using this operation."
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -7888,7 +7884,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.conflict
-                    error: 'The supplied product revision is stale, or the shop code is already assigned ignoring case.'
+                    error: 'Conflict'
         '429':
           description: Rate limit exceeded.
           content:
@@ -7923,7 +7919,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
+                    error: 'Too many requests. Please try again later.'
         '500':
           $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
@@ -8035,14 +8031,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: The product or shop ID must be a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
                   description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: 'The list query is invalid, or this operation does not accept query parameters.'
+                    error: 'Invalid query parameters'
         '401':
           description: Authentication required.
           content:
@@ -8077,7 +8073,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -8113,14 +8109,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: The acting context or required permission does not allow this operation.
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: "Change the staff password before using this operation."
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -8155,7 +8151,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.notFound
-                    error: The requested product or partner shop does not exist.
+                    error: 'The requested resource was not found'
         '429':
           description: Rate limit exceeded.
           content:
@@ -8190,7 +8186,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
+                    error: 'Too many requests. Please try again later.'
         '500':
           $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
@@ -8317,28 +8313,28 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body, field format, or cross-field constraint is invalid.'
+                    error: 'Invalid request body parameters'
                 common_invalidPathParam:
                   summary: common.invalidPathParam
                   description: "The product or shop ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: The product or shop ID must be a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
                   description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: 'The list query is invalid, or this operation does not accept query parameters.'
+                    error: 'Invalid query parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
         '401':
           description: Authentication required.
           content:
@@ -8373,7 +8369,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -8409,14 +8405,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: The acting context or required permission does not allow this operation.
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: "Change the staff password before using this operation."
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -8451,7 +8447,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.notFound
-                    error: The requested product or partner shop does not exist.
+                    error: 'The requested resource was not found'
         '409':
           description: State conflict.
           content:
@@ -8486,7 +8482,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.conflict
-                    error: 'The supplied product revision is stale, or the shop code is already assigned ignoring case.'
+                    error: 'Conflict'
         '429':
           description: Rate limit exceeded.
           content:
@@ -8521,7 +8517,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
+                    error: 'Too many requests. Please try again later.'
         '500':
           $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
@@ -8606,14 +8602,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: The product or shop ID must be a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
                   description: "The list query is invalid, or this operation does not accept query parameters."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: 'The list query is invalid, or this operation does not accept query parameters.'
+                    error: 'Invalid query parameters'
         '401':
           description: Authentication required.
           content:
@@ -8648,7 +8644,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -8684,14 +8680,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: The acting context or required permission does not allow this operation.
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: "Change the staff password before using this operation."
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -8726,7 +8722,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.notFound
-                    error: The requested product or partner shop does not exist.
+                    error: 'The requested resource was not found'
         '429':
           description: Rate limit exceeded.
           content:
@@ -8761,7 +8757,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-IP or global action limit was exceeded; retry after the retry-after interval.
+                    error: 'Too many requests. Please try again later.'
         '500':
           $ref: '#/components/responses/InternalError'
       x-permission-rule: Requires the listed permission key in the verified acting context. These catalog records have no per-owner scope.
@@ -12720,6 +12716,16 @@ paths:
                             type: number
                           intervalDays:
                             type: number
+                          source:
+                            type: string
+                            enum:
+                            - trial
+                            - payment
+                            - admin-grant
+                            description: Subscription source. Present only for a personal owner.
+                          travelPass:
+                            $ref: '#/components/schemas/SubscriptionTravelPass'
+                            description: Present only for a personal owner.
                         required:
                         - planCode
                         - effectivePlanCode
@@ -13397,7 +13403,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -13789,7 +13795,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
                 support_errors_deploymentNotOwned:
                   summary: support.errors.deploymentNotOwned
                   description: The deployment is missing or is outside the acting account's current ownership.
@@ -14085,7 +14091,7 @@ paths:
                               type: string
                               format: date-time
                             fromStatus:
-                              type: string
+                              type: [string, 'null']
                               enum:
                               - new
                               - resolved
@@ -14093,7 +14099,7 @@ paths:
                               - released
                               - null
                             toStatus:
-                              type: string
+                              type: [string, 'null']
                               enum:
                               - new
                               - resolved
@@ -14321,7 +14327,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -14592,7 +14598,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -14882,7 +14888,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -15296,7 +15302,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -16910,7 +16916,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -17172,7 +17178,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -20829,7 +20835,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -21168,7 +21174,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -21572,7 +21578,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -22019,7 +22025,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -22208,7 +22214,7 @@ paths:
                               - 'null'
                               properties:
                                 status:
-                                  type: string
+                                  type: [string, 'null']
                                   enum:
                                   - verified
                                   - pending_review
@@ -22385,7 +22391,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -24933,7 +24939,7 @@ paths:
                             - 'null'
                             properties:
                               status:
-                                type: string
+                                type: [string, 'null']
                                 enum:
                                 - verified
                                 - pending_review
@@ -25093,7 +25099,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -25271,7 +25277,7 @@ paths:
                             - 'null'
                             properties:
                               status:
-                                type: string
+                                type: [string, 'null']
                                 enum:
                                 - verified
                                 - pending_review
@@ -25447,7 +25453,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -25722,14 +25728,14 @@ paths:
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidPhone
-                    error: phoneNumber must use E.164 format.
+                    error: 'A valid recipient phone number in international format is required'
                 notifications_hotelClient_errors_invalidClientName:
                   summary: notifications.hotelClient.errors.invalidClientName
                   description: clientName must be nonempty and at most 120 characters.
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidClientName
-                    error: clientName must be nonempty and at most 120 characters.
+                    error: 'A valid client name is required'
                 notifications_hotelClient_errors_invalidPetName:
                   summary: notifications.hotelClient.errors.invalidPetName
                   description: >-
@@ -25738,44 +25744,42 @@ paths:
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidPetName
-                    error: >-
-                      A report or clip requires petName. If supplied, it must be nonempty and at most 120
-                      characters.
+                    error: 'A valid pet name is required'
                 notifications_hotelClient_errors_invalidLanguage:
                   summary: notifications.hotelClient.errors.invalidLanguage
                   description: language must be en or zh.
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidLanguage
-                    error: language must be en or zh.
+                    error: 'Language must be either en or zh'
                 notifications_hotelClient_errors_invalidMessage:
                   summary: notifications.hotelClient.errors.invalidMessage
                   description: message must be nonempty and at most 1024 characters when supplied.
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidMessage
-                    error: message must be nonempty and at most 1024 characters when supplied.
+                    error: 'The message is empty or too long'
                 notifications_hotelClient_errors_invalidKey:
                   summary: notifications.hotelClient.errors.invalidKey
                   description: An artifact s3Key must be nonempty and at most 1024 characters.
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidKey
-                    error: An artifact s3Key must be nonempty and at most 1024 characters.
+                    error: 'Each artifact must include a valid storage key'
                 notifications_hotelClient_errors_invalidFilename:
                   summary: notifications.hotelClient.errors.invalidFilename
                   description: An artifact filename must be nonempty and at most 255 characters when supplied.
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.invalidFilename
-                    error: An artifact filename must be nonempty and at most 255 characters when supplied.
+                    error: 'Filename is too long'
                 notifications_hotelArtifact_errors_invalidContentType:
                   summary: notifications.hotelArtifact.errors.invalidContentType
                   description: PDF documents require application/pdf and MP4 clips require video/mp4.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.invalidContentType
-                    error: PDF documents require application/pdf and MP4 clips require video/mp4.
+                    error: 'The content type must match the artifact type (PDF or MP4)'
         '401':
           description: Authentication required.
           content:
@@ -25857,7 +25861,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
                 notifications_hotelClient_errors_hotelIdentityMissing:
                   summary: notifications.hotelClient.errors.hotelIdentityMissing
                   description: The active organization has no usable display name.
@@ -25941,7 +25945,7 @@ paths:
                   value:
                     success: false
                     errorKey: notifications.hotelClient.errors.fileTooLarge
-                    error: 'The stored artifact is empty, has no usable length, or exceeds its media limit.'
+                    error: 'An artifact exceeds the maximum size allowed by WhatsApp'
         '429':
           description: Rate limit exceeded.
           content:
@@ -26194,56 +26198,56 @@ paths:
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.invalidType
-                    error: Each file type must be document or video.
+                    error: 'Artifact type must be either document or video'
                 notifications_hotelArtifact_errors_invalidContentType:
                   summary: notifications.hotelArtifact.errors.invalidContentType
                   description: PDF documents require application/pdf and MP4 clips require video/mp4.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.invalidContentType
-                    error: PDF documents require application/pdf and MP4 clips require video/mp4.
+                    error: 'The content type must match the artifact type (PDF or MP4)'
                 notifications_hotelArtifact_errors_fileTooSmall:
                   summary: notifications.hotelArtifact.errors.fileTooSmall
                   description: fileSize must be a positive integer in bytes.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.fileTooSmall
-                    error: fileSize must be a positive integer in bytes.
+                    error: 'File size must be greater than zero'
                 notifications_hotelArtifact_errors_fileTooLarge:
                   summary: notifications.hotelArtifact.errors.fileTooLarge
                   description: The declared file size exceeds 100 MiB for PDF or 16 MiB for MP4.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.fileTooLarge
-                    error: The declared file size exceeds 100 MiB for PDF or 16 MiB for MP4.
+                    error: 'The file exceeds the maximum size allowed by WhatsApp'
                 notifications_hotelArtifact_errors_invalidFilename:
                   summary: notifications.hotelArtifact.errors.invalidFilename
                   description: 'If supplied, filename must be nonempty and at most 255 characters.'
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.invalidFilename
-                    error: 'If supplied, filename must be nonempty and at most 255 characters.'
+                    error: 'Filename is too long'
                 notifications_hotelArtifact_errors_noFiles:
                   summary: notifications.hotelArtifact.errors.noFiles
                   description: Supply at least one file.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.noFiles
-                    error: Supply at least one file.
+                    error: 'At least one file is required'
                 notifications_hotelArtifact_errors_tooManyFiles:
                   summary: notifications.hotelArtifact.errors.tooManyFiles
                   description: Supply at most two files.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.tooManyFiles
-                    error: Supply at most two files.
+                    error: 'Too many files in a single request'
                 notifications_hotelArtifact_errors_tooManyOfType:
                   summary: notifications.hotelArtifact.errors.tooManyOfType
                   description: Supply at most one PDF and one MP4.
                   value:
                     success: false
                     errorKey: notifications.hotelArtifact.errors.tooManyOfType
-                    error: Supply at most one PDF and one MP4.
+                    error: 'At most one document and one video may be requested at a time'
         '401':
           description: Authentication required.
           content:
@@ -26323,7 +26327,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -26627,7 +26631,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -27344,7 +27348,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -27657,7 +27661,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -27980,7 +27984,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -28382,7 +28386,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -28550,7 +28554,9 @@ paths:
                     properties:
                       channel:
                         type: string
-                        const: phone
+                        enum:
+                        - email
+                        - phone
                     additionalProperties: true
                     required:
                     - channel
@@ -28693,7 +28699,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -29028,7 +29034,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -29389,7 +29395,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -29699,7 +29705,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -29995,7 +30001,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -30308,7 +30314,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -30626,7 +30632,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -30953,7 +30959,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -31298,7 +31304,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -31565,7 +31571,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -32081,7 +32087,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -32431,7 +32437,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -32990,7 +32996,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -33262,7 +33268,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -33554,7 +33560,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -34138,7 +34144,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -34736,7 +34742,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -35048,7 +35054,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -35395,7 +35401,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -35750,7 +35756,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -35795,8 +35801,7 @@ paths:
                     errorKey: iam.organization.policyNotFound
                     error: Organization permission policy not found
         '409':
-          description: State conflict.
-            iam.organization.policyImpact.'
+          description: Closed organization, stale revision, or an incompatible permission ceiling.
           content:
             application/json:
               schema:
@@ -35821,9 +35826,15 @@ paths:
                   requestId:
                     type: string
                   details:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/OrganizationPolicyImpactReport'
                 additionalProperties: false
+                if:
+                  properties:
+                    errorKey:
+                      const: iam.organization.policyImpact
+                then:
+                  required:
+                  - details
               examples:
                 iam_organization_alreadyClosed:
                   summary: iam.organization.alreadyClosed
@@ -35846,6 +35857,12 @@ paths:
                     success: false
                     errorKey: iam.organization.policyImpact
                     error: Policy change would leave active membership assignments outside the organization ceiling
+                    details:
+                      affectedMembershipCount: 1
+                      sampleMemberships:
+                      - membershipId: 507f1f77bcf86cd799439011
+                        outOfCeilingKeys:
+                        - pet.pet.read
         '422':
           description: Invalid policy or profile.
           content:
@@ -36121,7 +36138,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -36390,7 +36407,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -36798,7 +36815,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -37166,7 +37183,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -37504,7 +37521,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -38063,7 +38080,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -38613,7 +38630,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -39033,7 +39050,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -39408,7 +39425,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -39800,7 +39817,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -39916,6 +39933,9 @@ paths:
                   data:
                     type: object
                     properties:
+                      impact:
+                        $ref: '#/components/schemas/PolicyImpactReport'
+                        description: Present when the organization default transitions to disabled.
                       organizationDefault:
                         type: object
                         properties:
@@ -40162,7 +40182,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -40223,9 +40243,15 @@ paths:
                   requestId:
                     type: string
                   details:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/PolicyImpactReport'
                 additionalProperties: false
+                if:
+                  properties:
+                    errorKey:
+                      const: iam.policy.impact
+                then:
+                  required:
+                  - details
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
@@ -40241,6 +40267,16 @@ paths:
                     success: false
                     errorKey: iam.policy.impact
                     error: Policy change affects active assignments
+                    details:
+                      affectedMembershipCount: 1
+                      sampleMembershipIds:
+                      - 507f1f77bcf86cd799439011
+                      affectedUserCount: 0
+                      sampleUserIds: []
+                      affectedOrganizationCount: 0
+                      sampleOrganizationIds: []
+                      affectedAgreementCount: 0
+                      sampleAgreementIds: []
         '422':
           description: Invalid policy.
           content:
@@ -40643,7 +40679,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -41055,7 +41091,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -41475,7 +41511,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -41591,6 +41627,9 @@ paths:
                   data:
                     type: object
                     properties:
+                      impact:
+                        $ref: '#/components/schemas/PolicyImpactReport'
+                        description: Present when the role default transitions to disabled or its organization-role permission keys are supplied in the update.
                       roleDefault:
                         type: object
                         properties:
@@ -41863,7 +41902,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -41924,9 +41963,15 @@ paths:
                   requestId:
                     type: string
                   details:
-                    type: object
-                    additionalProperties: true
+                    $ref: '#/components/schemas/PolicyImpactReport'
                 additionalProperties: false
+                if:
+                  properties:
+                    errorKey:
+                      const: iam.policy.impact
+                then:
+                  required:
+                  - details
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
@@ -41942,6 +41987,16 @@ paths:
                     success: false
                     errorKey: iam.policy.impact
                     error: Policy change affects active assignments
+                    details:
+                      affectedMembershipCount: 1
+                      sampleMembershipIds:
+                      - 507f1f77bcf86cd799439011
+                      affectedUserCount: 0
+                      sampleUserIds: []
+                      affectedOrganizationCount: 0
+                      sampleOrganizationIds: []
+                      affectedAgreementCount: 0
+                      sampleAgreementIds: []
         '422':
           description: Invalid policy.
           content:
@@ -42329,7 +42384,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -42445,6 +42500,9 @@ paths:
                   data:
                     type: object
                     properties:
+                      impact:
+                        $ref: '#/components/schemas/PolicyImpactReport'
+                        description: Present when the permission transitions to disabled.
                       permission:
                         type: object
                         properties:
@@ -42721,7 +42779,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -43046,7 +43104,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -43338,7 +43396,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -43904,7 +43962,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -44152,7 +44210,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -45744,7 +45802,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -46212,7 +46270,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -46549,7 +46607,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -47002,7 +47060,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -47374,7 +47432,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -47836,7 +47894,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -48129,7 +48187,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -48405,7 +48463,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -48692,7 +48750,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -48981,7 +49039,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -49275,7 +49333,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -49586,7 +49644,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -49935,7 +49993,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -50365,7 +50423,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -50754,7 +50812,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -51275,7 +51333,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -51481,6 +51539,7 @@ paths:
                                       type:
                                       - string
                                       - 'null'
+                                      format: date
                                     recordedBy:
                                       type:
                                       - object
@@ -51589,6 +51648,7 @@ paths:
                                       type:
                                       - string
                                       - 'null'
+                                      format: date
                                     recordedBy:
                                       type:
                                       - object
@@ -51626,9 +51686,10 @@ paths:
                                             maxLength: 120
                                           - type: 'null'
                                         nextDueDate:
-                                          anyOf:
-                                          - type: string
-                                          - type: 'null'
+                                          type:
+                                          - string
+                                          - 'null'
+                                          format: date
                                       additionalProperties: false
                                       required:
                                       - productBrand
@@ -51702,6 +51763,7 @@ paths:
                                       type:
                                       - string
                                       - 'null'
+                                      format: date
                                     recordedBy:
                                       type:
                                       - object
@@ -51810,6 +51872,7 @@ paths:
                                       type:
                                       - string
                                       - 'null'
+                                      format: date
                                     recordedBy:
                                       type:
                                       - object
@@ -51916,6 +51979,7 @@ paths:
                                       type:
                                       - string
                                       - 'null'
+                                      format: date
                                     recordedBy:
                                       type:
                                       - object
@@ -51941,9 +52005,10 @@ paths:
                                       type: object
                                       properties:
                                         cbcDate:
-                                          anyOf:
-                                          - {}
-                                          - type: 'null'
+                                          type:
+                                          - string
+                                          - 'null'
+                                          format: date-time
                                       required:
                                       - cbcDate
                                       additionalProperties: false
@@ -52402,6 +52467,7 @@ paths:
                               type:
                               - string
                               - 'null'
+                              format: date
                             recordedBy:
                               type:
                               - object
@@ -52427,9 +52493,10 @@ paths:
                               type: object
                               properties:
                                 cbcDate:
-                                  anyOf:
-                                  - {}
-                                  - type: 'null'
+                                  type:
+                                  - string
+                                  - 'null'
+                                  format: date-time
                               required:
                               - cbcDate
                               additionalProperties: false
@@ -52599,7 +52666,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -52788,6 +52855,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -52817,9 +52885,10 @@ paths:
                             type: object
                             properties:
                               cbcDate:
-                                anyOf:
-                                - {}
-                                - type: 'null'
+                                type:
+                                - string
+                                - 'null'
+                                format: date-time
                               knownFipHistory:
                                 anyOf:
                                 - type: string
@@ -53007,7 +53076,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -53169,6 +53238,7 @@ paths:
                               type:
                               - string
                               - 'null'
+                              format: date
                             recordedBy:
                               type:
                               - object
@@ -53206,9 +53276,10 @@ paths:
                                     maxLength: 120
                                   - type: 'null'
                                 nextDueDate:
-                                  anyOf:
-                                  - type: string
-                                  - type: 'null'
+                                  type:
+                                  - string
+                                  - 'null'
+                                  format: date
                               additionalProperties: false
                               required:
                               - productBrand
@@ -53380,7 +53451,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -53571,6 +53642,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -53662,9 +53734,10 @@ paths:
                                   additionalProperties: false
                                 - type: 'null'
                               nextDueDate:
-                                anyOf:
-                                - type: string
-                                - type: 'null'
+                                type:
+                                - string
+                                - 'null'
+                                format: date
                             additionalProperties: false
                           createdAt:
                             type: string
@@ -53824,7 +53897,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -53985,6 +54058,7 @@ paths:
                               type:
                               - string
                               - 'null'
+                              format: date
                             recordedBy:
                               type:
                               - object
@@ -54191,7 +54265,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -54380,6 +54454,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -54589,7 +54664,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -54750,6 +54825,7 @@ paths:
                               type:
                               - string
                               - 'null'
+                              format: date
                             recordedBy:
                               type:
                               - object
@@ -54954,7 +55030,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -55143,6 +55219,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -55356,7 +55433,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -55710,7 +55787,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -56086,7 +56163,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -56281,6 +56358,7 @@ paths:
                               type:
                               - string
                               - 'null'
+                              format: date
                             recordedBy:
                               type:
                               - object
@@ -56487,7 +56565,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -56676,6 +56754,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -56885,7 +56964,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -57274,7 +57353,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -57616,7 +57695,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -57929,7 +58008,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -58349,7 +58428,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -58755,7 +58834,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -59112,7 +59191,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -59462,7 +59541,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -59851,7 +59930,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -60232,7 +60311,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -60418,6 +60497,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -60447,9 +60527,10 @@ paths:
                             type: object
                             properties:
                               cbcDate:
-                                anyOf:
-                                - {}
-                                - type: 'null'
+                                type:
+                                - string
+                                - 'null'
+                                format: date-time
                               knownFipHistory:
                                 anyOf:
                                 - type: string
@@ -60639,7 +60720,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -60908,7 +60989,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -61052,6 +61133,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -61081,9 +61163,10 @@ paths:
                             type: object
                             properties:
                               cbcDate:
-                                anyOf:
-                                - {}
-                                - type: 'null'
+                                type:
+                                - string
+                                - 'null'
+                                format: date-time
                               knownFipHistory:
                                 anyOf:
                                 - type: string
@@ -61253,7 +61336,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -61400,6 +61483,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -61491,9 +61575,10 @@ paths:
                                   additionalProperties: false
                                 - type: 'null'
                               nextDueDate:
-                                anyOf:
-                                - type: string
-                                - type: 'null'
+                                type:
+                                - string
+                                - 'null'
+                                format: date
                             additionalProperties: false
                           createdAt:
                             type: string
@@ -61653,7 +61738,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -61924,7 +62009,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -62068,6 +62153,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -62159,9 +62245,10 @@ paths:
                                   additionalProperties: false
                                 - type: 'null'
                               nextDueDate:
-                                anyOf:
-                                - type: string
-                                - type: 'null'
+                                type:
+                                - string
+                                - 'null'
+                                format: date
                             additionalProperties: false
                           createdAt:
                             type: string
@@ -62301,7 +62388,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -62446,6 +62533,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -62655,7 +62743,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -62924,7 +63012,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -63068,6 +63156,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -63259,7 +63348,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -63404,6 +63493,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -63617,7 +63707,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -63886,7 +63976,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -64030,6 +64120,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -64225,7 +64316,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -64568,7 +64659,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -64936,7 +65027,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -65081,6 +65172,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -65290,7 +65382,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -65559,7 +65651,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -65703,6 +65795,7 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date
                           recordedBy:
                             type:
                             - object
@@ -65894,7 +65987,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -66166,7 +66259,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -66201,7 +66294,7 @@ paths:
                   value:
                     success: false
                     errorKey: subscription.errors.paymentNotFound
-                    error: The purchase does not exist or is outside the caller's permitted scope.
+                    error: 'The subscription payment was not found.'
         '429':
           description: Rate limit exceeded.
           content:
@@ -66468,7 +66561,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -66972,7 +67065,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -67330,7 +67423,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -67583,7 +67676,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -67893,7 +67986,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -68246,7 +68339,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -68595,7 +68688,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -68815,7 +68908,7 @@ paths:
                                 - string
                                 - 'null'
                               gender:
-                                type: string
+                                type: [string, 'null']
                                 enum:
                                 - male
                                 - female
@@ -68989,7 +69082,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -69185,7 +69278,7 @@ paths:
                                 - string
                                 - 'null'
                               gender:
-                                type: string
+                                type: [string, 'null']
                                 enum:
                                 - male
                                 - female
@@ -69373,7 +69466,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -69693,42 +69786,42 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The body fails field, format, or cross-field validation.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body fails field, format, or cross-field validation.'
+                    error: 'Invalid request body parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
                 iam_user_identifierInvalidCode:
                   summary: iam.user.identifierInvalidCode
                   description: 'The account lacks a live refresh session, is organization staff, or proofChannel is not a currently verified identifier.'
                   value:
                     success: false
                     errorKey: iam.user.identifierInvalidCode
-                    error: 'The account lacks a live refresh session, is organization staff, or proofChannel is not a currently verified identifier.'
+                    error: 'Invalid verification code'
                 iam_user_identifierRequired:
                   summary: iam.user.identifierRequired
                   description: Removal would violate the required remaining identifier rule.
                   value:
                     success: false
                     errorKey: iam.user.identifierRequired
-                    error: Removal would violate the required remaining identifier rule.
+                    error: 'Keep at least one usable login identifier'
                 iam_user_identifierUnchanged:
                   summary: iam.user.identifierUnchanged
                   description: The replacement destination is already the current identifier.
                   value:
                     success: false
                     errorKey: iam.user.identifierUnchanged
-                    error: The replacement destination is already the current identifier.
+                    error: 'New identifier must differ from current identifier'
         '401':
           description: Authentication required.
           content:
@@ -69761,7 +69854,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -69785,13 +69878,6 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
-                common_passwordChangeRequired:
-                  summary: common.passwordChangeRequired
-                  description: "Change the staff password before using this operation."
-                  value:
-                    success: false
-                    errorKey: common.passwordChangeRequired
-                    error: Password change required
               examples:
                 common_forbidden:
                   summary: common.forbidden
@@ -69799,14 +69885,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: Change the staff password before using this operation.
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -69836,7 +69922,7 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.notFound
-                    error: The target user does not exist; identifier operations also require an active user.
+                    error: 'User not found'
         '409':
           description: State conflict.
           content:
@@ -69867,14 +69953,14 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.identifierConflict
-                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                    error: 'Identifier state changed; reload and retry'
                 iam_user_identifierUnavailable:
                   summary: iam.user.identifierUnavailable
                   description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
                   value:
                     success: false
                     errorKey: iam.user.identifierUnavailable
-                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                    error: 'Identifier unavailable'
         '429':
           description: Rate limit exceeded.
           content:
@@ -69904,7 +69990,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                    error: 'Too many requests. Please try again later.'
         '503':
           description: Service unavailable.
           content:
@@ -69934,7 +70020,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
-                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                    error: 'Service temporarily unavailable. Please try again later.'
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -70050,35 +70136,35 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The body fails field, format, or cross-field validation.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body fails field, format, or cross-field validation.'
+                    error: 'Invalid request body parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
                 iam_user_identifierInvalidCode:
                   summary: iam.user.identifierInvalidCode
                   description: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
                   value:
                     success: false
                     errorKey: iam.user.identifierInvalidCode
-                    error: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                    error: 'Invalid verification code'
                 iam_user_identifierUnchanged:
                   summary: iam.user.identifierUnchanged
                   description: The replacement destination is already the current identifier.
                   value:
                     success: false
                     errorKey: iam.user.identifierUnchanged
-                    error: The replacement destination is already the current identifier.
+                    error: 'New identifier must differ from current identifier'
         '401':
           description: Authentication required.
           content:
@@ -70111,7 +70197,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -70135,13 +70221,6 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
-                common_passwordChangeRequired:
-                  summary: common.passwordChangeRequired
-                  description: "Change the staff password before using this operation."
-                  value:
-                    success: false
-                    errorKey: common.passwordChangeRequired
-                    error: Password change required
               examples:
                 common_forbidden:
                   summary: common.forbidden
@@ -70149,14 +70228,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: Change the staff password before using this operation.
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -70186,7 +70265,7 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.notFound
-                    error: The target user does not exist; identifier operations also require an active user.
+                    error: 'User not found'
         '409':
           description: State conflict.
           content:
@@ -70217,14 +70296,14 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.identifierConflict
-                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                    error: 'Identifier state changed; reload and retry'
                 iam_user_identifierUnavailable:
                   summary: iam.user.identifierUnavailable
                   description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
                   value:
                     success: false
                     errorKey: iam.user.identifierUnavailable
-                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                    error: 'Identifier unavailable'
         '429':
           description: Rate limit exceeded.
           content:
@@ -70254,7 +70333,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                    error: 'Too many requests. Please try again later.'
         '503':
           description: Service unavailable.
           content:
@@ -70284,7 +70363,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
-                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                    error: 'Service temporarily unavailable. Please try again later.'
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -70407,35 +70486,35 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The body fails field, format, or cross-field validation.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body fails field, format, or cross-field validation.'
+                    error: 'Invalid request body parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
                 iam_user_identifierInvalidCode:
                   summary: iam.user.identifierInvalidCode
                   description: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
                   value:
                     success: false
                     errorKey: iam.user.identifierInvalidCode
-                    error: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                    error: 'Invalid verification code'
                 iam_user_identifierUnchanged:
                   summary: iam.user.identifierUnchanged
                   description: The replacement destination is already the current identifier.
                   value:
                     success: false
                     errorKey: iam.user.identifierUnchanged
-                    error: The replacement destination is already the current identifier.
+                    error: 'New identifier must differ from current identifier'
         '401':
           description: Authentication required.
           content:
@@ -70468,7 +70547,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -70492,13 +70571,6 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
-                common_passwordChangeRequired:
-                  summary: common.passwordChangeRequired
-                  description: "Change the staff password before using this operation."
-                  value:
-                    success: false
-                    errorKey: common.passwordChangeRequired
-                    error: Password change required
               examples:
                 common_forbidden:
                   summary: common.forbidden
@@ -70506,14 +70578,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: Change the staff password before using this operation.
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -70543,7 +70615,7 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.notFound
-                    error: The target user does not exist; identifier operations also require an active user.
+                    error: 'User not found'
         '409':
           description: State conflict.
           content:
@@ -70574,14 +70646,14 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.identifierConflict
-                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                    error: 'Identifier state changed; reload and retry'
                 iam_user_identifierUnavailable:
                   summary: iam.user.identifierUnavailable
                   description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
                   value:
                     success: false
                     errorKey: iam.user.identifierUnavailable
-                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                    error: 'Identifier unavailable'
         '429':
           description: Rate limit exceeded.
           content:
@@ -70611,7 +70683,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                    error: 'Too many requests. Please try again later.'
         '503':
           description: Service unavailable.
           content:
@@ -70641,7 +70713,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
-                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                    error: 'Service temporarily unavailable. Please try again later.'
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -70769,35 +70841,35 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The body fails field, format, or cross-field validation.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body fails field, format, or cross-field validation.'
+                    error: 'Invalid request body parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
                 iam_user_identifierInvalidCode:
                   summary: iam.user.identifierInvalidCode
                   description: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
                   value:
                     success: false
                     errorKey: iam.user.identifierInvalidCode
-                    error: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                    error: 'Invalid verification code'
                 iam_user_identifierRequired:
                   summary: iam.user.identifierRequired
                   description: Removal would violate the required remaining identifier rule.
                   value:
                     success: false
                     errorKey: iam.user.identifierRequired
-                    error: Removal would violate the required remaining identifier rule.
+                    error: 'Keep at least one usable login identifier'
         '401':
           description: Authentication required.
           content:
@@ -70830,7 +70902,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -70854,13 +70926,6 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
-                common_passwordChangeRequired:
-                  summary: common.passwordChangeRequired
-                  description: "Change the staff password before using this operation."
-                  value:
-                    success: false
-                    errorKey: common.passwordChangeRequired
-                    error: Password change required
               examples:
                 common_forbidden:
                   summary: common.forbidden
@@ -70868,14 +70933,14 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                    error: 'Forbidden'
                 common_passwordChangeRequired:
                   summary: common.passwordChangeRequired
                   description: Change the staff password before using this operation.
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Change the staff password before using this operation.
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -70905,7 +70970,7 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.notFound
-                    error: The target user does not exist; identifier operations also require an active user.
+                    error: 'User not found'
         '409':
           description: State conflict.
           content:
@@ -70936,14 +71001,14 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.identifierConflict
-                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                    error: 'Identifier state changed; reload and retry'
                 iam_user_identifierUnavailable:
                   summary: iam.user.identifierUnavailable
                   description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
                   value:
                     success: false
                     errorKey: iam.user.identifierUnavailable
-                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                    error: 'Identifier unavailable'
         '429':
           description: Rate limit exceeded.
           content:
@@ -70973,7 +71038,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                    error: 'Too many requests. Please try again later.'
         '503':
           description: Service unavailable.
           content:
@@ -71003,7 +71068,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
-                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                    error: 'Service temporarily unavailable. Please try again later.'
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -71200,7 +71265,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -71522,7 +71587,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -71975,7 +72040,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -72277,7 +72342,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -72931,7 +72996,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -73237,7 +73302,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -73553,7 +73618,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -73946,7 +74011,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -74121,7 +74186,9 @@ paths:
                     properties:
                       channel:
                         type: string
-                        const: phone
+                        enum:
+                        - email
+                        - phone
                     additionalProperties: true
                     required:
                     - channel
@@ -74264,7 +74331,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -74597,7 +74664,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -74877,35 +74944,35 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                    error: 'Invalid path parameter'
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The body fails field, format, or cross-field validation.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: 'The body fails field, format, or cross-field validation.'
+                    error: 'Invalid request body parameters'
                 common_missingBodyParams:
                   summary: common.missingBodyParams
                   description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
-                    error: A nonempty JSON body is required.
+                    error: 'Missing required request body parameters'
                 iam_user_passwordInvalid:
                   summary: iam.user.passwordInvalid
                   description: 'The current password is wrong, or its credential is missing or unusable.'
                   value:
                     success: false
                     errorKey: iam.user.passwordInvalid
-                    error: 'The current password is wrong, or its credential is missing or unusable.'
+                    error: 'Current password is invalid or unavailable'
                 iam_user_passwordUnchanged:
                   summary: iam.user.passwordUnchanged
                   description: The new password matches the current password.
                   value:
                     success: false
                     errorKey: iam.user.passwordUnchanged
-                    error: The new password matches the current password.
+                    error: 'New password must differ from current password'
         '401':
           description: Authentication required.
           content:
@@ -74938,7 +75005,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.unauthorized
-                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                    error: 'Authentication required. Please log in.'
         '403':
           description: Access denied.
           content:
@@ -74971,7 +75038,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.forbidden
-                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                    error: 'Forbidden'
         '409':
           description: State conflict.
           content:
@@ -75004,7 +75071,7 @@ paths:
                   value:
                     success: false
                     errorKey: iam.user.passwordConflict
-                    error: The credential changed during the update; sign in or read the current state before retrying.
+                    error: 'Password state changed; sign in again and retry'
         '429':
           description: Rate limit exceeded.
           content:
@@ -75037,7 +75104,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                    error: 'Too many requests. Please try again later.'
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -75212,7 +75279,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -75345,33 +75412,183 @@ paths:
                     type: string
                   data:
                     type: object
+                    required:
+                    - planCode
+                    - effectivePlanCode
+                    - status
+                    - source
+                    - startedAt
+                    - endsAt
+                    - accessEndsAt
+                    - daysRemaining
+                    - renewalStatus
+                    - billingAnchorAt
+                    - successfulExecutions
+                    - scheduleReference
+                    - pendingPlan
+                    - deadLetterEventId
+                    - deadLetterAt
+                    - cameraLimit
+                    - aiModelSelectionLimit
+                    - petCapacity
+                    - videoRetentionDays
+                    - healthAlertContactLimit
+                    - features
+                    - priceHkd
+                    - intervalDays
+                    - travelPass
+                    - justStartedTrial
                     properties:
-                      subscriptionId:
-                        type: string
                       planCode:
                         type: string
-                        enum:
-                        - basic
-                        - pro
-                        - travel
-                        - free
+                        enum: [free, basic, pro, travel]
+                        description: 'The user''s base subscription plan.'
+                      effectivePlanCode:
+                        type: string
+                        enum: [free, basic, pro, travel]
+                        description: 'Plan used to determine current access and quotas.'
                       status:
                         type: string
+                        enum: [active, expired, cancelled]
+                      source:
+                        type: string
+                        enum: [trial, payment, admin-grant]
+                      startedAt:
+                        type: [string, 'null']
+                        format: date-time
+                      endsAt:
+                        type: [string, 'null']
+                        format: date-time
+                        description: 'End of the base plan period before any renewal grace.'
+                      accessEndsAt:
+                        type: [string, 'null']
+                        format: date-time
+                        description: 'End of base subscription access, including any renewal grace.'
+                      daysRemaining:
+                        type: [integer, 'null']
+                        minimum: 0
+                        description: 'Days remaining in the base plan period, rounded up. Null for Free access or an open-ended period.'
+                      renewalStatus:
+                        type: string
                         enum:
-                        - cancelled
-                        - expired
+                        - not_configured
+                        - tokenization_pending
+                        - tokenization_ready
+                        - card_replacement_pending
+                        - first_charge_pending
+                        - schedule_pending
                         - active
+                        - action_required
+                        - cancel_requested
+                        - cancelled
+                        - completed
+                        - grace
+                        - lapsed
+                        - dead_letter_review
+                      billingAnchorAt:
+                        type: [string, 'null']
+                        format: date-time
+                      successfulExecutions:
+                        type: integer
+                        minimum: 0
+                        description: 'Number of successful recurring charges.'
+                      scheduleReference:
+                        type: [string, 'null']
+                      pendingPlan:
+                        type: [object, 'null']
+                        required: [purchaseId, code, billingMode, amount, intervalDays, effectiveAt]
+                        properties:
+                          purchaseId:
+                            type: string
+                          code:
+                            type: string
+                            enum: [basic, pro, travel]
+                          billingMode:
+                            type: string
+                            enum: [one_time, recurring]
+                          amount:
+                            type: string
+                            description: 'Amount in HKD as a decimal string.'
+                          intervalDays:
+                            type: integer
+                          effectiveAt:
+                            type: string
+                            format: date-time
+                        description: 'A scheduled plan change, if present.'
+                      deadLetterEventId:
+                        type: [string, 'null']
+                      deadLetterAt:
+                        type: [string, 'null']
+                        format: date-time
+                      cameraLimit:
+                        type: integer
+                        minimum: 0
+                      aiModelSelectionLimit:
+                        type: integer
+                        minimum: 0
+                      petCapacity:
+                        type: integer
+                        minimum: 0
+                      videoRetentionDays:
+                        type: integer
+                        minimum: 0
+                      healthAlertContactLimit:
+                        type: integer
+                        minimum: 0
+                      features:
+                        type: object
+                        required:
+                        - dailyBehaviorReminders
+                        - behaviorTrendRecords
+                        - userPrivacyProtection
+                        - dailyHighlight
+                        - healthAlerts
+                        - additionalAiModelAvailable
+                        properties:
+                          dailyBehaviorReminders:
+                            type: boolean
+                          behaviorTrendRecords:
+                            type: boolean
+                          userPrivacyProtection:
+                            type: boolean
+                          dailyHighlight:
+                            type: boolean
+                          healthAlerts:
+                            type: boolean
+                          additionalAiModelAvailable:
+                            type: boolean
+                      priceHkd:
+                        type: number
+                        minimum: 0
+                        description: 'Catalog price of the base plan in HKD.'
+                      intervalDays:
+                        type: integer
+                        minimum: 0
+                        description: 'Catalog interval of the base plan in days.'
+                      travelPass:
+                        $ref: '#/components/schemas/SubscriptionTravelPass'
                       justStartedTrial:
-                        oneOf:
-                        - type: boolean
-                          const: false
-                        - type: boolean
-                          const: true
+                        type: boolean
+                        description: 'True only on the self-read that creates the trial.'
+                      card:
+                        type: object
+                        properties:
+                          type:
+                            type: string
+                          last4:
+                            type: string
+                        description: 'Present when the recurring schedule has card display metadata.'
+                      action:
+                        type: object
+                        required: [status, url]
+                        properties:
+                          status:
+                            const: tokenization_ready
+                          url:
+                            type: string
+                            format: uri
+                        description: 'Hosted card verification for setup or replacement, when available.'
                     additionalProperties: true
-                    required:
-                    - justStartedTrial
-                    - planCode
-                    - status
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -75493,7 +75710,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -75641,9 +75858,9 @@ paths:
                         type: boolean
                         description: Keep polling; the provider result is not final yet.
                       action:
-                        type: object
-                        additionalProperties: true
-                        description: Payment page to reopen; present only when reopenable.
+                        type: string
+                        format: uri
+                        description: Payment or card-verification URL. Present only when reopenable.
                     additionalProperties: true
                 additionalProperties: true
         '400':
@@ -75758,7 +75975,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -75878,6 +76095,7 @@ paths:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -75886,10 +76104,63 @@ paths:
                   requestId:
                     type: string
                   data:
-                    type: object
-                    description: >-
-                      Shape returned by upgradeQuoteOperation in
-                      functions/commerce-subscriptions/src/operations/subscriptionExtras.ts.
+                    oneOf:
+                    - type: object
+                      required:
+                      - available
+                      - reason
+                      properties:
+                        available:
+                          const: false
+                        reason:
+                          type: string
+                          description: Error key explaining why the quote is unavailable.
+                    - type: object
+                      required:
+                      - available
+                      - fromPlanCode
+                      - planCode
+                      - chargeNow
+                      - currency
+                      - currentAmount
+                      - nextAmount
+                      - nextChargeAt
+                      - remainingDays
+                      - periodDays
+                      properties:
+                        available:
+                          const: true
+                        fromPlanCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                        chargeNow:
+                          type: string
+                          description: 'Prorated amount due now, as a decimal string in HKD.'
+                        currency:
+                          const: HKD
+                        currentAmount:
+                          type: string
+                          description: 'Current recurring amount, as a decimal string in HKD.'
+                        nextAmount:
+                          type: string
+                          description: 'New recurring amount, as a decimal string in HKD.'
+                        nextChargeAt:
+                          type: string
+                          format: date-time
+                        remainingDays:
+                          type: integer
+                        periodDays:
+                          type: integer
+                        blockedReason:
+                          type: string
+                          description: Error key when the current period is unsettled.
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -76003,7 +76274,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -76270,7 +76541,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -76476,12 +76747,52 @@ paths:
                     type: array
                     items:
                       type: object
+                      required:
+                      - _id
+                      - code
+                      - planCode
+                      - durationDays
+                      - expiresAt
+                      - maxRedemptions
+                      - redemptionCount
+                      - active
+                      - createdAt
+                      - updatedAt
                       properties:
                         _id:
                           type: string
-                          description: MongoDB ObjectId.
-                      required:
-                      - _id
+                          pattern: '^[0-9a-fA-F]{24}$'
+                          description: Promo code MongoDB ObjectId.
+                        code:
+                          type: string
+                          pattern: '^[A-Z0-9]{4,32}$'
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        durationDays:
+                          type: integer
+                          minimum: 1
+                          maximum: 366
+                        expiresAt:
+                          type: string
+                          format: date-time
+                        maxRedemptions:
+                          type: integer
+                          minimum: 1
+                        redemptionCount:
+                          type: integer
+                          minimum: 0
+                        active:
+                          type: boolean
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -76595,7 +76906,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -76799,7 +77110,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -77093,7 +77404,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -77455,7 +77766,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -78116,7 +78427,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
                 payments_errors_returnUrlNotAllowed:
                   summary: payments.errors.returnUrlNotAllowed
                   description: The requested client origin is not allowed by the payment return URL configuration.
@@ -78399,7 +78710,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.upgradePending
-                    error: An upgrade charge or its application is still pending.
+                    error: 'A subscription plan change is already pending.'
                 payments_errors_downgradeEffectiveDateInvalid:
                   summary: payments.errors.downgradeEffectiveDateInvalid
                   description: The plan-change boundary is no longer in the future; reload the subscription.
@@ -78415,9 +78726,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringAdjustConflict
-                    error: >-
-                      Unsettled provider transactions prevent the downgrade. Explicit confirmation is required
-                      before following data.fallback.
+                    error: 'The recurring schedule changed during this request.'
                 payments_errors_recurringAdjustRejected:
                   summary: payments.errors.recurringAdjustRejected
                   description: >-
@@ -78426,9 +78735,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringAdjustRejected
-                    error: >-
-                      The provider rejected the downgrade. Explicit confirmation is required before following
-                      data.fallback.
+                    error: 'The provider rejected the scheduled plan change.'
                 payments_errors_upgradeNotPayable:
                   summary: payments.errors.upgradeNotPayable
                   description: The requested upgrade does not produce an eligible positive price difference.
@@ -78825,7 +79132,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -79116,7 +79423,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -79350,7 +79657,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -79583,7 +79890,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -79819,7 +80126,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -80139,7 +80446,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -80529,7 +80836,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -80870,7 +81177,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -81239,7 +81546,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -81584,7 +81891,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -81958,7 +82265,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -82271,7 +82578,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -82751,7 +83058,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -83404,7 +83711,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -83883,7 +84190,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -84248,7 +84555,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Not found.
           content:
@@ -84590,7 +84897,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -84801,6 +85108,16 @@ paths:
                             type: number
                           intervalDays:
                             type: number
+                          source:
+                            type: string
+                            enum:
+                            - trial
+                            - payment
+                            - admin-grant
+                            description: Subscription source. Present only for a personal owner.
+                          travelPass:
+                            $ref: '#/components/schemas/SubscriptionTravelPass'
+                            description: Present only for a personal owner.
                         required:
                         - planCode
                         - effectivePlanCode
@@ -84947,7 +85264,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -85144,6 +85461,16 @@ paths:
                             type: number
                           intervalDays:
                             type: number
+                          source:
+                            type: string
+                            enum:
+                            - trial
+                            - payment
+                            - admin-grant
+                            description: Subscription source. Present only for a personal owner.
+                          travelPass:
+                            $ref: '#/components/schemas/SubscriptionTravelPass'
+                            description: Present only for a personal owner.
                         required:
                         - planCode
                         - effectivePlanCode
@@ -85296,7 +85623,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
                 subscription_errors_aiModelLimitExceeded:
                   summary: subscription.errors.aiModelLimitExceeded
                   description: The number of distinct selected AI models exceeds the personal account entitlement.
@@ -85645,7 +85972,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '409':
           description: State conflict.
           content:
@@ -86101,7 +86428,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: Password change required
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -86302,6 +86629,156 @@ components:
       schema:
         type: string
   schemas:
+    OrganizationPolicyImpactReport:
+      type: object
+      required:
+      - affectedMembershipCount
+      - sampleMemberships
+      properties:
+        affectedMembershipCount:
+          type: integer
+          minimum: 0
+        sampleMemberships:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required:
+            - membershipId
+            - outOfCeilingKeys
+            properties:
+              membershipId:
+                type: string
+                pattern: '^[0-9a-fA-F]{24}$'
+              outOfCeilingKeys:
+                type: array
+                items:
+                  type: string
+    SubscriptionTravelPass:
+      type:
+      - object
+      - 'null'
+      required:
+      - planCode
+      - source
+      - amount
+      - currency
+      - intervalDays
+      - startedAt
+      - endsAt
+      - active
+      properties:
+        planCode:
+          const: travel
+        source:
+          type: string
+          enum:
+          - purchase
+          - promo
+        amount:
+          type: string
+        currency:
+          const: HKD
+        intervalDays:
+          type: integer
+        startedAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+        purchaseId:
+          type: string
+          description: Purchase ID for a paid pass.
+        promoRedemptionId:
+          type: string
+          description: Redemption ID for a promo pass.
+      description: 'The stored Travel pass, including an expired pass if still recorded.'
+    PetCalendarDate:
+      type: string
+      pattern: >-
+        ^\s*(?:(?:[0-9]{2}(?:[2468][048]|[13579][26]|0[48])|(?:[02468][048]|[13579][26])00)-02-29|[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))\s*$
+      description: Calendar date in YYYY-MM-DD. The API trims surrounding whitespace before validation.
+    ObjectIdInput:
+      type: string
+      pattern: '^\s*[0-9a-fA-F]{24}\s*$'
+      description: MongoDB ObjectId with 24 hexadecimal characters after trimming surrounding whitespace.
+    PetExternalIdentifierValue:
+      type: string
+      pattern: '^\s*[^\s\x00-\x1F\x7F](?:[^\x00-\x1F\x7F]{0,126}[^\s\x00-\x1F\x7F])?\s*$'
+      description: >-
+        Use 1 to 128 characters after trimming. The trimmed value cannot contain control characters
+        U+0000 through U+001F or U+007F.
+    BsonRevision:
+      type: string
+      pattern: '^(0|[1-9][0-9]{0,18})$'
+      not:
+        pattern: >-
+          ^(?:9[3-9][0-9]{17}|92[3-9][0-9]{16}|922[4-9][0-9]{15}|9223[4-9][0-9]{14}|92233[8-9][0-9]{13}|922337[3-9][0-9]{12}|9223372[1-9][0-9]{11}|92233720[4-9][0-9]{10}|922337203[7-9][0-9]{9}|92233720369[0-9]{8}|92233720368[6-9][0-9]{7}|922337203685[5-9][0-9]{6}|9223372036854[8-9][0-9]{5}|92233720368547[8-9][0-9]{4}|922337203685477[6-9][0-9]{3}|92233720368547759[0-9]{2}|92233720368547758[1-9][0-9]{1}|922337203685477580[8-9])$
+      description: Current revision as a decimal string from 0 through 9223372036854775807.
+    ServiceRecordDetailObject:
+      type: object
+      propertyNames:
+        pattern: '^[A-Za-z_][A-Za-z0-9_]*$'
+        not:
+          enum:
+          - __proto__
+          - constructor
+          - prototype
+      additionalProperties:
+        $ref: '#/components/schemas/ServiceRecordDetailValue'
+    ServiceRecordDetailValue:
+      anyOf:
+      - $ref: '#/components/schemas/ServiceRecordDetailObject'
+      - type: array
+        items:
+          $ref: '#/components/schemas/ServiceRecordDetailValue'
+      - type: string
+        maxLength: 2000
+      - type:
+        - number
+        - boolean
+        - 'null'
+    PolicyImpactReport:
+      type: object
+      description: Counts and up to 100 example document IDs per affected resource.
+      required: [affectedMembershipCount, sampleMembershipIds, affectedUserCount, sampleUserIds,
+        affectedOrganizationCount, sampleOrganizationIds, affectedAgreementCount, sampleAgreementIds]
+      properties:
+        affectedMembershipCount:
+          type: integer
+          minimum: 0
+        sampleMembershipIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+        affectedUserCount:
+          type: integer
+          minimum: 0
+        sampleUserIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+        affectedOrganizationCount:
+          type: integer
+          minimum: 0
+        sampleOrganizationIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+        affectedAgreementCount:
+          type: integer
+          minimum: 0
+        sampleAgreementIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
     SubscriptionPaymentDetail:
       type: object
       additionalProperties: false
@@ -86793,6 +87270,7 @@ components:
           type: string
         error:
           type: string
+          description: Localized message or the error key if no translation is available.
         requestId:
           type: string
         details:
@@ -88238,8 +88716,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
         reason:
           type: string
           minLength: 1
@@ -88315,7 +88792,7 @@ components:
           - type: 'null'
         birthday:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/PetCalendarDate'
           - type: 'null'
         weight:
           anyOf:
@@ -88347,7 +88824,7 @@ components:
                 - type: 'null'
               date:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/PetCalendarDate'
                 - type: 'null'
             required:
             - status
@@ -88527,6 +89004,54 @@ components:
           maxLength: 1000
         applicability:
           type: object
+          description: >-
+            Assignment targets require their matching personal, organization, or internal context. Agreement
+            eligibility requires organization context.
+          allOf:
+          - if:
+              properties:
+                assignmentTargets:
+                  contains:
+                    enum:
+                    - personal_account_default
+            then:
+              properties:
+                contexts:
+                  contains:
+                    const: personal
+          - if:
+              properties:
+                assignmentTargets:
+                  contains:
+                    enum:
+                    - organization_role
+                    - organization_membership_override
+            then:
+              properties:
+                contexts:
+                  contains:
+                    const: organization
+          - if:
+              properties:
+                assignmentTargets:
+                  contains:
+                    enum:
+                    - internal_role
+                    - internal_membership_override
+            then:
+              properties:
+                contexts:
+                  contains:
+                    const: internal
+          - if:
+              properties:
+                agreementEligible:
+                  const: true
+            then:
+              properties:
+                contexts:
+                  contains:
+                    const: organization
           properties:
             contexts:
               uniqueItems: true
@@ -88658,8 +89183,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
         reason:
           type: string
           minLength: 1
@@ -88781,6 +89305,11 @@ components:
           - organization_admin
           - internal_policy
           - internal_admin_only
+          description: >-
+            Personal roles require standard with account_class_default. Organization roles require standard
+            with organization_admin or internal_policy, or organization_administrator with
+            internal_admin_only. Internal roles require standard with internal_policy, or
+            internal_administrator with internal_admin_only.
         status:
           type: string
           enum:
@@ -88820,8 +89349,7 @@ components:
             []. PATCH validates against the immutable stored scope.
           uniqueItems: true
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
         reason:
           type: string
           minLength: 1
@@ -88855,6 +89383,11 @@ components:
           - organization_admin
           - internal_policy
           - internal_admin_only
+          description: >-
+            The resulting role must match its immutable scope. Personal roles require standard with
+            account_class_default. Organization roles require standard with organization_admin or
+            internal_policy, or organization_administrator with internal_admin_only. Internal roles require
+            standard with internal_policy, or internal_administrator with internal_admin_only.
         status:
           type: string
           enum:
@@ -88878,8 +89411,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
         reason:
           type: string
           minLength: 1
@@ -89121,7 +89653,7 @@ components:
       properties:
         cameraId:
           type: string
-          pattern: ^[a-f\d]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       required:
       - cameraId
       additionalProperties: false
@@ -89231,8 +89763,7 @@ components:
       additionalProperties: false
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9][0-9]{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
         auditReason:
           type: string
           minLength: 1
@@ -89276,8 +89807,7 @@ components:
       additionalProperties: false
       properties:
         expectedRevision:
-          type: string
-          pattern: '^(0|[1-9][0-9]{0,18})$'
+          $ref: '#/components/schemas/BsonRevision'
         toOwner:
           $ref: '#/components/schemas/PetTransferParty'
         fromOwner:
@@ -89325,8 +89855,11 @@ components:
             maxLength: 200
           - type: 'null'
         receivedDate:
+          description: Pass null or a blank string to clear the date.
           anyOf:
+          - $ref: '#/components/schemas/PetCalendarDate'
           - type: string
+            pattern: ^\s*$
           - type: 'null'
       additionalProperties: false
       minProperties: 1
@@ -89639,8 +90172,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
         name:
           type: string
           minLength: 1
@@ -89899,9 +90431,7 @@ components:
           - chip
           - organization_pet_number
         value:
-          type: string
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/PetExternalIdentifierValue'
         issuerOrganizationId:
           anyOf:
           - type: string
@@ -89930,9 +90460,7 @@ components:
       type: object
       properties:
         value:
-          type: string
-          minLength: 1
-          maxLength: 128
+          $ref: '#/components/schemas/PetExternalIdentifierValue'
       required:
       - value
       additionalProperties: false
@@ -90184,8 +90712,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
       required:
       - expectedRevision
       additionalProperties: false
@@ -90193,8 +90720,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: '^(0|[1-9]\d{0,18})$'
+          $ref: '#/components/schemas/BsonRevision'
         photoAssetIds:
           type: array
           items:
@@ -90224,7 +90750,7 @@ components:
           - unknown
         birthday:
           anyOf:
-          - type: string
+          - $ref: '#/components/schemas/PetCalendarDate'
           - type: 'null'
         weight:
           anyOf:
@@ -90257,7 +90783,7 @@ components:
                 - type: 'null'
               date:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/PetCalendarDate'
                 - type: 'null'
             required:
             - status
@@ -90299,7 +90825,7 @@ components:
           type: string
           description: >-
             JSON string with expectedRevision and optional profile fields. Photos supply the change when only
-            expectedRevision is sent.
+            expectedRevision is sent. Use a decimal string from 0 through 9223372036854775807 for that revision.
           maxLength: 8192
         photos:
           type: array
@@ -90388,13 +90914,11 @@ components:
                 - type: 'null'
               birthday:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/PetCalendarDate'
                 - type: 'null'
               chip:
                 anyOf:
-                - type: string
-                  minLength: 1
-                  maxLength: 128
+                - $ref: '#/components/schemas/PetExternalIdentifierValue'
                 - type: 'null'
               placeOfBirth:
                 anyOf:
@@ -90403,7 +90927,7 @@ components:
                 - type: 'null'
               verifiedPetId:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/ObjectIdInput'
                 - type: 'null'
             additionalProperties: false
           - type: 'null'
@@ -90423,13 +90947,11 @@ components:
                 - type: 'null'
               birthday:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/PetCalendarDate'
                 - type: 'null'
               chip:
                 anyOf:
-                - type: string
-                  minLength: 1
-                  maxLength: 128
+                - $ref: '#/components/schemas/PetExternalIdentifierValue'
                 - type: 'null'
               placeOfBirth:
                 anyOf:
@@ -90438,7 +90960,7 @@ components:
                 - type: 'null'
               verifiedPetId:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/ObjectIdInput'
                 - type: 'null'
               parity:
                 anyOf:
@@ -90474,13 +90996,11 @@ components:
                 - type: 'null'
               birthday:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/PetCalendarDate'
                 - type: 'null'
               chip:
                 anyOf:
-                - type: string
-                  minLength: 1
-                  maxLength: 128
+                - $ref: '#/components/schemas/PetExternalIdentifierValue'
                 - type: 'null'
               placeOfBirth:
                 anyOf:
@@ -90489,7 +91009,7 @@ components:
                 - type: 'null'
               verifiedPetId:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/ObjectIdInput'
                 - type: 'null'
             additionalProperties: false
           - type: 'null'
@@ -90509,13 +91029,11 @@ components:
                 - type: 'null'
               birthday:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/PetCalendarDate'
                 - type: 'null'
               chip:
                 anyOf:
-                - type: string
-                  minLength: 1
-                  maxLength: 128
+                - $ref: '#/components/schemas/PetExternalIdentifierValue'
                 - type: 'null'
               placeOfBirth:
                 anyOf:
@@ -90524,7 +91042,7 @@ components:
                 - type: 'null'
               verifiedPetId:
                 anyOf:
-                - type: string
+                - $ref: '#/components/schemas/ObjectIdInput'
                 - type: 'null'
               parity:
                 anyOf:
@@ -90571,13 +91089,13 @@ components:
           minLength: 1
           maxLength: 2000
         details:
+          description: >-
+            Optional JSON object up to 16 KiB and six levels deep. Strings allow up to 2,000 characters. All
+            object keys, including in arrays, must match ^[A-Za-z_][A-Za-z0-9_]*$. The keys __proto__,
+            constructor, and prototype are reserved.
           anyOf:
-          - type: object
-            propertyNames:
-              type: string
-            additionalProperties: {}
+          - $ref: '#/components/schemas/ServiceRecordDetailObject'
           - type: 'null'
-          description: 'Optional JSON object up to 16 KiB, at most six levels deep, with strings up to 2,000 characters.'
       required:
       - service
       - occurredAt
@@ -90630,13 +91148,13 @@ components:
           minLength: 1
           maxLength: 2000
         details:
+          description: >-
+            Optional JSON object up to 16 KiB and six levels deep. Strings allow up to 2,000 characters. All
+            object keys, including in arrays, must match ^[A-Za-z_][A-Za-z0-9_]*$. The keys __proto__,
+            constructor, and prototype are reserved.
           anyOf:
-          - type: object
-            propertyNames:
-              type: string
-            additionalProperties: {}
+          - $ref: '#/components/schemas/ServiceRecordDetailObject'
           - type: 'null'
-          description: 'Optional JSON object up to 16 KiB, at most six levels deep, with strings up to 2,000 characters.'
       additionalProperties: false
       minProperties: 1
     commerce_subscriptions_src_zodSchema_planSchemas_ts_createPlanBodySchema:
@@ -92330,8 +92848,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: '^(0|[1-9]\d{0,18})$'
+          $ref: '#/components/schemas/BsonRevision'
         name:
           type: string
           minLength: 1
@@ -92361,8 +92878,7 @@ components:
       type: object
       properties:
         expectedRevision:
-          type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          $ref: '#/components/schemas/BsonRevision'
       required:
       - expectedRevision
       additionalProperties: false

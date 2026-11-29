@@ -82,7 +82,18 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
             </tbody>
           </table>
         </div>
-        <p>The signature covers the HTTP method, path, canonical query, deployment ID, device ID, timestamp, nonce, and SHA-256 hash of the exact request body. Use the shared device protocol; do not copy the notification-trigger signing format.</p>
+        <p>Sort decoded query pairs by key, then by value, using JavaScript <code>localeCompare</code>. Encode each key and value with <code>encodeURIComponent</code>, replace <code>%20</code> with <code>+</code>, and join the <code>key=value</code> pairs with <code>&amp;</code>. Send each query key once. Omit the leading <code>?</code>.</p>
+        <p>For example, <code>?z=a%20b&amp;a=%2B</code> becomes <code>a=%2B&amp;z=a+b</code>.</p>
+        <p>Join these eight fields with LF (<code>\n</code>) and no trailing newline. Keep the third line empty when there is no query. Hash the exact body bytes, or the empty body if absent.</p>
+        <pre class="header-guide-code">UPPERCASE_HTTP_METHOD
+request path as seen by the Lambda
+canonical query
+x-deployment-id
+x-device-id
+x-timestamp
+x-nonce
+lowercase hex SHA-256 of request body</pre>
+        <p>Compute HMAC-SHA256 over that UTF-8 string with the registered device secret. Send the 64-character hexadecimal result as <code>x-signature</code>.</p>
       </section>
 
       <section class="header-guide-section">

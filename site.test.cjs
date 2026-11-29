@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { readFileSync } = require('node:fs');
+const { dirname } = require('node:path');
 const vm = require('node:vm');
 
 const elements = new Map();
@@ -160,6 +161,9 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const common = require('../AWS_DDD_API/layers/shared-runtime/nodejs/node_modules/@aws-ddd-api/shared/locales/en.json');
+  const translations = new Map();
+  const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
@@ -175,6 +179,12 @@ test('audited domains document every declared error and permission rule', () => 
       counts[domain]++;
       assert.ok(Array.isArray(operation['x-permission-keys']), operation.operationId);
       if (operation['x-permission-keys'].length) assert.ok(operation['x-permission-rule'], operation.operationId);
+      const source = '../AWS_DDD_API/' + dirname(operation['x-source-router']);
+      if (!translations.has(source)) {
+        const localeModule = readFileSync(source + '/utils/response.ts', 'utf8')
+          .match(/import en from '\.\.\/(.*\.json)'/)?.[1];
+        translations.set(source, localeModule ? require(source + '/' + localeModule) : {});
+      }
       for (const [status, raw] of Object.entries(operation.responses)) {
         const response = raw.$ref ? spec.components.responses[raw.$ref.split('/').pop()] : raw;
         const media = response.content?.['application/json'];
@@ -183,7 +193,12 @@ test('audited domains document every declared error and permission rule', () => 
         if (!keys) continue;
         const examples = Object.values(media.examples || {});
         assert.deepEqual(examples.map((example) => example.value.errorKey).sort(), keys.slice().sort(), operation.operationId);
-        for (const example of examples) assert.ok(example.description, operation.operationId + ': ' + example.value.errorKey);
+        for (const example of examples) {
+          const { errorKey, error } = example.value;
+          const name = operation.operationId + ': ' + status + ' ' + errorKey;
+          assert.ok(example.description, name);
+          assert.equal(error, lookup(translations.get(source), errorKey) ?? lookup(common, errorKey) ?? errorKey, name);
+        }
       }
     }
   }
@@ -252,6 +267,25 @@ test('policy lookup documents conditional keys and complete list query schemas',
   const prefix = 'iam_policy_src_zodSchema_policySchemas_ts_';
   assert.ok(spec.components.schemas[prefix + 'listAuditsQuerySchema'].properties.operationClass);
   assert.deepEqual(spec.components.schemas[prefix + 'listPermissionsQuerySchema'].properties.eligibleOnly.enum, ['true', 'false']);
+});
+
+test('policy patches document the optional impact report', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const ref = '#/components/schemas/PolicyImpactReport';
+  for (const path of ['/permissions/{permissionId}', '/permissions/role-defaults/{policyId}', '/permissions/organization-defaults/{policyId}']) {
+    const data = spec.paths[path].patch.responses['200'].content['application/json'].schema.properties.data;
+    assert.equal(data.properties.impact.$ref, ref, path);
+    assert.ok(!data.required?.includes('impact'), path);
+  }
+  const report = spec.components.schemas.PolicyImpactReport;
+  for (const resource of ['Membership', 'User', 'Organization', 'Agreement']) {
+    const count = 'affected' + resource + 'Count';
+    const ids = 'sample' + resource + 'Ids';
+    assert.ok(report.required.includes(count));
+    assert.ok(report.required.includes(ids));
+    assert.equal(report.properties[count].minimum, 0);
+    assert.equal(report.properties[ids].maxItems, 100);
+  }
 });
 
 test('user lifecycle and proof documentation preserve distinct contracts', () => {
@@ -344,6 +378,18 @@ test('subscription contracts distinguish scope, checkout outcomes and catalog re
   assert.deepEqual(spec.paths['/subscriptions/plans'].get['x-permission-keys'], []);
   assert.match(spec.paths['/subscriptions/payments'].get['x-permission-rule'], /list_all is excluded/);
   assert.match(spec.paths['/users/{userId}/subscriptions'].get.description, /Only a first self-read/);
+  const entitlement = spec.paths['/users/{userId}/subscriptions'].get.responses['200'].content['application/json'].schema.properties.data;
+  assert.deepEqual(entitlement.required.slice().sort(), [
+    'accessEndsAt', 'aiModelSelectionLimit', 'billingAnchorAt', 'cameraLimit', 'daysRemaining',
+    'deadLetterAt', 'deadLetterEventId', 'effectivePlanCode', 'endsAt', 'features', 'healthAlertContactLimit',
+    'intervalDays', 'justStartedTrial', 'pendingPlan', 'petCapacity', 'planCode', 'priceHkd', 'renewalStatus',
+    'scheduleReference', 'source', 'startedAt', 'status', 'successfulExecutions', 'travelPass', 'videoRetentionDays',
+  ]);
+  assert.equal(entitlement.properties.subscriptionId, undefined);
+  assert.equal(entitlement.properties.travelPass.$ref, '#/components/schemas/SubscriptionTravelPass');
+  assert.deepEqual(spec.components.schemas.SubscriptionTravelPass.type, ['object', 'null']);
+  assert.deepEqual(entitlement.properties.action.required, ['status', 'url']);
+  assert.ok(!entitlement.required.includes('action') && !entitlement.required.includes('card'));
   const detail = spec.paths['/subscriptions/payments/{purchaseId}'].get;
   assert.deepEqual(detail.responses['404'].content['application/json'].schema.properties.errorKey.enum, ['subscription.errors.paymentNotFound']);
   assert.ok(detail.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.invalidBodyParams'));
@@ -357,6 +403,7 @@ test('subscription contracts distinguish scope, checkout outcomes and catalog re
   assert.deepEqual(spec.paths['/subscriptions/promo-codes'].get.parameters.find(parameter => parameter.name === 'active').schema, { type: 'string', enum: ['true', 'false'] });
   const checkout = spec.paths['/users/{userId}/subscriptions/checkouts/{merchantReference}'].get;
   assert.equal(checkout.parameters.find(parameter => parameter.name === 'merchantReference').schema.maxLength, 36);
+  assert.equal(checkout.responses['200'].content['application/json'].schema.properties.data.properties.action.format, 'uri');
 });
 
 test('logistics distinguishes lookup errors from shipment failures and preserves pickup correction', () => {
@@ -417,5 +464,20 @@ test('pet profile documents composed permissions and public read projection', ()
     const put = spec.paths['/pets/{petId}/' + resource].put;
     assert.deepEqual(put['x-permission-keys'], ['create_any', 'create', 'update_any', 'update'].map(action => 'pet.' + resource + '.' + action));
     assert.match(put['x-permission-rule'], /Replacing an existing record also requires/);
+  }
+});
+
+test('date and ObjectId request schemas accept surrounding whitespace', () => {
+  const { components } = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const { PetCalendarDate, ObjectIdInput } = components.schemas;
+  assert.equal(PetCalendarDate.format, undefined);
+  const date = new RegExp(PetCalendarDate.pattern);
+  for (const value of ['2026-11-29', ' 2026-11-29 ', '\t2000-02-29\n']) assert.match(value, date);
+  for (const value of [' 1900-02-29 ', ' 2026-02-30 ', '2026- 11-29', ' ']) assert.doesNotMatch(value, date);
+  const objectId = new RegExp(ObjectIdInput.pattern);
+  const id = '507F1F77BCF86CD799439011';
+  for (const value of [id, ' ' + id.toLowerCase() + ' ', '\t' + id + '\n']) assert.match(value, objectId);
+  for (const value of [' ' + id.slice(1) + ' ', id.slice(0, -1) + 'Z', ' ' + id.slice(0, 12) + ' ' + id.slice(12)]) {
+    assert.doesNotMatch(value, objectId);
   }
 });
