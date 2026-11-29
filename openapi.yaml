@@ -58,21 +58,21 @@ paths:
       - pet-access
       summary: Revoke Agreement
       operationId: R119
-      description: Ends a live or scheduled access agreement immediately. The pet's current owner or an internal
-        caller may revoke it; the agreement row is kept as history.
+      description: 'Revokes an unexpired active or scheduled agreement and retains its history. Omit the body or send {}.'
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Revoke Agreement succeeded.
+          description: Agreement revoked.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -163,7 +163,7 @@ paths:
                     - accessAgreement
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -194,24 +194,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -240,12 +243,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -275,12 +279,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -309,12 +321,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The agreement is missing or no longer active or scheduled within its effective window.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -343,12 +356,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The agreement or current ownership changed during the write.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -377,10 +391,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -394,27 +415,33 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_agreement.revoke for the current pet owner, or pet.access_agreement.revoke_any for any
+        eligible agreement on a pet with current ownership.
   /access-requests/{requestId}/cancel:
     post:
       tags:
       - pet-access
       summary: Cancel Request
       operationId: R117
-      description: Cancels a pending access request. Only the requesting organization or an internal caller may
-        cancel it.
+      description: 'Cancels an unexpired pending request. Omit the body or send {}.'
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Cancel Request succeeded.
+          description: Request cancelled.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -499,7 +526,7 @@ paths:
                     - accessRequest
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -530,24 +557,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -576,12 +606,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -611,12 +642,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -645,12 +684,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The request is missing, outside the caller’s reach, expired, or no longer pending.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -679,10 +719,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -696,28 +743,35 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_request.cancel for the original requesting user in the same organization, or
+        pet.access_request.cancel_any for any eligible request.
   /access-requests/{requestId}/consents:
     post:
       tags:
       - pet-access
       summary: Decide Consent
       operationId: R118
-      description: The pet's current owner declines or grants a pending access request. A grant may narrow the keys
-        and the time window, and creates an agreement for exactly those keys. A grant that overlaps a live agreement
-        for the same organization returns 409.
+      description: >-
+        Grants or declines one pending request. A grant may narrow the requested keys and time window. Omitted
+        grant fields use the original request values.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '201':
-          description: Decide Consent succeeded.
+          description: Consent saved. A grant also returns the agreement. A decline returns accessAgreement null.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -877,8 +931,7 @@ paths:
                     - accessAgreement
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -910,30 +963,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    A grant must stay within the requested keys and window and end in the future. A decline
+                    accepts only decision.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -962,12 +1021,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -997,12 +1057,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -1031,12 +1099,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The request is missing, expired, or no longer pending, or the pet is unavailable.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -1065,12 +1134,15 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: >-
+                    The requester or grant is no longer eligible, the window overlaps another agreement, or the
+                    request or ownership changed.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -1099,16 +1171,24 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - pet.access_consent.decide
+      - device.pet_camera_link.update
       requestBody:
         required: true
         content:
@@ -1135,6 +1215,12 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_consent.decide for the current pet owner. A grant that includes
+        device.pet_camera_link.update also requires the requester to retain that standing key.
   /audits:
     get:
       tags:
@@ -46334,22 +46420,23 @@ paths:
       - pet-access
       summary: Create Request
       operationId: R116
-      description: 'An organization asks the pet''s current owner for temporary access: the permission keys it wants,
-        a `purpose`, and a `requestedFrom`/`requestedUntil` window. Only keys that the organization''s type may receive
-        through an agreement are accepted. The request grants nothing until the owner consents.'
+      description: >-
+        Requests temporary access from the current owner. Submit a future end time and distinct agreement-eligible
+        keys for the acting organization type.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '201':
-          description: Create Request succeeded.
+          description: Pending request created.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -46434,8 +46521,7 @@ paths:
                     - accessRequest
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -46467,30 +46553,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The requested window or purpose is invalid, or a key is duplicated or ineligible for this
+                    organization type.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -46519,12 +46611,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -46554,12 +46647,22 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: >-
+                    The acting context lacks a required key, is outside organization context, or already owns the
+                    pet.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -46588,12 +46691,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The pet is missing, deleted, or has no current owner.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -46622,16 +46726,24 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - pet.access_request.create
+      - device.pet_camera_link.update
       requestBody:
         required: true
         content:
@@ -46640,8 +46752,8 @@ paths:
               requestedPermissionKeys:
               - pet.profile.read
               purpose: Read pet profile during care
-              requestedFrom: '2026-11-29T00:00:00Z'
-              requestedUntil: '2026-11-30T00:00:00Z'
+              requestedFrom: '2099-01-01T00:00:00Z'
+              requestedUntil: '2099-01-02T00:00:00Z'
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_accessSchemas_ts_requestBodySchema'
       x-request-schema-source: functions/pet-access/src/zodSchema/accessSchemas.ts#requestBodySchema
@@ -46651,6 +46763,12 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_request.create in organization context for a pet owned by another party. Requesting
+        device.pet_camera_link.update also requires that standing key.
   /pets/{petId}/behavior/summary:
     get:
       tags:
@@ -53743,21 +53861,23 @@ paths:
       - pet-access
       summary: List Service Records
       operationId: R120
-      description: Lists service summaries, paginated. Current owners and explicit list_any see all records; another
-        organization sees only its own records. Full details require the item GET.
+      description: >-
+        Lists service summaries by occurredAt, newest first by default. Date bounds are inclusive. Read an
+        individual record for full details.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: List Service Records succeeded.
+          description: Matching service summaries with pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -53825,7 +53945,8 @@ paths:
                               type: string
                             display:
                               type: object
-                              description: List-only reference labels; null for missing, hard-deleted, closed or unavailable
+                              description: >-
+                                List-only reference labels; null for missing, hard-deleted, closed or unavailable
                                 references. Stored IDs remain unchanged. No contact fields.
                               required:
                               - organizationName
@@ -53863,7 +53984,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -53893,18 +54014,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'The filters or pagination are invalid, or occurredFrom is after occurredTo.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -53933,12 +54056,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -53968,12 +54092,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -54002,12 +54134,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record or its required active pet is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -54036,10 +54169,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -54062,43 +54202,59 @@ paths:
         in: query
         schema:
           type: string
-          enum: [asc, desc]
+          enum:
+          - asc
+          - desc
           default: desc
       - name: petId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.service_record.list_any for all records on the pet, or pet.service_record.list for a current
+        owner or the acting organization’s own records.
     post:
       tags:
       - pet-access
       summary: Create Service Record
       operationId: R121
-      description: An organization records a service it performed for a pet (name, time, status, summary, and optional
-        details). Requires a live agreement from the pet's current owner; status `completed` requires `completedAt`.
+      description: >-
+        Records a service performed by the acting organization. A completed record requires completedAt at or
+        after occurredAt. Leave completedAt absent or null for in_progress.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '201':
-          description: Create Service Record succeeded.
+          description: Service record created.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -54176,7 +54332,7 @@ paths:
                             - object
                             - 'null'
                             additionalProperties: true
-                            description: Validated client JSON object, at most 16 KiB and six levels deep.
+                            description: 'Validated client JSON object, at most 16 KiB and six levels deep.'
                           createdAt:
                             type: string
                             format: date-time
@@ -54188,8 +54344,7 @@ paths:
                     - serviceRecord
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -54221,30 +54376,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -54273,12 +54432,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -54308,12 +54468,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -54342,12 +54510,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record or its required active pet is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -54376,12 +54545,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The current ownership or agreement changed during the write.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -54410,10 +54580,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -54426,6 +54603,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -54436,6 +54616,9 @@ paths:
               summary: example
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_serviceRecordSchemas_ts_createServiceRecordSchema'
+      x-permission-rule: >-
+        Requires standing pet.service_record.create in organization context and a live agreement for this
+        organization consented to by the current owner.
   /pets/{petId}/records/vaccines:
     get:
       tags:
@@ -61987,21 +62170,23 @@ paths:
       - pet-access
       summary: Patch Service Record
       operationId: R122
-      description: Corrects a service record's fields or status. The authoring organization may edit while its original
-        agreement is still live; internal callers may edit any record.
+      description: >-
+        Corrects a service record. An in-progress record can move to completed or cancelled. Final records keep
+        their status.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Patch Service Record succeeded.
+          description: Service record updated.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -62079,7 +62264,7 @@ paths:
                             - object
                             - 'null'
                             additionalProperties: true
-                            description: Validated client JSON object, at most 16 KiB and six levels deep.
+                            description: 'Validated client JSON object, at most 16 KiB and six levels deep.'
                           createdAt:
                             type: string
                             format: date-time
@@ -62091,8 +62276,7 @@ paths:
                     - serviceRecord
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62124,30 +62308,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The fields are invalid or the resulting status and completion time are inconsistent.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -62176,12 +62364,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -62211,12 +62400,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -62245,12 +62442,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The active pet or service record is missing, or the caller cannot reach the record.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -62279,12 +62477,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: 'The status is final or ownership, agreement, or service data changed concurrently.'
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -62313,10 +62512,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -62330,6 +62536,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -62338,26 +62547,30 @@ paths:
               service: example
             schema:
               $ref: '#/components/schemas/pet_access_src_zodSchema_serviceRecordSchemas_ts_patchServiceRecordSchema'
+      x-permission-rule: >-
+        Requires pet.service_record.update for the original author in the same organization, or
+        pet.service_record.update_any. Both require the record’s original agreement to remain live with consent
+        from the current owner.
     get:
       tags:
       - pet-access
       summary: Read service record
       operationId: R270
-      description: Reads full service details for the current pet owner, its authoring organization, or an explicit
-        read_any caller. Stored pet/provider references determine Reach. No reference-name enrichment.
+      description: Reads a service record with full details and the stored agreement reference.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: List Service Records succeeded.
+          description: Service record.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -62437,7 +62650,7 @@ paths:
                             - object
                             - 'null'
                             additionalProperties: true
-                            description: Validated client JSON object, at most 16 KiB and six levels deep.
+                            description: 'Validated client JSON object, at most 16 KiB and six levels deep.'
                           createdAt:
                             type: string
                             format: date-time
@@ -62447,7 +62660,7 @@ paths:
                     additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62477,18 +62690,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -62517,12 +62732,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -62552,12 +62768,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -62586,12 +62810,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record or its required active pet is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -62620,10 +62845,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -62637,7 +62869,12 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.service_record.read_any or pet.service_record.read for the current owner or the organization
+        that performed the service.
   /records/vaccines/{recordId}:
     patch:
       tags:
@@ -77844,22 +78081,21 @@ paths:
       - pet-access
       summary: Read access request
       operationId: R271
-      description: Reads full permission and lifecycle evidence for the current pet owner, the requesting/provider
-        organization, or an explicit read_any caller. Consent provider Reach is resolved through its stored request.
-        No reference-name enrichment.
+      description: Reads the full access request with permission keys and lifecycle fields.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Get users access requests succeeded.
+          description: Access request.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -77944,7 +78180,7 @@ paths:
                     additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -77974,18 +78210,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -78014,12 +78252,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -78049,12 +78288,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -78083,12 +78330,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record or its required active pet is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -78117,10 +78365,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -78134,30 +78389,35 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_request.read_any or pet.access_request.read for the current pet owner or the
+        requesting organization.
   /access-requests:
     get:
       tags:
       - pet-access
       summary: List access requests
       operationId: R272
-      description: Lists paginated summaries and display names. Select at most one of userId, organizationId or petId.
-        A selected target uses the existing owner or provider Reach; organization scope includes owned pets and provider
-        relationships. No target requires the corresponding internal list_all. Selectors never change the acting identity
-        or organization.
+      description: >-
+        Lists access requests with display names, ordered by createdAt. Supply at most one of userId,
+        organizationId, or petId.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Get users access requests succeeded.
+          description: Matching access requests with pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -78217,7 +78477,8 @@ paths:
                               format: date-time
                             display:
                               type: object
-                              description: List-only reference labels; null for missing, hard-deleted, closed or unavailable
+                              description: >-
+                                List-only reference labels; null for missing, hard-deleted, closed or unavailable
                                 references. Stored IDs remain unchanged. No contact fields.
                               required:
                               - petName
@@ -78268,7 +78529,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -78297,12 +78558,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Use at most one valid target selector and supported filter and pagination values.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -78331,12 +78593,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -78366,12 +78629,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -78400,12 +78671,15 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: >-
+                    The selected target is unavailable or no linked access request permits this organization’s pet
+                    scope.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -78434,10 +78708,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -78452,35 +78733,46 @@ paths:
         description: Effective request status; an elapsed pending request is expired.
         schema:
           type: string
-          enum: [pending, approved, declined, cancelled, expired]
+          enum:
+          - pending
+          - approved
+          - declined
+          - cancelled
+          - expired
       - name: userId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: organizationId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: petId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: sortOrder
         in: query
         required: false
@@ -78490,28 +78782,33 @@ paths:
           - asc
           - desc
           default: desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Without a selector, requires pet.access_request.list_all. With a selector, pet.access_request.list reaches
+        the acting owner or provider. Organization scope combines both. pet.access_request.list_all also supports
+        scoped lists. Internal pet.access_request.list_any supports scoped lists in development.
   /access-consents/{consentId}:
     get:
       tags:
       - pet-access
       summary: Read access consent
       operationId: R273
-      description: Reads full permission and lifecycle evidence for the current pet owner, the requesting/provider
-        organization, or an explicit read_any caller. Consent provider Reach is resolved through its stored request.
-        No reference-name enrichment.
+      description: Reads the full access consent with permission keys and lifecycle fields.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Get users access consents succeeded.
+          description: Access consent.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -78593,7 +78890,7 @@ paths:
                     additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -78623,18 +78920,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -78663,12 +78962,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -78698,12 +78998,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -78732,12 +79040,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record or its required active pet is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -78766,10 +79075,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -78783,30 +79099,35 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_consent.read_any or pet.access_consent.read for the current pet owner or the
+        organization on the linked request.
   /access-consents:
     get:
       tags:
       - pet-access
       summary: List access consents
       operationId: R274
-      description: Lists paginated summaries and display names. Select at most one of userId, organizationId or petId.
-        A selected target uses the existing owner or provider Reach; organization scope includes owned pets and provider
-        relationships. No target requires the corresponding internal list_all. Selectors never change the acting identity
-        or organization.
+      description: >-
+        Lists access consents with display names, ordered by decidedAt. Supply at most one of userId,
+        organizationId, or petId.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Get users access consents succeeded.
+          description: Matching access consents with pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -78868,7 +79189,8 @@ paths:
                               format: date-time
                             display:
                               type: object
-                              description: List-only reference labels; null for missing, hard-deleted, closed or unavailable
+                              description: >-
+                                List-only reference labels; null for missing, hard-deleted, closed or unavailable
                                 references. Stored IDs remain unchanged. No contact fields.
                               required:
                               - petName
@@ -78921,7 +79243,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -78950,12 +79272,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Use at most one valid target selector and supported filter and pagination values.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -78984,12 +79307,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -79019,12 +79343,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -79053,12 +79385,15 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: >-
+                    The selected target is unavailable or no linked access request permits this organization’s pet
+                    scope.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -79087,10 +79422,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -79104,35 +79446,43 @@ paths:
         in: query
         schema:
           type: string
-          enum: [granted, declined]
+          enum:
+          - granted
+          - declined
       - name: userId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: organizationId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: petId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: sortOrder
         in: query
         required: false
@@ -79142,28 +79492,33 @@ paths:
           - asc
           - desc
           default: desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Without a selector, requires pet.access_consent.list_all. With a selector, pet.access_consent.list reaches
+        the acting owner or provider. Organization scope combines both. pet.access_consent.list_all also supports
+        scoped lists. Internal pet.access_consent.list_any supports scoped lists in development.
   /access-agreements/{agreementId}:
     get:
       tags:
       - pet-access
       summary: Read access agreement
       operationId: R275
-      description: Reads full permission and lifecycle evidence for the current pet owner, the requesting/provider
-        organization, or an explicit read_any caller. Consent provider Reach is resolved through its stored request.
-        No reference-name enrichment.
+      description: Reads the full access agreement with permission keys and lifecycle fields.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Get users access agreements succeeded.
+          description: Access agreement.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -79254,7 +79609,7 @@ paths:
                     additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -79284,18 +79639,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -79324,12 +79681,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -79359,12 +79717,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -79393,12 +79759,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record or its required active pet is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -79427,10 +79794,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -79444,30 +79818,35 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.access_agreement.read_any or pet.access_agreement.read for the current pet owner or the
+        organization named by the agreement.
   /access-agreements:
     get:
       tags:
       - pet-access
       summary: List access agreements
       operationId: R276
-      description: Lists paginated summaries and display names. Select at most one of userId, organizationId or petId.
-        A selected target uses the existing owner or provider Reach; organization scope includes owned pets and provider
-        relationships. No target requires the corresponding internal list_all. Selectors never change the acting identity
-        or organization.
+      description: >-
+        Lists access agreements with display names, ordered by createdAt. Supply at most one of userId,
+        organizationId, or petId.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-access/src/router.ts
       responses:
         '200':
-          description: Get users access agreements succeeded.
+          description: Matching access agreements with pagination.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -79504,7 +79883,8 @@ paths:
                               type: string
                             display:
                               type: object
-                              description: List-only reference labels; null for missing, hard-deleted, closed or unavailable
+                              description: >-
+                                List-only reference labels; null for missing, hard-deleted, closed or unavailable
                                 references. Stored IDs remain unchanged. No contact fields.
                               required:
                               - petName
@@ -79550,7 +79930,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -79579,12 +79959,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Use at most one valid target selector and supported filter and pagination values.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -79613,12 +79994,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -79648,12 +80030,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context lacks a required permission or cannot reach the selected resource.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -79682,12 +80072,15 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: >-
+                    The selected target is unavailable or no linked access request permits this organization’s pet
+                    scope.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -79716,10 +80109,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -79734,35 +80134,45 @@ paths:
         description: Effective agreement status at request time.
         schema:
           type: string
-          enum: [scheduled, active, expired, revoked]
+          enum:
+          - scheduled
+          - active
+          - expired
+          - revoked
       - name: userId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: organizationId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: petId
         in: query
         required: false
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: sortOrder
         in: query
         required: false
@@ -79772,6 +80182,12 @@ paths:
           - asc
           - desc
           default: desc
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Without a selector, requires pet.access_agreement.list_all. With a selector, pet.access_agreement.list
+        reaches the acting owner or provider. Organization scope combines both. pet.access_agreement.list_all also
+        supports scoped lists. Internal pet.access_agreement.list_any supports scoped lists in development.
   /pets:
     get:
       tags:
@@ -84138,15 +84554,21 @@ components:
             type: array
             items:
               type: string
-              pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
+              pattern: '^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$'
+            uniqueItems: true
+            description: Subset of requested keys. Omit to grant all requested keys.
           consentedFrom:
             type: string
             format: date-time
-            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            description: Start within the requested time window. Defaults to requestedFrom.
           consentedUntil:
             type: string
             format: date-time
-            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            description: 'End after consentedFrom, in the future, and at or before requestedUntil. Defaults to requestedUntil.'
         required:
         - decision
         additionalProperties: false
@@ -86390,7 +86812,8 @@ components:
           type: array
           items:
             type: string
-            pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
+            pattern: '^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$'
+          uniqueItems: true
         purpose:
           type: string
           minLength: 1
@@ -86398,11 +86821,14 @@ components:
         requestedFrom:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         requestedUntil:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          description: Must be after requestedFrom and later than the current time.
       required:
       - requestedPermissionKeys
       - purpose
@@ -87795,7 +88221,8 @@ components:
         occurredAt:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         status:
           default: in_progress
           type: string
@@ -87806,7 +88233,8 @@ components:
           anyOf:
           - type: string
             format: date-time
-            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         summary:
           type: string
@@ -87819,11 +88247,29 @@ components:
               type: string
             additionalProperties: {}
           - type: 'null'
+          description: 'Optional JSON object up to 16 KiB, at most six levels deep, with strings up to 2,000 characters.'
       required:
       - service
       - occurredAt
       - summary
       additionalProperties: false
+      allOf:
+      - if:
+          required:
+          - status
+          properties:
+            status:
+              const: completed
+        then:
+          required:
+          - completedAt
+          properties:
+            completedAt:
+              type: string
+        else:
+          properties:
+            completedAt:
+              type: 'null'
     pet_access_src_zodSchema_serviceRecordSchemas_ts_patchServiceRecordSchema:
       type: object
       properties:
@@ -87834,7 +88280,8 @@ components:
         occurredAt:
           type: string
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          pattern: >-
+            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         status:
           type: string
           enum:
@@ -87845,7 +88292,8 @@ components:
           anyOf:
           - type: string
             format: date-time
-            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            pattern: >-
+              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
           - type: 'null'
         summary:
           type: string
@@ -87858,7 +88306,9 @@ components:
               type: string
             additionalProperties: {}
           - type: 'null'
+          description: 'Optional JSON object up to 16 KiB, at most six levels deep, with strings up to 2,000 characters.'
       additionalProperties: false
+      minProperties: 1
     commerce_subscriptions_src_zodSchema_planSchemas_ts_createPlanBodySchema:
       type: object
       properties:
@@ -89058,18 +89508,21 @@ components:
       type: object
       properties:
         page:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
         limit:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
         sortOrder:
           type: string
           enum:
           - asc
           - desc
           default: desc
-      required:
-      - page
-      - limit
       additionalProperties: false
     pet_behavior_src_zodSchema_behaviorReadSchemas_ts_behaviorSummaryQuerySchema:
       type: object

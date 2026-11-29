@@ -163,6 +163,7 @@ test('audited domains document every declared error and permission rule', () => 
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
+    'pet-access': 14,
   };
   const counts = Object.fromEntries(Object.keys(expectedCounts).map(tag => [tag, 0]));
   for (const methods of Object.values(spec.paths)) {
