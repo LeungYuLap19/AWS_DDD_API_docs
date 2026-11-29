@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-11-29.1
+  version: 2026-11-29.2
   description: The API documents 255 implemented HTTP operations. Printing-photo upload and response additions are
     preview-deployed on 2026-11-24; paid guest/user order and private PTag photo reads passed live verification. Paths, gateway credentials, request validation, and permission keys are checked against
     current source. Deferred and preview/smoke routes are omitted. Success responses document handler payload fields.
@@ -6135,7 +6135,14 @@ paths:
         cannot be replaced or cleared. After payment, guest confirmation emails wait for issued PTags
         and include their codes, short links and QR images, as authenticated purchase emails do.
         For Hong Kong pickup, send shipping.address, shipping.country=HK, and shipping.pickup with netCode and locationName
-        from the public pickup lookup. The draft saves the selection without calling SF.'
+        from the public pickup lookup. The draft saves the selection without calling SF.
+        Choose the payment method in the UI and collect customer, billing and shipping details before creating this draft.
+        Do not send requestedNetwork to this endpoint; send it later to POST /commerce/orders/{orderId}/payments.
+        For CreditCard, save non-empty customer.billingAddress.address, state, country and postalCode in this request.
+        Other payment methods do not require state or postalCode. Draft validation permits those two fields to be omitted,
+        but a later CreditCard payment will return HTTP 422 orders.errors.creditCardBillingIncomplete if either is absent.
+        The payment endpoint reads the saved billing details and cannot add or edit them; replaying this draft does not
+        update them. Switching to CreditCard after draft creation only works when the saved billing details are complete.'
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -6424,7 +6431,9 @@ paths:
                     phone: '+85212345678'
                     billingAddress:
                       address: example
+                      state: HK
                       country: HK
+                      postalCode: '00000'
                   shipping:
                     recipientName: example
                     address: example
@@ -6439,7 +6448,9 @@ paths:
                     phone: '+85212345678'
                     billingAddress:
                       address: example
+                      state: HK
                       country: HK
+                      postalCode: '00000'
                   shipping:
                     recipientName: Alex Chan
                     address: SF pickup address from lookup
@@ -8858,7 +8869,18 @@ paths:
       operationId: R189
       description: Starts payment for an order and returns the PA-SYS hosted payment action. Requires the order's
         checkout token in `x-checkout-token`. The checkout token must be supplied in x-checkout-token; the request
-        body cannot replace it.
+        body cannot replace it. Choose the payment method and collect its billing details before creating the guest
+        or signed-in draft. This endpoint accepts only requestedNetwork, returnContext and idempotencyKey; it cannot
+        add or edit customer or billing details. When requestedNetwork is CreditCard, the order's saved
+        customer.billingAddress must contain non-empty address, state, country and postalCode strings.
+        Missing, non-string or whitespace-only values return HTTP 422 orders.errors.creditCardBillingIncomplete
+        before reserving a payment attempt or invoking the payment service. This error does not identify individual fields.
+        Draft input requires address with 1-500 characters, state and country with exactly two ASCII letters,
+        and postalCode with 1-32 ASCII letters, digits, spaces or hyphens, starting with a letter or digit.
+        State and country are trimmed and uppercased. HK/HK/00000 and MO/MO/00000 pass these backend billing format
+        checks for country/state/postalCode, but do not establish PA-SYS or issuer acceptance. Full Chinese province
+        names do not satisfy the two-letter state format. Other payment methods do not trigger the CreditCard billing
+        completeness check. Draft creation alone therefore does not prove the saved details are complete for CreditCard.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -9070,7 +9092,11 @@ paths:
                     errorKey: orders.errors.paymentRetryRequiresNewKey
                     error: Use a new idempotency key for a payment retry.
         '422':
-          description: 'HTTP 422. Possible error keys: orders.errors.creditCardBillingIncomplete, orders.errors.paymentCurrencyUnsupported.'
+          description: 'HTTP 422. Possible error keys: orders.errors.creditCardBillingIncomplete, orders.errors.paymentCurrencyUnsupported.
+            orders.errors.creditCardBillingIncomplete occurs only for requestedNetwork=CreditCard when the saved
+            customer.billingAddress is missing or any of address, state, country or postalCode is absent, not a string,
+            or blank after trimming. No payment attempt is reserved and no payment-service call is made by this request.
+            The response does not contain a list of missing fields; validate all four fields before creating the draft.'
           content:
             application/json:
               schema:
@@ -65329,7 +65355,14 @@ paths:
         with the broad key; the quote proof is never skipped. Preview-deployed; atomically
         copy quote-owned itemCustomizations into the order. No arbitrary asset-ID input or attachment edits.
         For Hong Kong pickup, send shipping.address, shipping.country=HK, and shipping.pickup with netCode and locationName
-        from the public pickup lookup. The draft saves the selection without calling SF.'
+        from the public pickup lookup. The draft saves the selection without calling SF.
+        Choose the payment method in the UI and collect customer, billing and shipping details before creating this draft.
+        Do not send requestedNetwork to this endpoint; send it later to POST /commerce/orders/{orderId}/payments.
+        For CreditCard, save non-empty customer.billingAddress.address, state, country and postalCode in this request.
+        Other payment methods do not require state or postalCode. Draft validation permits those two fields to be omitted,
+        but a later CreditCard payment will return HTTP 422 orders.errors.creditCardBillingIncomplete if either is absent.
+        The payment endpoint reads the saved billing details and cannot add or edit them; replaying this draft does not
+        update them. Switching to CreditCard after draft creation only works when the saved billing details are complete.'
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -65632,7 +65665,9 @@ paths:
                     phone: '+85212345678'
                     billingAddress:
                       address: example
+                      state: HK
                       country: HK
+                      postalCode: '00000'
                   shipping:
                     recipientName: example
                     address: example
@@ -65647,7 +65682,9 @@ paths:
                     phone: '+85212345678'
                     billingAddress:
                       address: example
+                      state: HK
                       country: HK
+                      postalCode: '00000'
                   shipping:
                     recipientName: Alex Chan
                     address: SF pickup address from lookup
@@ -78412,6 +78449,9 @@ components:
       additionalProperties: false
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema:
       type: object
+      description: Create the draft after collecting customer, billing and shipping details and choosing the payment method
+        in the UI. Payment choice is not a draft input. CreditCard requires complete saved billing details when payment
+        is later requested; state and postalCode remain optional in draft validation for other payment methods.
       properties:
         quoteId:
           type: string
@@ -78439,19 +78479,31 @@ components:
               pattern: ^\+[1-9]\d{1,14}$
             billingAddress:
               type: object
+              description: Saved on the order for later payment; not supplied or editable in the payment request.
+                Address and country are always required. For CreditCard, state and postalCode must also be supplied
+                before creating the draft, even though draft validation leaves them optional. Missing or blank card
+                billing fields cause HTTP 422 orders.errors.creditCardBillingIncomplete on the payment endpoint.
               properties:
                 address:
                   type: string
+                  description: Billing street address; required for every draft. Use 1-500 characters after sanitization.
                   minLength: 1
                   maxLength: 500
                 state:
                   type: string
+                  description: Required for later CreditCard payment; optional for other methods. Exactly two ASCII
+                    letters, trimmed and uppercased. HK and MO pass format validation. Full province names do not.
                   pattern: ^[A-Za-z]{2}$
                 country:
                   type: string
+                  description: Required for every draft. Exactly two ASCII letters, trimmed and uppercased.
+                    HK, MO and CN pass format validation; this does not confirm payment or delivery support.
                   pattern: ^[A-Za-z]{2}$
                 postalCode:
                   type: string
+                  description: Required for later CreditCard payment; optional for other methods. Use 1-32 ASCII
+                    letters, digits, spaces or hyphens, starting with a letter or digit. 00000 passes backend format
+                    validation for HK and MO; PA-SYS and issuer acceptance is not established by this validation.
                   pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
                   minLength: 1
                   maxLength: 32
@@ -78641,9 +78693,14 @@ components:
       additionalProperties: false
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createOrderPaymentRequestSchema:
       type: object
+      description: Starts payment using the order's saved billing details. Billing data cannot be added or changed
+        here. For CreditCard, collect address, state, country and postalCode before creating the checkout draft.
       properties:
         requestedNetwork:
           type: string
+          description: CreditCard requires non-empty address, state, country and postalCode in the saved
+            customer.billingAddress. Missing fields return HTTP 422 orders.errors.creditCardBillingIncomplete
+            before payment creation. Other networks do not trigger this completeness check.
           enum:
           - Alipay
           - Wechat
