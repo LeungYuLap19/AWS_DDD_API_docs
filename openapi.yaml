@@ -7070,21 +7070,21 @@ paths:
                   value:
                     success: false
                     errorKey: common.invalidPathParam
-                    error: common.invalidPathParam
+                    error: 'Invalid path parameter'
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
                   description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: common.invalidQueryParams
+                    error: 'Invalid query parameters'
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
-                    error: common.invalidBodyParams
+                    error: 'Invalid request body parameters'
         '403':
           description: Access denied.
           content:
@@ -7114,7 +7114,7 @@ paths:
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
-                    error: orders.errors.checkoutAccessDenied
+                    error: 'This checkout link is invalid or no longer available.'
         '404':
           description: Resource not found.
           content:
@@ -7144,7 +7144,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.notFound
-                    error: common.notFound
+                    error: 'The requested resource was not found'
         '409':
           description: State conflict.
           content:
@@ -7176,21 +7176,21 @@ paths:
                   value:
                     success: false
                     errorKey: common.conflict
-                    error: common.conflict
+                    error: 'Conflict'
                 orders_errors_quoteExpired:
                   summary: orders.errors.quoteExpired
                   description: The quote has expired or no longer contains usable selections.
                   value:
                     success: false
                     errorKey: orders.errors.quoteExpired
-                    error: orders.errors.quoteExpired
+                    error: 'The checkout quote has expired.'
                 orders_errors_quoteConsumed:
                   summary: orders.errors.quoteConsumed
                   description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
                   value:
                     success: false
                     errorKey: orders.errors.quoteConsumed
-                    error: orders.errors.quoteConsumed
+                    error: 'The checkout quote has already been used.'
         '413':
           description: Request too large.
           content:
@@ -7220,7 +7220,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.requestBodyTooLarge
-                    error: common.requestBodyTooLarge
+                    error: 'Request body is too large'
         '429':
           description: Rate limit exceeded.
           content:
@@ -7250,7 +7250,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: common.rateLimited
+                    error: 'Too many requests. Please try again later.'
         4XX:
           description: Gateway or other client error.
           content:
@@ -9342,7 +9342,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
         '429':
           description: Rate limit exceeded.
           content:
@@ -9787,7 +9787,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -10207,7 +10207,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.internalError
-                    error: common.internalError
+                    error: 'Something went wrong. Please try again later.'
         '201':
           description: Create Order Payment succeeded.
           content:
@@ -10647,7 +10647,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
-                    error: common.serviceUnavailable
+                    error: 'Service temporarily unavailable. Please try again later.'
         '502':
           description: Downstream failure.
           content:
@@ -10684,7 +10684,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.internalError
-                    error: common.internalError
+                    error: 'Something went wrong. Please try again later.'
         '200':
           description: Approve Order Refund succeeded.
           content:
@@ -10844,7 +10844,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -11209,7 +11209,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
@@ -72584,7 +72584,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
                   description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
