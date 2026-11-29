@@ -1141,8 +1141,7 @@ paths:
       - iam-policy
       summary: List Audits
       operationId: R059
-      description: Lists paginated audit summaries with actor display names. Full actor/context/authorization evidence,
-        correlation ID and metadata require GET /audits/{auditId} and iam.audit.read.
+      description: "Lists audit summaries with actor display names. Filters use exact matches and an inclusive occurredAt range. Sorting uses occurredAt, then document ID. Full evidence requires the audit-detail endpoint."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -1273,7 +1272,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -1302,12 +1301,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The query contains invalid values or an unsupported selector combination."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -1336,12 +1336,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -1371,12 +1372,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -1405,6 +1414,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -1413,19 +1423,28 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.audit.list_all
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: eventType
         in: query
         required: false
@@ -1443,6 +1462,7 @@ paths:
         required: false
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: resourceType
         in: query
         required: false
@@ -1455,6 +1475,7 @@ paths:
         required: false
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: outcome
         in: query
         required: false
@@ -1468,11 +1489,17 @@ paths:
       - name: from
         in: query
         required: false
-        schema: {}
+        description: "Inclusive occurredAt lower bound as an ISO 8601 timestamp with Z or an offset."
+        schema:
+          type: string
+          format: date-time
       - name: to
         in: query
         required: false
-        schema: {}
+        description: "Inclusive occurredAt upper bound as an ISO 8601 timestamp with Z or an offset; cannot precede from."
+        schema:
+          type: string
+          format: date-time
       - name: sortOrder
         in: query
         required: false
@@ -34652,12 +34679,7 @@ paths:
       - iam-policy
       summary: List Permissions
       operationId: R046
-      description: >-
-        Lists permission definitions with search, filters and pagination. For grant/revoke selectors, supply
-        purpose and target references to get per-key eligibility; eligibleOnly=true returns only applicable
-        options before pagination. Omit eligibleOnly to inspect blocked keys and reasons. Requires
-        iam.permission.list_all plus read authority for referenced resources. Eligibility explains
-        configuration choices; writes revalidate authorization and current policy.
+      description: "Lists permission definitions. With purpose, supply assignmentTarget and its target references for grant/revoke eligibility. eligibleOnly=true filters before pagination. Eligibility does not authorize writes."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -34960,7 +34982,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -34989,12 +35011,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The query contains invalid values or an unsupported selector combination."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -35023,12 +35046,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -35058,12 +35082,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -35092,6 +35124,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -35101,7 +35134,7 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -35130,12 +35163,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -35164,27 +35198,45 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "The referenced role has an incompatible scope or unsupported version."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
+      x-permission-rule: "Always requires iam.permission.list_all. With purpose: membershipId additionally requires the matching organization/internal membership read_any key; a supplied or derived role requires iam.role_default.read; organizationId requires iam.organization_permission.read_any; organizationDefaultPolicyId without organizationId requires iam.organization_default.read. These are conditional additional checks, not alternative grants."
       x-permission-keys:
       - iam.permission.list_all
+      - iam.organization_membership.read_any
+      - iam.internal_membership.read_any
+      - iam.role_default.read
+      - iam.organization_permission.read_any
+      - iam.organization_default.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
-        schema: {}
+        description: "Trimmed, case-insensitive literal match on key/code and name; empty text is ignored."
+        schema:
+          type: string
+          maxLength: 100
       - name: domainKey
         in: query
         required: false
@@ -35195,6 +35247,7 @@ paths:
       - name: context
         in: query
         required: false
+        description: "Filter permission applicability by context; with purpose, it must match assignmentTarget."
         schema:
           type: string
           enum:
@@ -35237,7 +35290,10 @@ paths:
         description: Requires purpose and valid target references. True filters canGrant/canRevoke before counting and
           pagination. False or omitted preserves blocked rows and reasons. Existing read authority remains required.
         schema:
-          type: boolean
+          type: string
+          enum:
+            - 'true'
+            - 'false'
       - name: purpose
         in: query
         required: false
@@ -35266,7 +35322,7 @@ paths:
         description: For a new organization membership, combine with rolePolicyId. For an existing ceiling, use alone. Not accepted for shared-role editing.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: rolePolicyId
         in: query
         required: false
@@ -35274,14 +35330,14 @@ paths:
           grants.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: organizationDefaultPolicyId
         in: query
         required: false
         description: For a new ceiling, provide this template alone. For an existing ceiling, provide organizationId instead. No membershipId or rolePolicyId.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: membershipId
         in: query
         required: false
@@ -35289,14 +35345,13 @@ paths:
           references.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
     post:
       tags:
       - iam-policy
       summary: Create Permission
       operationId: R048
-      description: Creates a permission catalog entry with its immutable key, domain/resource/action metadata, applicability,
-        sensitivity, and status. Writes an audit event; a duplicate key returns 409.
+      description: "Creates a permission definition and audit event. key must equal domainKey.resourceKey.actionKey. Replacement keys must exist, be active or deprecated, and exclude the new key."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -35469,7 +35524,7 @@ paths:
                     - permission
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -35499,18 +35554,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field or cross-field validation, or contains no supported change."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -35539,12 +35596,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -35574,12 +35632,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -35608,12 +35674,13 @@ paths:
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
+                  description: "A permission key, policy code/version, or constrained active default already exists."
                   value:
                     success: false
                     errorKey: iam.policy.conflict
                     error: Policy changed or code already exists
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -35642,12 +35709,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "Replacement keys must exist, be active or deprecated, and exclude this permission."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -35676,6 +35744,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -35684,6 +35753,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.permission.create
       requestBody:
@@ -35711,14 +35781,16 @@ paths:
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_createPermissionSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#createPermissionSchema
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /permissions/organization-defaults:
     get:
       tags:
       - iam-policy
       summary: List Organization Defaults
       operationId: R055
-      description: Lists organization default (ceiling) policies with page/limit pagination, `search`, filters by
-        `organizationType` and `status`, and sorting.
+      description: "Lists organization default policies by name/code search, organization type, and status. Omitted status includes every state."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -35880,7 +35952,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -35909,12 +35981,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The query contains invalid values or an unsupported selector combination."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -35943,12 +36016,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -35978,12 +36052,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -36012,6 +36094,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -36020,23 +36103,35 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.organization_default.list_all
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema: &id106
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema: &id107
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
-        schema: &id108 {}
+        description: "Trimmed, case-insensitive literal match on key/code and name; empty text is ignored."
+        schema: &id108
+          type: string
+          maxLength: 100
       - name: organizationType
         in: query
         required: false
@@ -36081,8 +36176,7 @@ paths:
       - iam-policy
       summary: Create Organization Default
       operationId: R056
-      description: 'Creates an organization default policy: the organization types it applies to and the permission
-        keys that form their ceiling. Requires a `reason`.'
+      description: "Creates an organization default permission ceiling with reason and supported organization types. Keys must be assignable to organization roles or membership overrides."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -36225,7 +36319,7 @@ paths:
                     - organizationDefault
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -36255,18 +36349,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field or cross-field validation, or contains no supported change."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -36295,12 +36391,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -36330,12 +36427,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -36364,12 +36469,13 @@ paths:
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
+                  description: "A permission key, policy code/version, or constrained active default already exists."
                   value:
                     success: false
                     errorKey: iam.policy.conflict
                     error: Policy changed or code already exists
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -36398,12 +36504,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "The role shape, policy version, or selected permission keys are invalid for this assignment."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -36432,6 +36539,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -36440,6 +36548,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.organization_default.create
       requestBody:
@@ -36458,13 +36567,16 @@ paths:
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_createOrganizationDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#createOrganizationDefaultSchema
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /permissions/organization-defaults/{policyId}:
     get:
       tags:
       - iam-policy
       summary: Read Organization Default
       operationId: R057
-      description: Returns one organization default policy and its permission keys.
+      description: "Returns one organization default policy, revision, and permission keys."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -36607,7 +36719,7 @@ paths:
                     - organizationDefault
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -36636,12 +36748,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -36670,12 +36783,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -36705,12 +36819,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -36739,12 +36861,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -36773,6 +36896,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -36781,26 +36905,24 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.organization_default.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: policyId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-policy
       summary: Update Organization Default
       operationId: R058
-      description: |-
-        Updates an organization default's name, description, organization types, keys, or status. Requires
-        `expectedRevision` and a `reason`. A change that would remove access from current organizations or
-        memberships returns 409 `iam.policy.impact` with the impact report.
-
-        Baseline changes that make active assignees' saved additional grants redundant return HTTP 409
-        iam.policy.impact. Repair the affected overrides before changing the reusable baseline.
+      description: "Updates an organization default using expectedRevision and reason. Incompatible assignments block ordinary edits. Disabling succeeds and returns its impact report."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -36943,7 +37065,7 @@ paths:
                     - organizationDefault
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -36974,24 +37096,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field or cross-field validation, or contains no supported change."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -37020,12 +37145,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -37055,12 +37181,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -37089,12 +37223,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.conflict, iam.policy.impact.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -37124,18 +37259,20 @@ paths:
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
+                  description: "expectedRevision is stale or the record changed during the update; read it again before retrying."
                   value:
                     success: false
                     errorKey: iam.policy.conflict
                     error: Policy changed or code already exists
                 iam_policy_impact:
                   summary: iam.policy.impact
+                  description: "The edit would invalidate existing assignments or overrides. Repair the affected records listed in details before retrying."
                   value:
                     success: false
                     errorKey: iam.policy.impact
                     error: Policy change affects active assignments
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -37164,12 +37301,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "The role shape, policy version, or selected permission keys are invalid for this assignment."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -37198,6 +37336,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -37206,6 +37345,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.organization_default.update
       requestBody:
@@ -37220,18 +37360,21 @@ paths:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_updateOrganizationDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#updateOrganizationDefaultSchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: policyId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /permissions/role-defaults:
     get:
       tags:
       - iam-policy
       summary: List Role Defaults
       operationId: R051
-      description: "Lists role defaults with pagination and search. Optional organizationType (ngo, hotel, clinic) filters organizationTypeKeys before count and pagination; it cannot accompany personal/internal scope. This global list remains internal-only."
+      description: "Lists role defaults by name/code search, scope, organization type, and status. organizationType requires organization scope or omitted scope. Omitted status includes every state."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -37419,7 +37562,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -37448,12 +37591,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The query contains invalid values or an unsupported selector combination."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -37482,12 +37626,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -37517,12 +37662,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -37551,6 +37704,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -37559,23 +37713,35 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.role_default.list_all
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema: &id099
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema: &id100
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
-        schema: &id101 {}
+        description: "Trimmed, case-insensitive literal match on key/code and name; empty text is ignored."
+        schema: &id101
+          type: string
+          maxLength: 100
       - name: scope
         in: query
         required: false
@@ -37631,7 +37797,7 @@ paths:
       - iam-policy
       summary: Create Role Default
       operationId: R052
-      description: "Creates a reusable role default with reason and required organizationTypeKeys. Organization scope requires unique supported types; personal/internal require []. Catalog, scope, protection and assignment rules apply. Individual organization ceilings do not constrain role policy creation."
+      description: "Creates a role default with reason. Organization roles need nonempty organizationTypeKeys; personal/internal roles require []. Permission keys must be assignable to the selected scope and target."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -37800,7 +37966,7 @@ paths:
                     - roleDefault
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -37830,18 +37996,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field or cross-field validation, or contains no supported change."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -37870,12 +38038,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -37905,12 +38074,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "IAM denies access, the actor cannot manage this protected internal role, or creation uses reserved code internal_developer."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -37939,12 +38116,13 @@ paths:
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
+                  description: "A permission key, policy code/version, or constrained active default already exists."
                   value:
                     success: false
                     errorKey: iam.policy.conflict
                     error: Policy changed or code already exists
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -37973,12 +38151,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "The role shape, policy version, or selected permission keys are invalid for this assignment."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -38007,6 +38186,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -38015,6 +38195,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access. Protected internal administrator roles require the internal_developer actor. Creating code internal_developer is always forbidden."
       x-permission-keys:
       - iam.role_default.create
       requestBody:
@@ -38035,13 +38216,16 @@ paths:
             schema:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_createRoleDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#createRoleDefaultSchema
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /permissions/role-defaults/{policyId}:
     get:
       tags:
       - iam-policy
       summary: Read Role Default
       operationId: R053
-      description: "Returns one role default including organizationTypeKeys and permission keys. Eligibility is explicit metadata, never inferred from its code."
+      description: "Returns a role default, revision, permission keys, and explicit organization-type eligibility."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -38210,7 +38394,7 @@ paths:
                     - roleDefault
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -38239,12 +38423,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -38273,12 +38458,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -38308,12 +38494,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -38342,12 +38536,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -38376,6 +38571,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -38384,28 +38580,24 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.role_default.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: policyId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-policy
       summary: Update Role Default
       operationId: R054
-      description: |-
-        Edits role labels, keys, organizationTypeKeys, protection, assignment mode or status using
-        expectedRevision and reason. Eligibility narrowing and invalidated assignments return 409
-        iam.policy.impact. Reusable organization role keys may exceed individual ceilings; standing
-        authorization intersects the target ceiling. Membership grants and revokes must remain within it. Pet
-        agreement grants retain their separate agreementEligible policy.
-
-        Baseline changes that make active assignees' saved additional grants redundant return HTTP 409
-        iam.policy.impact. Repair the affected overrides before changing the reusable baseline.
+      description: "Updates a role default using expectedRevision and reason. Incompatible assignments block ordinary edits. Disabling succeeds with an impact report; organization-role key changes may also return impact on success."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -38574,7 +38766,7 @@ paths:
                     - roleDefault
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -38605,24 +38797,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field or cross-field validation, or contains no supported change."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -38651,12 +38846,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -38686,12 +38882,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "IAM denies access, the actor cannot manage this protected internal role, or creation uses reserved code internal_developer."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -38720,12 +38924,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.conflict, iam.policy.impact.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -38755,18 +38960,20 @@ paths:
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
+                  description: "expectedRevision is stale or the record changed during the update; read it again before retrying."
                   value:
                     success: false
                     errorKey: iam.policy.conflict
                     error: Policy changed or code already exists
                 iam_policy_impact:
                   summary: iam.policy.impact
+                  description: "The edit would invalidate existing assignments or overrides. Repair the affected records listed in details before retrying."
                   value:
                     success: false
                     errorKey: iam.policy.impact
                     error: Policy change affects active assignments
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -38795,12 +39002,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "The role shape, policy version, or selected permission keys are invalid for this assignment."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -38829,6 +39037,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -38837,6 +39046,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access. Changing an internal administrator or internal_developer policy requires the internal_developer actor."
       x-permission-keys:
       - iam.role_default.update
       requestBody:
@@ -38851,18 +39061,21 @@ paths:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_updateRoleDefaultSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#updateRoleDefaultSchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: policyId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /permissions/{permissionId}:
     get:
       tags:
       - iam-policy
       summary: Read Permission
       operationId: R049
-      description: Returns one permission catalog entry by ID.
+      description: "Returns one permission definition by document ID."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -39035,7 +39248,7 @@ paths:
                     - permission
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -39064,12 +39277,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -39098,12 +39312,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -39133,12 +39348,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -39167,12 +39390,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -39201,6 +39425,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -39209,22 +39434,24 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.permission.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: permissionId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-policy
       summary: Update Permission
       operationId: R050
-      description: Updates a permission's name, description, sensitivity, status, or replacement keys. Requires
-        `expectedRevision` and a `reason`; the key and applicability cannot change. Disabling a key returns an impact
-        report of the access that loses it.
+      description: "Updates mutable permission fields using expectedRevision and reason. The key and applicability are immutable. Disabling succeeds with an impact report; it is not blocked by that report."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -39397,7 +39624,7 @@ paths:
                     - permission
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -39428,24 +39655,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field or cross-field validation, or contains no supported change."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -39474,12 +39704,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -39509,12 +39740,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -39543,12 +39782,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The requested policy, permission, or lookup target does not exist."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -39577,12 +39817,13 @@ paths:
               examples:
                 iam_policy_conflict:
                   summary: iam.policy.conflict
+                  description: "expectedRevision is stale or the record changed during the update; read it again before retrying."
                   value:
                     success: false
                     errorKey: iam.policy.conflict
                     error: Policy changed or code already exists
         '422':
-          description: 'HTTP 422. Possible error keys: iam.policy.invalid.'
+          description: Invalid policy.
           content:
             application/json:
               schema:
@@ -39611,12 +39852,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "Replacement keys must exist, be active or deprecated, and exclude this permission."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -39645,6 +39887,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -39653,6 +39896,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.permission.update
       requestBody:
@@ -39667,11 +39911,14 @@ paths:
               $ref: '#/components/schemas/iam_policy_src_zodSchema_policySchemas_ts_updatePermissionSchema'
       x-request-schema-source: functions/iam-policy/src/zodSchema/policySchemas.ts#updatePermissionSchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: permissionId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /pets/ownership-events/{eventId}:
     get:
       tags:
@@ -64968,12 +65215,7 @@ paths:
       - iam-policy
       summary: Read Access
       operationId: R047
-      description: |-
-        Returns effective standing permission keys for the target account in one context, including role and policy versions. When `context` is omitted, infer it from the target account class. An organization caller reading its own access keeps its authenticated acting organization. Otherwise, an omitted `organizationId` resolves the target's sole effective membership in an active organization. Multiple effective memberships return HTTP 400 `iam.policy.organizationRequired`; pass `organizationId` to select one explicitly. No effective membership, an inactive or missing target, or an incompatible context returns HTTP 404 `iam.policy.notFound`. An explicit organization must be effective for that target. `organizationId` is valid only for organization accounts and can be supplied without `context`. Users need `iam.access.read` for self; reading another user requires `iam.access.read_any`. This projection does not select the caller's acting context or grant authorization. User-detail reads are not required to discover the target's context.
-
-        The additive permissionResolution object uses the same standing resolver as authorization. permissionKeys remains the effective standing list; configured keys are never substituted. No pet-scoped agreement keys are merged into this global response. Existing unavailable-target errors remain unchanged.
-
-        permissionResolution includes baselinePermissionKeys and grantedPermissionKeys to identify sources. Existing overlaps remain visible; effective access still follows the shared union-minus-revokes formula and applicable ceiling/catalog gates.
+      description: "Returns effective standing permissions, source resolution, and policy versions for one account. It excludes pet-specific agreement grants. Target query selectors do not change the caller acting context."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -65152,7 +65394,7 @@ paths:
                     - permissionResolution
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams, iam.policy.organizationRequired.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -65183,25 +65425,28 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The query contains invalid values or an unsupported selector combination."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 iam_policy_organizationRequired:
                   summary: Multiple effective organization memberships require explicit selection
+                  description: "The target has multiple effective organization memberships; supply organizationId."
                   value:
                     success: false
                     errorKey: iam.policy.organizationRequired
                     error: This account has multiple active organization memberships. Specify organizationId to view one
                       organization's permissions.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -65230,12 +65475,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -65265,12 +65511,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.policy.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -65299,12 +65553,13 @@ paths:
               examples:
                 iam_policy_notFound:
                   summary: iam.policy.notFound
+                  description: "The target is missing, inactive, has an incompatible context, or has no effective membership in the selected organization."
                   value:
                     success: false
                     errorKey: iam.policy.notFound
                     error: Policy not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.policy.invalid.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -65333,12 +65588,13 @@ paths:
               examples:
                 iam_policy_invalid:
                   summary: iam.policy.invalid
+                  description: "The target personal baseline or organization policy required for projection is missing."
                   value:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -65367,6 +65623,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -65375,15 +65632,19 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key: read_any reaches any user; read reaches only the authenticated user. Target context and organizationId do not grant access."
       x-permission-keys:
       - iam.access.read_any
       - iam.access.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: context
         in: query
         required: false
@@ -65397,11 +65658,10 @@ paths:
       - name: organizationId
         in: query
         required: false
-        description: Optional effective target organization. Self reads retain the authenticated acting organization;
-          other reads auto-resolve a sole effective membership. Required when those reads have multiple effective memberships.
-          Can be supplied without context; invalid for personal or internal targets.
+        description: "For organization targets only. Self reads default to the caller acting organization; other reads infer a sole effective membership. Multiple memberships require an explicit selection."
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /users/{userId}/close:
     post:
       tags:
@@ -75325,8 +75585,7 @@ paths:
       - iam-policy
       summary: Read audit event
       operationId: R278
-      description: Reads full append-only audit evidence using iam.audit.read. Missing referenced actors do not remove
-        the audit event. Details retain stored IDs and contain no list display labels.
+      description: "Returns full stored audit evidence. Missing referenced actors do not remove the event. Query parameters are not accepted."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -75522,7 +75781,7 @@ paths:
                     additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -75552,18 +75811,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "The path ID must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "The query contains invalid values or an unsupported selector combination."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -75592,12 +75853,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -75627,12 +75889,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or target-access check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -75661,6 +75931,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -75670,7 +75941,7 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -75699,19 +75970,23 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: "The audit event does not exist."
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
+      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.audit.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: auditId
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
   /pets/ownership-events:
     get:
       tags:
@@ -79938,6 +80213,7 @@ components:
           type: object
           properties:
             contexts:
+              uniqueItems: true
               minItems: 1
               maxItems: 3
               type: array
@@ -79948,6 +80224,7 @@ components:
                 - organization
                 - internal
             assignmentTargets:
+              uniqueItems: true
               maxItems: 5
               type: array
               items:
@@ -79979,6 +80256,7 @@ components:
           - deprecated
           - disabled
         replacementKeys:
+          uniqueItems: true
           default: []
           maxItems: 200
           type: array
@@ -80022,6 +80300,7 @@ components:
           minLength: 1
           maxLength: 1000
         organizationTypeKeys:
+          uniqueItems: true
           minItems: 1
           maxItems: 3
           type: array
@@ -80032,6 +80311,7 @@ components:
             - hotel
             - clinic
         permissionKeys:
+          uniqueItems: true
           maxItems: 200
           type: array
           items:
@@ -80077,6 +80357,7 @@ components:
           minLength: 1
           maxLength: 1000
         organizationTypeKeys:
+          uniqueItems: true
           minItems: 1
           maxItems: 3
           type: array
@@ -80087,6 +80368,7 @@ components:
             - hotel
             - clinic
         permissionKeys:
+          uniqueItems: true
           maxItems: 200
           type: array
           items:
@@ -80100,6 +80382,12 @@ components:
           - active
           - deprecated
           - disabled
+      anyOf:
+      - required: [name]
+      - required: [description]
+      - required: [organizationTypeKeys]
+      - required: [permissionKeys]
+      - required: [status]
       required:
       - expectedRevision
       - reason
@@ -80113,10 +80401,12 @@ components:
         then:
           properties:
             organizationTypeKeys:
+              uniqueItems: true
               minItems: 1
         else:
           properties:
             organizationTypeKeys:
+              uniqueItems: true
               maxItems: 0
       type: object
       properties:
@@ -80155,6 +80445,7 @@ components:
           minLength: 1
           maxLength: 1000
         permissionKeys:
+          uniqueItems: true
           maxItems: 200
           type: array
           items:
@@ -80228,6 +80519,7 @@ components:
           minLength: 1
           maxLength: 1000
         permissionKeys:
+          uniqueItems: true
           maxItems: 200
           type: array
           items:
@@ -80254,6 +80546,14 @@ components:
           - active
           - deprecated
           - disabled
+      anyOf:
+      - required: [organizationTypeKeys]
+      - required: [name]
+      - required: [description]
+      - required: [permissionKeys]
+      - required: [protectionClass]
+      - required: [assignmentMode]
+      - required: [status]
       required:
       - expectedRevision
       - reason
@@ -80290,12 +80590,19 @@ components:
           - deprecated
           - disabled
         replacementKeys:
+          uniqueItems: true
           maxItems: 200
           type: array
           items:
             type: string
             maxLength: 160
             pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
+      anyOf:
+      - required: [name]
+      - required: [description]
+      - required: [sensitivity]
+      - required: [status]
+      - required: [replacementKeys]
       required:
       - expectedRevision
       - reason
@@ -82716,11 +83023,22 @@ components:
     iam_policy_src_zodSchema_policySchemas_ts_listPermissionsQuerySchema:
       type: object
       properties:
+        eligibleOnly:
+          type: string
+          enum: ['true', 'false']
         page:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
         limit:
-          type: number
-        search: {}
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        search:
+          type: string
+          maxLength: 100
         domainKey:
           type: string
           maxLength: 80
@@ -82778,12 +83096,6 @@ components:
         membershipId:
           type: string
           pattern: ^[0-9a-fA-F]{24}$
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
       additionalProperties: false
     iam_policy_src_zodSchema_policySchemas_ts_listRoleDefaultsQuerySchema:
       type: object
@@ -82801,12 +83113,6 @@ components:
         status: *id103
         sortBy: *id104
         sortOrder: *id105
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
       additionalProperties: false
     iam_policy_src_zodSchema_policySchemas_ts_listOrganizationDefaultsQuerySchema:
       type: object
@@ -82818,30 +83124,27 @@ components:
         status: *id110
         sortBy: *id111
         sortOrder: *id112
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
       additionalProperties: false
     iam_policy_src_zodSchema_policySchemas_ts_listAuditsQuerySchema:
       type: object
       properties:
-        page: {type: number}
-        limit: {type: number}
+        operationClass:
+          type: string
+          enum: [iam, security, sensitive_access]
+        page: {type: integer, minimum: 1, maximum: 1000, default: 1}
+        limit: {type: integer, minimum: 1, maximum: 50, default: 20}
         eventType: {type: string, maxLength: 120, pattern: '^[a-z][a-z0-9_.]*$'}
-        actorUserId: {type: string}
+        actorUserId: {type: string, pattern: '^[0-9a-fA-F]{24}$'}
         resourceType: {type: string, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$'}
-        resourceId: {type: string}
+        resourceId: {type: string, pattern: '^[0-9a-fA-F]{24}$'}
         outcome: {type: string, enum: [succeeded, failed, denied, partially_succeeded]}
-        from: {}
-        to: {}
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
         sortOrder: {default: desc, type: string, enum: [asc, desc]}
-      required:
-      - page
-      - limit
-      - sortOrder
       additionalProperties: false
     pet_profile_src_zodSchema_listPetsQuerySchema_ts_listPetsQuerySchema:
       type: object

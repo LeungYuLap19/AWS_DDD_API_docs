@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited IAM domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited IAM domains document every declared error and permission rule', ()
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -204,4 +204,26 @@ test('organization lifecycle and list contracts match their validators', () => {
   const parameters = spec.paths['/organizations'].get.parameters;
   assert.deepEqual(parameters.find((parameter) => parameter.name === 'page').schema, { type: 'integer', minimum: 1, maximum: 1000, default: 1 });
   assert.deepEqual(parameters.find((parameter) => parameter.name === 'limit').schema, { type: 'integer', minimum: 1, maximum: 50, default: 20 });
+});
+
+test('policy lookup documents conditional keys and complete list query schemas', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const lookup = spec.paths['/permissions'].get;
+  assert.deepEqual(lookup['x-permission-keys'], [
+    'iam.permission.list_all', 'iam.organization_membership.read_any', 'iam.internal_membership.read_any',
+    'iam.role_default.read', 'iam.organization_permission.read_any', 'iam.organization_default.read',
+  ]);
+  assert.match(lookup['x-permission-rule'], /conditional additional checks/);
+  for (const [name, schema] of Object.entries(spec.components.schemas)) {
+    if (!name.startsWith('iam_policy_') || !name.includes('_list')) continue;
+    assert.equal(schema.required, undefined, name);
+    assert.equal(schema.properties.page.maximum, 1000, name);
+    assert.equal(schema.properties.limit.maximum, 50, name);
+    for (const field of ['search', 'from', 'to']) {
+      if (schema.properties[field]) assert.equal(schema.properties[field].type, 'string', name + '.' + field);
+    }
+  }
+  const prefix = 'iam_policy_src_zodSchema_policySchemas_ts_';
+  assert.ok(spec.components.schemas[prefix + 'listAuditsQuerySchema'].properties.operationClass);
+  assert.deepEqual(spec.components.schemas[prefix + 'listPermissionsQuerySchema'].properties.eligibleOnly.enum, ['true', 'false']);
 });
