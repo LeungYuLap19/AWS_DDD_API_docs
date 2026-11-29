@@ -5000,22 +5000,24 @@ paths:
       - camera
       summary: Delete Camera
       operationId: R135
-      description: Detaches a camera from the caller's deployments; the camera is deleted once no deployment uses
-        it, and its pet links and monitoring selections are cleaned up in the same transaction. An internal caller
-        unregisters the camera from all deployments.
+      description: >-
+        Detaches the camera from the acting owner’s deployments, or all deployments with delete_any. The last
+        detach deletes the camera and clears remaining selections and its pet link. A partial detach can clear the
+        acting owner’s selection and pet link.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/camera/src/router.ts
       responses:
         '200':
-          description: Delete Camera succeeded.
+          description: Camera unregistered.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -5033,20 +5035,24 @@ paths:
                     - selectedCameraIds
                     - petLinksCleared
                     properties:
-                      did: &id002
+                      did:
                         type: string
-                      detached: &id001
+                      detached:
                         type: boolean
-                      cameraDeleted: *id001
-                      selectionChanged: *id001
+                      cameraDeleted:
+                        type: boolean
+                      selectionChanged:
+                        type: boolean
                       selectedCameraIds:
                         type: array
-                        items: *id002
+                        items:
+                          type: string
+                        description: Remaining selections for the acting owner. The broad operation returns an empty array.
                       petLinksCleared:
                         type: integer
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -5075,12 +5081,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -5109,12 +5116,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -5144,12 +5152,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: camera.errors.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -5178,12 +5194,13 @@ paths:
               examples:
                 camera_errors_notFound:
                   summary: camera.errors.notFound
+                  description: No camera matches the ID within the selected deployment bindings.
                   value:
                     success: false
                     errorKey: camera.errors.notFound
                     error: Camera not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -5212,12 +5229,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: 'A camera binding, device ownership, or pet link changed concurrently.'
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -5246,10 +5264,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -5263,25 +5288,34 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[A-Fa-f0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Any of device.camera.delete_any for all camera bindings or device.camera.delete for the acting owner’s
+        bindings only.
     patch:
       tags:
       - camera
       summary: Patch Camera
       operationId: R134
-      description: Updates a camera's name or source details. A changed source is validated and re-encrypted.
+      description: >-
+        Updates a camera’s name, stream URL, or both. The URL must match the existing source type. Changing it
+        increments sourceRevision; send expectedSourceRevision with streamUrl to detect concurrent updates.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/camera/src/router.ts
       responses:
         '200':
-          description: Patch Camera succeeded.
+          description: Camera updated.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -5303,28 +5337,33 @@ paths:
                         - sourceRevision
                         - deploymentIds
                         properties:
-                          cameraId: &id003
+                          cameraId:
                             type: string
-                          did: *id003
-                          name: *id003
+                            pattern: '^[A-Fa-f0-9]{24}$'
+                          did:
+                            type: string
+                          name:
+                            type: string
                           sourceType:
                             type: string
                             enum:
                             - rtsp
                             - xiaomi
-                          sourceFingerprint: *id003
+                          sourceFingerprint:
+                            type: string
                           sourceRevision:
                             type: integer
                           deploymentIds:
                             type: array
-                            items: *id003
+                            items:
+                              type: string
+                            description: Deployment IDs registered to this camera.
                     additionalProperties: true
                     required:
                     - camera
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: camera.errors.invalidStreamUrl, common.invalidBodyParams,
-            common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -5356,30 +5395,34 @@ paths:
               examples:
                 camera_errors_invalidStreamUrl:
                   summary: camera.errors.invalidStreamUrl
+                  description: 'Use a stream URL scheme accepted by this request, without control characters.'
                   value:
                     success: false
                     errorKey: camera.errors.invalidStreamUrl
                     error: A valid RTSP stream URL is required
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -5408,12 +5451,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -5443,12 +5487,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: camera.errors.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -5477,13 +5529,13 @@ paths:
               examples:
                 camera_errors_notFound:
                   summary: camera.errors.notFound
+                  description: No camera matches the ID within the selected deployment bindings.
                   value:
                     success: false
                     errorKey: camera.errors.notFound
                     error: Camera not found
         '409':
-          description: 'HTTP 409. Possible error keys: camera.errors.sourceChanged, camera.errors.sourceTypeMismatch,
-            common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -5514,24 +5566,27 @@ paths:
               examples:
                 camera_errors_sourceChanged:
                   summary: camera.errors.sourceChanged
+                  description: The camera source revision changed before the update; reload the camera.
                   value:
                     success: false
                     errorKey: camera.errors.sourceChanged
                     error: The camera connection changed. Refresh and try again
                 camera_errors_sourceTypeMismatch:
                   summary: camera.errors.sourceTypeMismatch
+                  description: The source type or URL scheme conflicts with the camera’s registered source type.
                   value:
                     success: false
                     errorKey: camera.errors.sourceTypeMismatch
                     error: This camera source cannot be updated with that stream URL
                 common_conflict:
                   summary: common.conflict
+                  description: Camera registration or its device ownership changed during the update.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -5560,10 +5615,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -5577,15 +5639,21 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[A-Fa-f0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
           application/json:
             example:
               name: Camera 1
-              streamUrl: rtsp://192.0.2.1:554/live
+              streamUrl: 'rtsp://192.0.2.1:554/live'
             schema:
               $ref: '#/components/schemas/camera_src_zodSchema_cameraSchema_ts_cameraPatchSchema'
+      x-permission-rule: >-
+        Any of device.camera.update_any for any camera or device.camera.update for a camera registered to the
+        acting owner’s enabled deployments.
   /commerce/catalog/products/ptags:
     get:
       tags:
@@ -16295,21 +16363,23 @@ paths:
       - camera
       summary: List Cameras
       operationId: R131
-      description: Lists the cameras registered on one enabled device deployment owned by the caller. Stream credentials
-        are never returned.
+      description: >-
+        Lists cameras bound to the enabled deployment, most recently updated first, without pagination. The path
+        identifies the deployment and the server resolves its current owner. Stream credentials are excluded.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/camera/src/router.ts
       responses:
         '200':
-          description: List Cameras succeeded.
+          description: Deployment cameras retrieved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -16333,27 +16403,33 @@ paths:
                           - sourceRevision
                           - deploymentIds
                           properties:
-                            cameraId: &id010
+                            cameraId:
                               type: string
-                            did: *id010
-                            name: *id010
+                              pattern: '^[A-Fa-f0-9]{24}$'
+                            did:
+                              type: string
+                            name:
+                              type: string
                             sourceType:
                               type: string
                               enum:
                               - rtsp
                               - xiaomi
-                            sourceFingerprint: *id010
+                            sourceFingerprint:
+                              type: string
                             sourceRevision:
                               type: integer
                             deploymentIds:
                               type: array
-                              items: *id010
+                              items:
+                                type: string
+                              description: Deployment IDs registered to this camera.
                     additionalProperties: true
                     required:
                     - cameras
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -16383,18 +16459,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The deployment ID is absent.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: The deployment ID is blank or exceeds 128 characters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -16423,12 +16501,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -16458,12 +16537,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'The caller lacks access, or the deployment is missing, disabled, or has no reachable owner.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -16492,10 +16579,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -16509,6 +16603,13 @@ paths:
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 128
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Any of device.camera.list_any for any enabled deployment or device.camera.list for an enabled deployment
+        of the acting owner.
   /external-identifiers/{identifierId}:
     patch:
       tags:
@@ -46610,21 +46711,23 @@ paths:
       - camera
       summary: Delete Pet Camera Link
       operationId: R133
-      description: Removes a pet's current monitoring camera link. Allowed for the pet's owner, an organization
-        with a live access agreement, or an internal caller.
+      description: >-
+        Removes the pet’s monitoring camera link. Returns unlinked false when no link existed. No request body is
+        required.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/camera/src/router.ts
       responses:
         '200':
-          description: Delete Pet Camera Link succeeded.
+          description: Pet-camera link removal completed.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -46645,7 +46748,7 @@ paths:
                     - unlinked
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -46660,9 +46763,7 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -46674,26 +46775,15 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                common_invalidBodyParams:
-                  summary: common.invalidBodyParams
-                  value:
-                    success: false
-                    errorKey: common.invalidBodyParams
-                    error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -46722,12 +46812,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -46757,12 +46848,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -46791,12 +46890,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The pet is absent, deleted, inactive, or has no current ownership record.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -46825,12 +46925,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: Pet ownership or the camera link changed concurrently.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -46859,10 +46960,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -46876,27 +46984,36 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[A-Fa-f0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires a standing device.pet_camera_link.update_any grant for any pet, or a standing
+        device.pet_camera_link.update grant plus ownership or an active agreement for this pet. An agreement alone
+        does not pass.
     put:
       tags:
       - camera
       summary: Put Pet Camera Link
       operationId: R132
-      description: Sets the camera that monitors a pet. Each pet has at most one camera and each camera monitors
-        at most one pet. The caller must own the camera's device and either own the pet or hold a live access agreement
-        for it.
+      description: >-
+        Sets the pet’s monitoring camera. Each pet and camera can belong to one link. The camera needs an enabled
+        deployment in scope. Reusing the existing link keeps its revision. Replacing another pet’s link requires
+        reach to that pet.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/camera/src/router.ts
       responses:
         '200':
-          description: Put Pet Camera Link succeeded.
+          description: Pet-camera link saved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -46915,6 +47032,7 @@ paths:
                         type: string
                       revision:
                         type: string
+                        pattern: ^\d+$
                     additionalProperties: true
                     required:
                     - petId
@@ -46923,7 +47041,7 @@ paths:
                     - revision
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -46954,24 +47072,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -47000,12 +47121,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -47035,12 +47157,22 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: >-
+                    The pet or camera is outside permitted reach, or the camera has no eligible enabled
+                    deployment.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -47069,12 +47201,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The pet is absent, deleted, inactive, or has no current ownership record.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -47103,12 +47236,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The link changed concurrently or the caller cannot replace a link to another pet.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -47137,10 +47271,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -47163,6 +47304,13 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[A-Fa-f0-9]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires a standing device.pet_camera_link.update_any grant for any pet, or a standing
+        device.pet_camera_link.update grant plus ownership or an active agreement for this pet. An agreement alone
+        does not pass. Owner- or agreement-scoped callers must also own an enabled deployment bound to the camera.
   /pets/{petId}/ownership-transfers:
     post:
       tags:
@@ -80899,21 +81047,24 @@ paths:
       - camera
       summary: Register a camera
       operationId: R129
-      description: Registers a Xiaomi or RTSP camera on the selected reachable account and binds it to that account’s
-        enabled device installations. An identical source is deduplicated. Stream credentials are stored encrypted.
+      description: >-
+        Registers up to 64 cameras for ownerType and ownerId across the owner’s enabled deployments. Xiaomi
+        registration identifies cameras by DID. RTSP reuses a matching source in that owner’s deployments unless
+        allowDuplicateSource is true. Duplicate sources within the batch fail. Stream credentials are encrypted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/camera/src/router.ts
       responses:
         '200':
-          description: Register Cameras succeeded.
+          description: Cameras registered in request order.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -80939,6 +81090,7 @@ paths:
                           properties:
                             cameraId:
                               type: string
+                              pattern: '^[A-Fa-f0-9]{24}$'
                             did:
                               type: string
                             name:
@@ -80956,13 +81108,13 @@ paths:
                               type: array
                               items:
                                 type: string
+                              description: Deployment IDs registered to this camera.
                     additionalProperties: true
                     required:
                     - cameras
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: camera.errors.invalidDid, camera.errors.invalidStreamUrl, common.invalidBodyParams,
-            common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -80995,36 +81147,41 @@ paths:
               examples:
                 camera_errors_invalidDid:
                   summary: camera.errors.invalidDid
+                  description: A Xiaomi DID must be a string of 1 to 64 digits.
                   value:
                     success: false
                     errorKey: camera.errors.invalidDid
                     error: Camera identifier is invalid
                 camera_errors_invalidStreamUrl:
                   summary: camera.errors.invalidStreamUrl
+                  description: 'Use a stream URL scheme accepted by this request, without control characters.'
                   value:
                     success: false
                     errorKey: camera.errors.invalidStreamUrl
                     error: A valid RTSP stream URL is required
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: Invalid path parameter
+                    error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -81053,12 +81210,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -81088,13 +81246,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: camera.errors.duplicateSource, camera.errors.noDeployment,
-            camera.errors.sourceTypeMismatch, common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -81126,30 +81291,34 @@ paths:
               examples:
                 camera_errors_duplicateSource:
                   summary: camera.errors.duplicateSource
+                  description: The batch repeats a camera source fingerprint.
                   value:
                     success: false
                     errorKey: camera.errors.duplicateSource
                     error: The same camera source was submitted more than once
                 camera_errors_noDeployment:
                   summary: camera.errors.noDeployment
+                  description: The selected owner has no enabled device deployment to bind the cameras to.
                   value:
                     success: false
                     errorKey: camera.errors.noDeployment
                     error: Register a device before adding cameras
                 camera_errors_sourceTypeMismatch:
                   summary: camera.errors.sourceTypeMismatch
+                  description: The source type or URL scheme conflicts with the camera’s registered source type.
                   value:
                     success: false
                     errorKey: camera.errors.sourceTypeMismatch
                     error: This camera source cannot be updated with that stream URL
                 common_conflict:
                   summary: common.conflict
+                  description: Deployment ownership changed or a concurrent write conflicted.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -81178,10 +81347,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -81202,11 +81378,12 @@ paths:
       - name: ownerId
         in: query
         required: true
-        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are
-          required.
+        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are required.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -81218,7 +81395,7 @@ paths:
                   cameras:
                   - sourceType: rtsp
                     name: Camera 1
-                    streamUrl: rtsp://192.0.2.1:554/live
+                    streamUrl: 'rtsp://192.0.2.1:554/live'
               alternative:
                 summary: Xiaomi camera
                 value:
@@ -81226,9 +81403,12 @@ paths:
                   - sourceType: xiaomi
                     did: '123456789'
                     name: Camera 1
-                    streamUrl: xiaomi://123456789
+                    streamUrl: 'xiaomi://123456789'
             schema:
               $ref: '#/components/schemas/camera_src_zodSchema_cameraSchema_ts_cameraRegisterRequestSchema'
+      x-permission-rule: >-
+        Any of device.camera.create_any for the selected owner or device.camera.create for the acting owner only.
+        Both owner selectors are required.
   /notifications/system:
     get:
       tags:
@@ -84789,11 +84969,21 @@ components:
           type: string
           minLength: 1
           maxLength: 4096
+          description: 'Use rtsp://, rtsps://, or xiaomi:// according to the existing source type. No control characters.'
         expectedSourceRevision:
           type: integer
           exclusiveMinimum: 0
           maximum: 9007199254740991
+          description: Optional concurrency check for a stream URL replacement.
       additionalProperties: false
+      anyOf:
+      - required:
+        - name
+      - required:
+        - streamUrl
+      dependentRequired:
+        expectedSourceRevision:
+        - streamUrl
     camera_src_zodSchema_cameraSchema_ts_cameraRegisterRequestSchema:
       type: object
       properties:
@@ -84810,7 +85000,7 @@ components:
                   const: xiaomi
                 did:
                   type: string
-                  pattern: ^\d{1,64}$
+                  pattern: '^\d{1,64}$'
                 name:
                   type: string
                   minLength: 1
@@ -84819,6 +85009,7 @@ components:
                   type: string
                   minLength: 1
                   maxLength: 4096
+                  description: 'Discovered xiaomi:// URL, without control characters.'
               required:
               - sourceType
               - did
@@ -84838,13 +85029,16 @@ components:
                   type: string
                   minLength: 1
                   maxLength: 4096
+                  description: 'rtsp:// or rtsps:// URL, without control characters.'
                 allowDuplicateSource:
                   type: boolean
+                  description: Set true to create a separate RTSP camera for an existing source fingerprint.
               required:
               - sourceType
               - name
               - streamUrl
               additionalProperties: false
+          description: One to 64 camera entries. A Xiaomi DID may appear only once.
       required:
       - cameras
       additionalProperties: false
