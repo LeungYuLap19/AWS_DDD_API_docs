@@ -1889,20 +1889,22 @@ paths:
       - device-provisioning
       summary: Claim Secret
       operationId: R014
-      description: 'Called by the device with its provisioning token to receive its signing secret. The token is
-        single-use and short-lived: a reused token returns 409 and an expired or mismatched one returns 401. A claim
-        made after the device was rebound is rejected.'
+      description: >-
+        Exchanges a single-use provisioningToken for the deployment signing secret. The token is bound to the
+        deployment, device, and owner revision. Treat the returned secret as a credential. If the response is
+        lost, register again for a fresh token.
       security: []
       x-source-router: functions/device-provisioning/src/router.ts
       responses:
         '200':
-          description: Claim Secret succeeded.
+          description: Provisioning token consumed and signing secret returned.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -1915,8 +1917,16 @@ paths:
                     properties:
                       deploymentId:
                         type: string
+                        pattern: '^[A-Za-z0-9._:-]+$'
+                        description: >-
+                          Stable opaque device identifier. Trimmed before validation. New integrations should
+                          persist UUIDs.
                       deviceId:
                         type: string
+                        pattern: '^[A-Za-z0-9._:-]+$'
+                        description: >-
+                          Stable opaque device identifier. Trimmed before validation. New integrations should
+                          persist UUIDs.
                       deviceSecret:
                         type: string
                     additionalProperties: true
@@ -1926,7 +1936,7 @@ paths:
                     - deviceSecret
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -1956,18 +1966,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: auth.devices.provisioningTokenExpired, auth.devices.provisioningTokenInvalid.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -1997,18 +2009,22 @@ paths:
               examples:
                 auth_devices_provisioningTokenExpired:
                   summary: auth.devices.provisioningTokenExpired
+                  description: The token is past its expiry or the claim lost eligibility before it could consume the token.
                   value:
                     success: false
                     errorKey: auth.devices.provisioningTokenExpired
                     error: Device provisioning token has expired
                 auth_devices_provisioningTokenInvalid:
                   summary: auth.devices.provisioningTokenInvalid
+                  description: >-
+                    The token is unknown, bound to another deployment or device, or no longer matches an enabled
+                    deployment and active owner.
                   value:
                     success: false
                     errorKey: auth.devices.provisioningTokenInvalid
                     error: Device provisioning token is invalid
         '409':
-          description: 'HTTP 409. Possible error keys: auth.devices.provisioningTokenConsumed.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -2037,6 +2053,9 @@ paths:
               examples:
                 auth_devices_provisioningTokenConsumed:
                   summary: auth.devices.provisioningTokenConsumed
+                  description: >-
+                    The token was already used. Replay can disable the current device; obtain a new registration
+                    token instead of retrying the claim.
                   value:
                     success: false
                     errorKey: auth.devices.provisioningTokenConsumed
@@ -2053,29 +2072,34 @@ paths:
               deploymentId: 507f1f77bcf86cd799439011
               provisioningToken: '0000000000000000000000000000000000000000000000000000000000000000'
             schema:
-              $ref: '#/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceClaimSecretBodySchema'
+              $ref: >-
+                #/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceClaimSecretBodySchema
       x-request-schema-source: functions/device-provisioning/src/zodSchema/deviceProvisioningSchema.ts#deviceClaimSecretBodySchema
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is checked. The provisioningToken in the body proves device enrollment.
   /auth/devices/edge-grant:
     post:
       tags:
       - device-provisioning
       summary: Edge Grant
       operationId: R015
-      description: Issues a short-lived signed grant that lets the device's current owner talk to a local edge device.
-        The caller must currently own the deployment, and the device and owner must be enabled and active.
+      description: >-
+        Issues a short-lived signed grant for local edge access. The acting personal account or organization must
+        currently own the enabled deployment. Pass the grant to the edge client as an opaque value.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/device-provisioning/src/router.ts
       responses:
         '200':
-          description: Edge Grant succeeded.
+          description: Signed edge grant issued.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -2088,12 +2112,21 @@ paths:
                     properties:
                       deploymentId:
                         type: string
+                        pattern: '^[A-Za-z0-9._:-]+$'
+                        description: >-
+                          Stable opaque device identifier. Trimmed before validation. New integrations should
+                          persist UUIDs.
                       deviceId:
                         type: string
+                        pattern: '^[A-Za-z0-9._:-]+$'
+                        description: >-
+                          Stable opaque device identifier. Trimmed before validation. New integrations should
+                          persist UUIDs.
                       grant:
                         type: string
                       expiresAt:
                         type: string
+                        format: date-time
                     additionalProperties: true
                     required:
                     - deploymentId
@@ -2102,7 +2135,7 @@ paths:
                     - expiresAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -2132,18 +2165,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -2172,12 +2207,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: auth.devices.edgeGrantDeviceDisabled, auth.devices.edgeGrantForbidden, common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -2209,24 +2245,34 @@ paths:
               examples:
                 auth_devices_edgeGrantDeviceDisabled:
                   summary: auth.devices.edgeGrantDeviceDisabled
+                  description: The owned device is disabled or its owner is inactive.
                   value:
                     success: false
                     errorKey: auth.devices.edgeGrantDeviceDisabled
                     error: This device has been disabled
                 auth_devices_edgeGrantForbidden:
                   summary: auth.devices.edgeGrantForbidden
+                  description: 'The acting owner cannot reach this deployment, or the device or ownership record is missing.'
                   value:
                     success: false
                     errorKey: auth.devices.edgeGrantForbidden
                     error: This device is not available to the current account
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -2255,10 +2301,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -2272,30 +2325,39 @@ paths:
             example:
               deploymentId: 507f1f77bcf86cd799439011
             schema:
-              $ref: '#/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceEdgeGrantBodySchema'
+              $ref: >-
+                #/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceEdgeGrantBodySchema
       x-request-schema-source: functions/device-provisioning/src/zodSchema/deviceProvisioningSchema.ts#deviceEdgeGrantBodySchema
+      x-permission-rule: >-
+        Requires device.session.issue and current ownership in personal or organization context. Internal context
+        is rejected.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /auth/devices/register:
     post:
       tags:
       - device-provisioning
       summary: Register Device
       operationId: R013
-      description: Registers or rebinds a device deployment to the caller's personal account or acting organization
-        and returns a short-lived single-use provisioning token. Rebinding to a different owner issues a new device
-        secret; same-owner rotation keeps the old secret valid for a limited overlap.
+      description: >-
+        Registers or rebinds a deployment under the personal account or acting organization. Returns a single-use
+        token for claim-secret. Same-owner registration keeps the current signing secret; an owner change replaces
+        it.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/device-provisioning/src/router.ts
       responses:
         '200':
-          description: Register Device succeeded.
+          description: Deployment registered and provisioning token issued.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -2308,12 +2370,21 @@ paths:
                     properties:
                       deploymentId:
                         type: string
+                        pattern: '^[A-Za-z0-9._:-]+$'
+                        description: >-
+                          Stable opaque device identifier. Trimmed before validation. New integrations should
+                          persist UUIDs.
                       deviceId:
                         type: string
+                        pattern: '^[A-Za-z0-9._:-]+$'
+                        description: >-
+                          Stable opaque device identifier. Trimmed before validation. New integrations should
+                          persist UUIDs.
                       provisioningToken:
                         type: string
                       expiresAt:
                         type: string
+                        format: date-time
                     additionalProperties: true
                     required:
                     - deploymentId
@@ -2322,7 +2393,7 @@ paths:
                     - expiresAt
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -2352,18 +2423,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -2392,12 +2465,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -2427,12 +2501,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -2461,6 +2543,7 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: Concurrent registration changed the ownership record or produced a duplicate record.
                   value:
                     success: false
                     errorKey: common.conflict
@@ -2479,8 +2562,15 @@ paths:
               deploymentId: 507f1f77bcf86cd799439011
               deviceId: 507f1f77bcf86cd799439011
             schema:
-              $ref: '#/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceRegisterBodySchema'
+              $ref: >-
+                #/components/schemas/device_provisioning_src_zodSchema_deviceProvisioningSchema_ts_deviceRegisterBodySchema
       x-request-schema-source: functions/device-provisioning/src/zodSchema/deviceProvisioningSchema.ts#deviceRegisterBodySchema
+      x-permission-rule: >-
+        Requires device.provisioning.register in personal or organization context. The selected owner must be
+        active. Internal context is rejected.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /auth/password/login:
     post:
       tags:
@@ -81835,11 +81925,14 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+          description: Stable opaque device identifier. Trimmed before validation. New integrations should persist UUIDs.
         runtimeProfile:
           type: string
           enum:
           - desktop_sidecar
           - linux_edge
+          default: desktop_sidecar
         provisioningToken:
           type: string
           minLength: 32
@@ -81855,6 +81948,8 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+          description: Stable opaque device identifier. Trimmed before validation. New integrations should persist UUIDs.
       required:
       - deploymentId
       additionalProperties: false
@@ -81865,10 +81960,14 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+          description: Stable opaque device identifier. Trimmed before validation. New integrations should persist UUIDs.
         deviceId:
           type: string
           minLength: 1
           maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+          description: Stable opaque device identifier. Trimmed before validation. New integrations should persist UUIDs.
       required:
       - deploymentId
       - deviceId
