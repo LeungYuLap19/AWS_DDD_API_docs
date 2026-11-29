@@ -11402,7 +11402,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.internalError
-                    error: common.internalError
+                    error: 'Something went wrong. Please try again later.'
         '200':
           description: Payment notification acknowledged; no response body.
         '400':
@@ -11614,7 +11614,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringScheduleReconciliationRequired
-                    error: payments.errors.recurringScheduleReconciliationRequired
+                    error: 'The recurring schedule is missing its provider identity and must be reconciled.'
         '503':
           description: Recurring service unavailable.
           content:
@@ -11886,7 +11886,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.rateLimited
-                    error: common.rateLimited
+                    error: 'Too many requests. Please try again later.'
         '202':
           description: Replay Payment Outbox succeeded.
           content:
@@ -12043,7 +12043,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
         '404':
           description: Resource not found.
           content:
