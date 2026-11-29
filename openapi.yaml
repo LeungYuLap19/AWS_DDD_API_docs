@@ -78071,7 +78071,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.upgradeChargeDeclined
-                    error: The provider declined the upgrade top-up charge.
+                    error: payments.errors.upgradeChargeDeclined
         '403':
           description: Access denied.
           content:
@@ -78173,7 +78173,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.purchaseNotFound
-                    error: The purchase could not be found.
+                    error: payments.errors.purchaseNotFound
         '409':
           description: State conflict.
           content:
@@ -78356,14 +78356,14 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringSchedulePending
-                    error: The recurring schedule is still being submitted to the payment provider.
+                    error: payments.errors.recurringSchedulePending
                 payments_errors_recurringScheduleNotFound:
                   summary: payments.errors.recurringScheduleNotFound
                   description: No recurring schedule exists for this purchase.
                   value:
                     success: false
                     errorKey: payments.errors.recurringScheduleNotFound
-                    error: The recurring schedule could not be found.
+                    error: payments.errors.recurringScheduleNotFound
                 payments_errors_recurringScheduleReconciliationRequired:
                   summary: payments.errors.recurringScheduleReconciliationRequired
                   description: Stored recurring terms cannot be reconciled with the provider schedule.
@@ -78377,21 +78377,21 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringReEnrollmentRequired
-                    error: The completed recurring schedule requires re-enrollment.
+                    error: payments.errors.recurringReEnrollmentRequired
                 payments_errors_recurringTokenizationIncomplete:
                   summary: payments.errors.recurringTokenizationIncomplete
                   description: Card verification or schedule setup has not finished.
                   value:
                     success: false
                     errorKey: payments.errors.recurringTokenizationIncomplete
-                    error: Card verification or schedule setup has not finished.
+                    error: payments.errors.recurringTokenizationIncomplete
                 payments_errors_recurringActionRequired:
                   summary: payments.errors.recurringActionRequired
                   description: The recurring schedule needs customer or staff action before a plan change.
                   value:
                     success: false
                     errorKey: payments.errors.recurringActionRequired
-                    error: The recurring schedule needs customer or staff action before a plan change.
+                    error: payments.errors.recurringActionRequired
                 payments_errors_upgradePending:
                   summary: payments.errors.upgradePending
                   description: An upgrade charge or its application is still pending.
@@ -78405,7 +78405,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.downgradeEffectiveDateInvalid
-                    error: The plan-change boundary is no longer in the future; reload the subscription.
+                    error: payments.errors.downgradeEffectiveDateInvalid
                 payments_errors_recurringAdjustConflict:
                   summary: payments.errors.recurringAdjustConflict
                   description: >-
@@ -78434,21 +78434,21 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.upgradeNotPayable
-                    error: The requested upgrade does not produce an eligible positive price difference.
+                    error: payments.errors.upgradeNotPayable
                 payments_errors_upgradeCurrentPeriodUnsettled:
                   summary: payments.errors.upgradeCurrentPeriodUnsettled
                   description: The current billing period is not confirmed paid; no upgrade top-up can be charged.
                   value:
                     success: false
                     errorKey: payments.errors.upgradeCurrentPeriodUnsettled
-                    error: The current billing period is not confirmed paid; no upgrade top-up can be charged.
+                    error: payments.errors.upgradeCurrentPeriodUnsettled
                 payments_errors_upgradeQuoteChanged:
                   summary: payments.errors.upgradeQuoteChanged
                   description: The current top-up differs from expectedChargeAmount; show a fresh quote before retrying.
                   value:
                     success: false
                     errorKey: payments.errors.upgradeQuoteChanged
-                    error: The current top-up differs from expectedChargeAmount; show a fresh quote before retrying.
+                    error: payments.errors.upgradeQuoteChanged
         '422':
           description: Request cannot be applied.
           content:
@@ -78500,14 +78500,14 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.unsupportedRecurringInterval
-                    error: The billing interval is unsupported or differs from the current recurring frequency.
+                    error: payments.errors.unsupportedRecurringInterval
                 payments_errors_recurringIntervalMissing:
                   summary: payments.errors.recurringIntervalMissing
                   description: The stored recurring purchase lacks its billing interval.
                   value:
                     success: false
                     errorKey: payments.errors.recurringIntervalMissing
-                    error: The stored recurring purchase lacks its billing interval.
+                    error: payments.errors.recurringIntervalMissing
         '429':
           description: Rate limit exceeded.
           content:
