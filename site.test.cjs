@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited IAM domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited IAM domains document every declared error and permission rule', ()
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -190,4 +190,18 @@ test('membership lifecycle requests are optional and internal lists have no orga
     }
   }
   assert.equal(spec.paths['/internal/memberships'].get.responses['404'], undefined);
+});
+
+test('organization lifecycle and list contracts match their validators', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  for (const action of ['suspend', 'close']) {
+    const operation = spec.paths[`/organizations/{organizationId}/${action}`].post;
+    assert.equal(operation.requestBody.required, false);
+    assert.ok(!operation.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.missingBodyParams'));
+  }
+  const close = spec.paths['/organizations/{organizationId}/close'].post;
+  assert.deepEqual(close.responses['409'].content['application/json'].schema.properties.errorKey.enum, ['iam.organization.conflict']);
+  const parameters = spec.paths['/organizations'].get.parameters;
+  assert.deepEqual(parameters.find((parameter) => parameter.name === 'page').schema, { type: 'integer', minimum: 1, maximum: 1000, default: 1 });
+  assert.deepEqual(parameters.find((parameter) => parameter.name === 'limit').schema, { type: 'integer', minimum: 1, maximum: 50, default: 20 });
 });

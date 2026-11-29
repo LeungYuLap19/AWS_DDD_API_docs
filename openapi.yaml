@@ -20087,8 +20087,7 @@ paths:
       - iam-organization
       summary: List Organizations
       operationId: R025
-      description: Lists all organizations for internal callers with page/limit pagination, `search` on display
-        or legal name, filters by `type` and `status`, and sorting.
+      description: "Lists organizations with pagination, literal name search, type/status filters, and sorting. Omitting status includes every lifecycle state."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -20239,7 +20238,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -20268,12 +20267,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "A query parameter, pagination value, filter, or sort option is invalid."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -20302,12 +20302,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -20337,12 +20338,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -20371,6 +20380,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -20379,19 +20389,28 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed key with all-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization.list_all
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema: &id084
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema: &id085
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
@@ -22793,9 +22812,7 @@ paths:
       - iam-organization
       summary: Read Organization
       operationId: R026
-      description: Returns one organization's identity, including its nullable shortName abbreviation (maximum five
-        characters), type, lifecycle status, and verification state. Members may read their acting organization; internal
-        callers may read any.
+      description: "Returns organization identity, registration, lifecycle status, and verification state."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -22929,7 +22946,7 @@ paths:
                     - organization
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -22958,12 +22975,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -22992,12 +23010,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -23027,12 +23046,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -23061,12 +23088,13 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -23095,6 +23123,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -23103,23 +23132,25 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any organization; the scoped key reaches only the verified acting organization."
       x-permission-keys:
       - iam.organization.read_any
       - iam.organization.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-organization
       summary: Update Organization
       operationId: R027
-      description: Updates an organization's display name, short name, legal name, or registration details. A registration
-        already used by another organization returns 409, and closed organizations cannot be changed. Non-null shortName
-        values must be unique across organizations ignoring case; duplicates return 409.
+      description: "Updates organization names or registration. Null clears nullable fields; closed organizations cannot be edited. Short names are unique ignoring case."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -23253,7 +23284,7 @@ paths:
                     - organization
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -23284,24 +23315,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The JSON body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -23330,12 +23364,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -23365,12 +23400,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -23399,12 +23442,13 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organization.alreadyClosed, iam.organization.registrationConflict,
+          description: State conflict.
             iam.organization.shortNameConflict.'
           content:
             application/json:
@@ -23436,24 +23480,27 @@ paths:
               examples:
                 iam_organization_alreadyClosed:
                   summary: iam.organization.alreadyClosed
+                  description: "The organization is closed and cannot be changed by this operation."
                   value:
                     success: false
                     errorKey: iam.organization.alreadyClosed
                     error: Closed organizations cannot be changed
                 iam_organization_registrationConflict:
                   summary: iam.organization.registrationConflict
+                  description: "The registration identity is already assigned to another organization."
                   value:
                     success: false
                     errorKey: iam.organization.registrationConflict
                     error: Registration is already in use
                 iam_organization_shortNameConflict:
                   summary: iam.organization.shortNameConflict
+                  description: "The short name is already assigned to another organization, ignoring case."
                   value:
                     success: false
                     errorKey: iam.organization.shortNameConflict
                     error: Organization short name is already in use
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -23482,6 +23529,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -23490,6 +23538,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any organization; the scoped key reaches only the verified acting organization."
       x-permission-keys:
       - iam.organization.update_any
       - iam.organization.update
@@ -23503,11 +23552,14 @@ paths:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#updateOrganizationBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/{organizationId}/client/outbox:
     post:
       tags:
@@ -24151,8 +24203,7 @@ paths:
       - iam-organization
       summary: Close Organization
       operationId: R029
-      description: Internal operation that closes an organization with an optional `reason` and disables the devices
-        it owns. Closing is final; a closed organization cannot be suspended or edited.
+      description: "Closes an organization and disables its owned devices. The body and reason are optional. Repeating close succeeds; closed organizations cannot be edited or suspended."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -24190,7 +24241,7 @@ paths:
                     - status
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -24207,7 +24258,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -24221,24 +24271,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The JSON body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -24267,12 +24313,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -24302,12 +24349,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -24336,12 +24391,13 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organization.alreadyClosed, iam.organization.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -24356,7 +24412,6 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - iam.organization.alreadyClosed
                     - iam.organization.conflict
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -24369,20 +24424,15 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                iam_organization_alreadyClosed:
-                  summary: iam.organization.alreadyClosed
-                  value:
-                    success: false
-                    errorKey: iam.organization.alreadyClosed
-                    error: Closed organizations cannot be changed
                 iam_organization_conflict:
                   summary: iam.organization.conflict
+                  description: "The organization status changed during the write; read the current state before retrying."
                   value:
                     success: false
                     errorKey: iam.organization.conflict
                     error: Organization changed during this request
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -24411,6 +24461,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -24419,10 +24470,11 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed key with any-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization.close_any
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             example:
@@ -24431,11 +24483,14 @@ paths:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_lifecycleBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#lifecycleBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/{organizationId}/memberships:
     get:
       tags:
@@ -32276,8 +32331,7 @@ paths:
       - iam-organization
       summary: Read Organization Permissions
       operationId: R032
-      description: 'Returns the organization''s permission policy: its selected organization default, grant and
-        revoke overrides, and the resulting ceiling of keys its roles may use.'
+      description: "Returns the organization policy, revision, and effective permission ceiling. Suspended policies have an empty ceiling."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -32369,7 +32423,7 @@ paths:
                     - permissions
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -32398,12 +32452,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -32432,12 +32487,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -32467,12 +32523,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound, iam.organization.policyNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -32502,18 +32566,20 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
                 iam_organization_policyNotFound:
                   summary: iam.organization.policyNotFound
+                  description: "The organization has no permission-policy document."
                   value:
                     success: false
                     errorKey: iam.organization.policyNotFound
                     error: Organization permission policy not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organization.invalidPolicy.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -32542,12 +32608,13 @@ paths:
               examples:
                 iam_organization_invalidPolicy:
                   summary: iam.organization.invalidPolicy
+                  description: "The stored policy default is missing, unusable, or incompatible with the organization type."
                   value:
                     success: false
                     errorKey: iam.organization.invalidPolicy
                     error: Organization permission policy is invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -32576,6 +32643,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -32584,28 +32652,25 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any organization; the scoped key reaches only the verified acting organization."
       x-permission-keys:
       - iam.organization_permission.read_any
       - iam.organization_permission.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-organization
       summary: Update Organization Permissions
       operationId: R033
-      description: |-
-        Internal operation that changes an organization's default policy and overrides. Requires
-        `expectedRevision` and a `reason`; grant and revoke lists must not overlap and revokes must come from
-        the selected default. A stale revision returns 409.
-
-        Override grantKeys must exclude the selected default-policy baseline. Redundant grants return HTTP 422
-        `iam.organization.invalidPolicy`. Revokes must belong to the baseline; withdraw an extra grant by
-        removing it from grantKeys.
+      description: "Updates the permission ceiling using expectedRevision and reason. Supply default, permissionOverrides, or status. Grants must be outside the default baseline; revokes must be inside it. Lists must be disjoint."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -32697,7 +32762,7 @@ paths:
                     - permissions
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -32728,24 +32793,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The JSON body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -32774,12 +32842,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -32809,12 +32878,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound, iam.organization.policyNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -32844,18 +32921,20 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
                 iam_organization_policyNotFound:
                   summary: iam.organization.policyNotFound
+                  description: "The organization has no permission-policy document."
                   value:
                     success: false
                     errorKey: iam.organization.policyNotFound
                     error: Organization permission policy not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organization.alreadyClosed, iam.organization.policyConflict,
+          description: State conflict.
             iam.organization.policyImpact.'
           content:
             application/json:
@@ -32887,24 +32966,27 @@ paths:
               examples:
                 iam_organization_alreadyClosed:
                   summary: iam.organization.alreadyClosed
+                  description: "The organization is closed and cannot be changed by this operation."
                   value:
                     success: false
                     errorKey: iam.organization.alreadyClosed
                     error: Closed organizations cannot be changed
                 iam_organization_policyConflict:
                   summary: iam.organization.policyConflict
+                  description: "expectedRevision is stale; read the current policy before retrying."
                   value:
                     success: false
                     errorKey: iam.organization.policyConflict
                     error: Organization permission policy changed during this request
                 iam_organization_policyImpact:
                   summary: iam.organization.policyImpact
+                  description: "The new ceiling would exclude active membership overrides. details includes affectedMembershipCount and up to 100 sampleMemberships."
                   value:
                     success: false
                     errorKey: iam.organization.policyImpact
                     error: Policy change would leave active membership assignments outside the organization ceiling
         '422':
-          description: 'HTTP 422. Possible error keys: iam.organization.invalidPolicy.'
+          description: Invalid policy or profile.
           content:
             application/json:
               schema:
@@ -32933,12 +33015,13 @@ paths:
               examples:
                 iam_organization_invalidPolicy:
                   summary: iam.organization.invalidPolicy
+                  description: "The selected default, permission assignments, override relationships, or membership role references are invalid."
                   value:
                     success: false
                     errorKey: iam.organization.invalidPolicy
                     error: Organization permission policy is invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -32967,6 +33050,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -32975,6 +33059,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed key with any-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization_permission.update_any
       requestBody:
@@ -32983,20 +33068,22 @@ paths:
           application/json:
             example:
               expectedRevision: '1'
-              reason: Update permission override
+              reason: Update permission overrides
               permissionOverrides:
-                grantKeys:
-                - pet.profile.read
+                grantKeys: []
                 revokeKeys: []
             schema:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationPermissionsBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#updateOrganizationPermissionsBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/{organizationId}/pets/{petId}/status:
     get:
       tags:
@@ -33463,8 +33550,7 @@ paths:
       - iam-organization
       summary: Read Organization Profile
       operationId: R030
-      description: 'Returns an organization''s public-facing profile: description, contact, address, social links,
-        and type-specific fields such as NGO establishment date and categories.'
+      description: "Returns the organization profile, including contact, address, social links, and type-specific fields. This endpoint still requires authentication and permission."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -33604,7 +33690,7 @@ paths:
                     - profile
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -33633,12 +33719,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -33667,12 +33754,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -33702,12 +33790,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound, iam.organization.profileNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -33737,18 +33833,20 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
                 iam_organization_profileNotFound:
                   summary: iam.organization.profileNotFound
+                  description: "The organization profile does not exist or does not match the organization type."
                   value:
                     success: false
                     errorKey: iam.organization.profileNotFound
                     error: Organization profile not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -33777,6 +33875,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -33785,22 +33884,25 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any organization; the scoped key reaches only the verified acting organization."
       x-permission-keys:
       - iam.organization_profile.read_any
       - iam.organization_profile.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-organization
       summary: Update Organization Profile
       operationId: R031
-      description: Partially updates an organization's profile fields. Send only the fields to change; `null` clears
-        a nullable field. Closed organizations return 409.
+      description: "Updates only supplied profile fields; null clears nullable values. NGO fields apply only to NGOs. logoAssetId accepts only null to clear the logo."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -33940,7 +34042,7 @@ paths:
                     - profile
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -33971,24 +34073,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The JSON body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -34017,12 +34122,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -34052,12 +34158,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound, iam.organization.profileNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -34087,18 +34201,20 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
                 iam_organization_profileNotFound:
                   summary: iam.organization.profileNotFound
+                  description: "The organization profile does not exist or does not match the organization type."
                   value:
                     success: false
                     errorKey: iam.organization.profileNotFound
                     error: Organization profile not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organization.alreadyClosed.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -34127,12 +34243,13 @@ paths:
               examples:
                 iam_organization_alreadyClosed:
                   summary: iam.organization.alreadyClosed
+                  description: "The organization is closed and cannot be changed by this operation."
                   value:
                     success: false
                     errorKey: iam.organization.alreadyClosed
                     error: Closed organizations cannot be changed
         '422':
-          description: 'HTTP 422. Possible error keys: iam.organization.invalidProfileType.'
+          description: Invalid policy or profile.
           content:
             application/json:
               schema:
@@ -34161,12 +34278,13 @@ paths:
               examples:
                 iam_organization_invalidProfileType:
                   summary: iam.organization.invalidProfileType
+                  description: "NGO-specific fields were supplied for an organization that is not an NGO."
                   value:
                     success: false
                     errorKey: iam.organization.invalidProfileType
                     error: This profile field does not apply to the organization type
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -34195,6 +34313,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -34203,6 +34322,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any organization; the scoped key reaches only the verified acting organization."
       x-permission-keys:
       - iam.organization_profile.update_any
       - iam.organization_profile.update
@@ -34216,19 +34336,21 @@ paths:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationProfileBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#updateOrganizationProfileBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/{organizationId}/suspend:
     post:
       tags:
       - iam-organization
       summary: Suspend Organization
       operationId: R028
-      description: Internal operation that suspends an organization with an optional `reason` and disables the devices
-        it owns. Writes an audit event; closed organizations return 409.
+      description: "Suspends an organization and disables its owned devices. The body and reason are optional; closed organizations cannot be suspended."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -34266,7 +34388,7 @@ paths:
                     - status
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -34283,7 +34405,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -34297,24 +34418,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The JSON body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "organizationId must be a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -34343,12 +34460,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -34378,12 +34496,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, permission key, or target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff account password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organization.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -34412,12 +34538,13 @@ paths:
               examples:
                 iam_organization_notFound:
                   summary: iam.organization.notFound
+                  description: "The target organization does not exist."
                   value:
                     success: false
                     errorKey: iam.organization.notFound
                     error: Organization not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organization.alreadyClosed, iam.organization.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -34447,18 +34574,20 @@ paths:
               examples:
                 iam_organization_alreadyClosed:
                   summary: iam.organization.alreadyClosed
+                  description: "The organization is closed and cannot be changed by this operation."
                   value:
                     success: false
                     errorKey: iam.organization.alreadyClosed
                     error: Closed organizations cannot be changed
                 iam_organization_conflict:
                   summary: iam.organization.conflict
+                  description: "The organization status changed during the write; read the current state before retrying."
                   value:
                     success: false
                     errorKey: iam.organization.conflict
                     error: Organization changed during this request
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -34487,6 +34616,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-IP limit for this action was exceeded; retry after the retry-after interval."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -34495,10 +34625,11 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed key with any-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization.suspend_any
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             example:
@@ -34507,11 +34638,14 @@ paths:
               $ref: '#/components/schemas/iam_organization_src_zodSchema_organizationSchemas_ts_lifecycleBodySchema'
       x-request-schema-source: functions/iam-organization/src/zodSchema/organizationSchemas.ts#lifecycleBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /permissions:
     get:
       tags:
@@ -79426,6 +79560,7 @@ components:
       additionalProperties: false
     iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationBodySchema:
       type: object
+      minProperties: 1
       properties:
         displayName:
           type: string
@@ -79458,6 +79593,7 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 100
+                pattern: '[A-Za-z0-9]'
             required:
             - scheme
             - jurisdictionCountryCode
@@ -79533,12 +79669,14 @@ components:
           type: object
           properties:
             grantKeys:
+              uniqueItems: true
               maxItems: 100
               type: array
               items:
                 type: string
                 pattern: ^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){2}$
             revokeKeys:
+              uniqueItems: true
               maxItems: 100
               type: array
               items:
@@ -79553,6 +79691,10 @@ components:
           enum:
           - active
           - suspended
+      anyOf:
+      - required: [default]
+      - required: [permissionOverrides]
+      - required: [status]
       required:
       - expectedRevision
       - reason
@@ -79649,6 +79791,7 @@ components:
       additionalProperties: false
     iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationProfileBodySchema:
       type: object
+      minProperties: 1
       properties:
         description:
           anyOf:
@@ -79657,6 +79800,7 @@ components:
           - type: 'null'
         contact:
           type: object
+          minProperties: 1
           properties:
             publicEmail:
               anyOf:
@@ -79679,6 +79823,7 @@ components:
           additionalProperties: false
         address:
           type: object
+          minProperties: 1
           properties:
             street:
               anyOf:
@@ -79708,6 +79853,7 @@ components:
           additionalProperties: false
         socialLinks:
           type: object
+          minProperties: 1
           properties:
             facebook:
               anyOf:
@@ -79741,12 +79887,15 @@ components:
           properties:
             ngo:
               type: object
+              minProperties: 1
               properties:
                 establishedDate:
                   anyOf:
                   - type: string
+                    format: date
                   - type: 'null'
                 categoryKeys:
+                  uniqueItems: true
                   maxItems: 30
                   type: array
                   items:
@@ -82547,12 +82696,6 @@ components:
         status: *id088
         sortBy: *id089
         sortOrder: *id090
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
       additionalProperties: false
     iam_membership_src_zodSchema_membershipSchemas_ts_listMembershipsQuerySchema:
       type: object
