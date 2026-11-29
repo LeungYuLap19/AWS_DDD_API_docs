@@ -31676,13 +31676,14 @@ paths:
       summary: '[PUBLIC] List Species'
       operationId: R244
       x-public: true
-      description: Public unpaginated species summaries. lang selects the display label; search also matches bilingual
-        species and breed labels. Embedded breeds and timestamps are returned by the species detail GET.
+      description: >-
+        Lists species summaries ordered by key without pagination. lang selects the returned label. Search matches
+        species and breed keys and labels in both languages.
       security: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: List Species succeeded.
+          description: Localized species summaries.
           content:
             application/json:
               schema:
@@ -31707,6 +31708,7 @@ paths:
                           properties:
                             speciesId:
                               type: string
+                              pattern: '^[0-9a-fA-F]{24}$'
                             key:
                               type: string
                             active:
@@ -31730,7 +31732,7 @@ paths:
                     - species
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -31759,81 +31761,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'Search, active, or lang is invalid, or an unsupported parameter was supplied.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-        '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.unauthorized
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_unauthorized:
-                  summary: common.unauthorized
-                  value:
-                    success: false
-                    errorKey: common.unauthorized
-                    error: Authentication required. Please log in.
-        '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.forbidden
-                    - common.passwordChangeRequired
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_forbidden:
-                  summary: common.forbidden
-                  value:
-                    success: false
-                    errorKey: common.forbidden
-                    error: Forbidden
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -31862,10 +31796,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -31874,12 +31815,19 @@ paths:
       - name: search
         in: query
         required: false
-        schema: {}
+        schema:
+          type: string
+          maxLength: 64
         description: Case-insensitive literal substring of a species/breed key or English/Traditional Chinese label.
       - name: active
         in: query
         required: false
-        schema: {}
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: Pass true or false to filter by availability. Omit to include both.
       - in: query
         name: lang
         required: false
@@ -31890,23 +31838,23 @@ paths:
           - en
           - zh
           default: en
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
     post:
       tags:
       - reference-catalogs
       summary: Create Species
       operationId: R245
-      description: 'Internal catalog management: creates a species with an immutable key (lowercase words joined by
-        underscores), both English and Traditional Chinese labels, and optional embedded breeds. Every breed requires
-        its own key and both labels. Labels are sanitized plain text, trimmed, nonempty strings of at most 200 characters;
-        only en and zh are accepted. Returns both labels for catalog administration. Breed keys must be unique within
-        the species; a duplicate species key returns 409.'
+      description: >-
+        Creates a species with an immutable key, English and Traditional Chinese labels, and optional breeds.
+        Species and breeds default to active.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '201':
-          description: Create Species succeeded.
+          description: Species created with both labels.
           content:
             application/json:
               schema:
@@ -31929,6 +31877,7 @@ paths:
                         properties:
                           speciesId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           key:
                             type: string
                           active:
@@ -32005,7 +31954,7 @@ paths:
                     - species
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -32036,24 +31985,29 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The species fields are invalid, the breed list exceeds 1,000 entries, or a breed key is
+                    duplicated.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -32082,12 +32036,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -32117,12 +32072,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -32151,12 +32114,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: This species key already exists.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -32185,10 +32149,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -32200,30 +32171,32 @@ paths:
         content:
           application/json:
             example:
-              key: example
+              key: guinea_pig
               labels:
-                en: example
-                zh: example
+                en: Guinea pig
+                zh: 天竺鼠
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_createSpeciesBodySchema'
+      x-permission-rule: Requires pet.animal_species.create in the selected acting context.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /reference-data/animal-species/{speciesId}:
     patch:
       tags:
       - reference-catalogs
       summary: Update Species
       operationId: R246
-      description: 'Internal catalog management: edits species labels or active, or replaces its complete breed list.
-        Label-only updates are allowed; supplied labels must contain both en and zh. Each submitted breed also requires
-        both labels. Returns both labels for catalog administration. Every issued breed key must stay in the list,
-        so disable instead of removing it. Reordering and relabeling preserve keys and pet/recovery references. A
-        concurrent change returns 409.'
+      description: >-
+        Updates labels or availability, or replaces the complete breed list. Retain every issued breed key.
+        Disable a breed by setting its active flag to false.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: Update Species succeeded.
+          description: Species updated with both labels.
           content:
             application/json:
               schema:
@@ -32246,6 +32219,7 @@ paths:
                         properties:
                           speciesId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           key:
                             type: string
                           active:
@@ -32322,8 +32296,7 @@ paths:
                     - species
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -32355,30 +32328,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The update is empty or invalid, the breed list exceeds 1,000 entries, or a breed key is
+                    duplicated.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -32407,12 +32386,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -32442,12 +32422,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -32476,12 +32464,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested catalog entry does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -32510,12 +32499,15 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: >-
+                    The replacement omits an issued breed key, or the species changed while the update was in
+                    progress.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -32544,10 +32536,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -32560,29 +32559,32 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
           application/json:
             example:
               labels:
-                en: example
-                zh: example
+                en: Guinea pig
+                zh: 天竺鼠
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_updateSpeciesBodySchema'
+      x-permission-rule: Requires pet.animal_species.update in the selected acting context.
     get:
       tags:
       - reference-catalogs
       summary: '[PUBLIC] Read species and breeds'
       operationId: R279
       x-public: true
-      description: Public full species catalog entry, including embedded breeds, localized labels and active flags.
-        lang defaults to en; zh is Traditional Chinese. Unknown IDs return 404.
+      description: 'Reads one species and its breeds, including inactive entries. lang selects the returned labels.'
       security: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: List Species succeeded.
+          description: Species detail with localized breed labels.
           content:
             application/json:
               schema:
@@ -32607,6 +32609,7 @@ paths:
                         properties:
                           speciesId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           key:
                             type: string
                           active:
@@ -32657,7 +32660,7 @@ paths:
                     additionalProperties: false
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -32687,125 +32690,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: lang must be en or zh. This operation accepts no other query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-        '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.unauthorized
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_unauthorized:
-                  summary: common.unauthorized
-                  value:
-                    success: false
-                    errorKey: common.unauthorized
-                    error: Authentication required. Please log in.
-        '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.forbidden
-                    - common.passwordChangeRequired
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_forbidden:
-                  summary: common.forbidden
-                  value:
-                    success: false
-                    errorKey: common.forbidden
-                    error: Forbidden
-        '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.rateLimited
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_rateLimited:
-                  summary: common.rateLimited
-                  value:
-                    success: false
-                    errorKey: common.rateLimited
-                    error: Too many requests. Please try again later.
-        4XX:
-          $ref: '#/components/responses/ClientError'
-        5XX:
-          $ref: '#/components/responses/ServerError'
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -32834,17 +32732,63 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested catalog entry does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
       parameters:
       - name: speciesId
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: lang
         in: query
         required: false
@@ -32855,21 +32799,21 @@ paths:
           - zh
           default: en
       x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
   /reference-data/anthelmintic-brands:
     get:
       tags:
       - reference-catalogs
       summary: List Brands
       operationId: R247
-      description: Lists deworming brand keys with their `active` flags, sorted by key, with page/limit pagination,
-        `search` on key, and `active=true|false`. Available to all signed-in roles.
+      description: Lists anthelmintic brands ordered by key with pagination. Use search and active to narrow results.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: List Brands succeeded.
+          description: Matching brands with pagination.
           content:
             application/json:
               schema:
@@ -32894,6 +32838,7 @@ paths:
                           properties:
                             brandId:
                               type: string
+                              pattern: '^[0-9a-fA-F]{24}$'
                             key:
                               type: string
                             active:
@@ -32936,7 +32881,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -32965,12 +32910,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'Pagination, search, or active is invalid, or an unsupported parameter was supplied.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -32999,12 +32945,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -33034,12 +32981,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -33068,10 +33023,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -33082,35 +33044,51 @@ paths:
       - name: page
         in: query
         required: false
-        schema: &id024
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
-        schema: &id025
-          type: number
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
-        schema: {}
+        schema:
+          type: string
+          maxLength: 64
+        description: Case-insensitive substring of the brand key.
       - name: active
         in: query
         required: false
-        schema: {}
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        description: Pass true or false to filter by availability. Omit to include both.
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: Requires pet.anthelmintic_brand.list_all in the selected acting context.
     post:
       tags:
       - reference-catalogs
       summary: Create Brand
       operationId: R248
-      description: 'Internal catalog management: creates a deworming brand with an immutable key. A duplicate key
-        returns 409.'
+      description: Creates a brand with an immutable key. active defaults to true.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '201':
-          description: Create Brand succeeded.
+          description: Brand created.
           content:
             application/json:
               schema:
@@ -33133,6 +33111,7 @@ paths:
                         properties:
                           brandId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           key:
                             type: string
                           active:
@@ -33158,7 +33137,7 @@ paths:
                     - brand
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -33189,24 +33168,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -33235,12 +33217,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -33270,12 +33253,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -33304,12 +33295,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: This brand key already exists.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -33338,10 +33330,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -33356,21 +33355,24 @@ paths:
               key: example
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_createBrandBodySchema'
+      x-permission-rule: Requires pet.anthelmintic_brand.create in the selected acting context.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /reference-data/anthelmintic-brands/{brandId}:
     patch:
       tags:
       - reference-catalogs
       summary: Update Brand
       operationId: R249
-      description: 'Internal catalog management: enables or disables a brand for new selection. The key and ID never
-        change, so existing records keep resolving.'
+      description: Changes brand availability for new selections. The ID and key stay fixed for existing references.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: Update Brand succeeded.
+          description: Brand availability updated.
           content:
             application/json:
               schema:
@@ -33393,6 +33395,7 @@ paths:
                         properties:
                           brandId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           key:
                             type: string
                           active:
@@ -33418,8 +33421,7 @@ paths:
                     - brand
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -33451,30 +33453,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -33503,12 +33509,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -33538,12 +33545,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -33572,12 +33587,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested catalog entry does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -33606,10 +33622,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -33622,6 +33645,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -33630,6 +33656,7 @@ paths:
               active: false
             schema:
               $ref: '#/components/schemas/reference_catalogs_src_zodSchema_catalogSchemas_ts_updateBrandBodySchema'
+      x-permission-rule: Requires pet.anthelmintic_brand.update in the selected acting context.
   /reference-data/adoption-listings:
     get:
       tags:
@@ -33637,16 +33664,14 @@ paths:
       summary: '[PUBLIC] List Adoption Listings'
       operationId: R251
       x-public: true
-      description: 'Public browse of external adoption listings, newest first. Rows from Arc Dog Shelter, Tolobunny, and
-        HKRABBIT remain readable by ID but do not appear in the list. Listings without images return imageUrls as an empty array. Filters take
-        comma-separated values (max 20): `species` and `sex` use the normalized keys, `site` matches `siteName`, and `age`
-        takes the month buckets 幼年 (<12), 青年 (12-36), 成年 (48-72), and 老年 (>84). `search` matches breed, species, or remark.
-        Listings link to partner sites and are not in-system pets.'
+      description: >-
+        Lists external adoption summaries by sourceCreatedAt descending, with null dates last. Arc Dog Shelter,
+        Tolobunny, and HKRABBIT appear only in detail. Listings without images stay visible.
       security: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: List Adoption Listings succeeded.
+          description: Matching external listings with pagination.
           content:
             application/json:
               schema:
@@ -33671,6 +33696,7 @@ paths:
                           properties:
                             listingId:
                               type: string
+                              pattern: '^[0-9a-fA-F]{24}$'
                             name:
                               type:
                               - string
@@ -33705,6 +33731,7 @@ paths:
                               type: array
                               items:
                                 type: string
+                              description: Source image URLs. An empty array means the source supplied no images.
                           required:
                           - listingId
                           - name
@@ -33735,7 +33762,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -33764,12 +33791,15 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: >-
+                    Pagination, search, or a filter is invalid. Each comma-separated filter accepts 1 to 20
+                    distinct values.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -33798,10 +33828,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -33811,63 +33848,70 @@ paths:
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
           maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
         schema:
           type: string
           maxLength: 100
+        description: 'Case-insensitive substring of breed, species, or remark.'
       - name: species
         in: query
         required: false
         schema:
           type: string
-          description: 'Comma-separated: cat, dog, rabbit, turtle, snake, mouse, bird, other, unknown'
-          examples:
-          - cat,dog
+        description: 'Up to 20 distinct values from cat, dog, rabbit, turtle, snake, mouse, bird, other, unknown.'
+        example: 'cat,dog'
       - name: site
         in: query
         required: false
         schema:
           type: string
-          description: Comma-separated siteName values
+        description: 'Up to 20 exact source site names, each up to 100 characters.'
+        example: SPCA
       - name: sex
         in: query
         required: false
         schema:
           type: string
-          description: 'Comma-separated: female, male, unknown'
-          examples:
-          - female,male
+        description: 'Comma-separated values from female, male, unknown.'
+        example: 'female,male'
       - name: age
         in: query
         required: false
         schema:
           type: string
-          description: 'Comma-separated: 幼年, 青年, 成年, 老年'
+        description: 'Comma-separated age buckets in months. 幼年 is under 12, 青年 is 12–36, 成年 is 48–72, and 老年 is over 84.'
+        example: '幼年,青年'
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
     post:
       tags:
       - reference-catalogs
       summary: Create Adoption Listing
       operationId: R252
-      description: Internal write for the adoption crawler. Requires `siteName` and an http(s) `listingUrl`; other fields
-        default to null, `unknown`, or `[]`, and an omitted `sourceCreatedAt` is the write time. Text is sanitized and
-        trimmed (empty becomes null), and duplicate image URLs are dropped. `chipNumber` is stored but never returned.
-        A duplicate `listingUrl` returns 409.
+      description: >-
+        Creates an external adoption listing at revision 0. Requires siteName and listingUrl. Omitted
+        sourceCreatedAt uses the write time. Blank optional text becomes null.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '201':
-          description: Create Adoption Listing succeeded.
+          description: External listing created.
           content:
             application/json:
               schema:
@@ -33890,6 +33934,7 @@ paths:
                         properties:
                           listingId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           name:
                             type:
                             - string
@@ -33924,6 +33969,7 @@ paths:
                             type: array
                             items:
                               type: string
+                            description: Source image URLs. An empty array means the source supplied no images.
                           siteName:
                             type: string
                           listingUrl:
@@ -33945,6 +33991,9 @@ paths:
                             format: date-time
                           revision:
                             type: string
+                            description: >-
+                              Current revision as a decimal string. Pass it as expectedRevision when updating or
+                              deleting.
                         required:
                         - listingId
                         - name
@@ -33964,7 +34013,7 @@ paths:
                     - listing
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -33995,24 +34044,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -34041,12 +34093,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -34076,12 +34129,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -34110,12 +34171,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: Another listing already uses this listingUrl.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -34144,10 +34206,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -34159,11 +34228,18 @@ paths:
         content:
           application/json:
             example:
-              siteName: example
-              listingUrl: https://example.com
+              siteName: Example animal shelter
+              listingUrl: 'https://example.com/adoption/milo'
+              name: Milo
+              species: dog
             schema:
-              $ref: '#/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_createAdoptionListingBodySchema'
+              $ref: >-
+                #/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_createAdoptionListingBodySchema
       x-request-schema-source: functions/reference-catalogs/src/zodSchema/adoptionListingSchemas.ts#createAdoptionListingBodySchema
+      x-permission-rule: Requires pet.adoption_listing.create in the selected acting context.
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
   /reference-data/adoption-listings/{listingId}:
     get:
       tags:
@@ -34171,13 +34247,14 @@ paths:
       summary: '[PUBLIC] Read Adoption Listing'
       operationId: R253
       x-public: true
-      description: Public detail of one external adoption listing, including rows hidden from the list. Returns the partner
-        `listingUrl`, `siteName`, remark, and the `revision` needed for internal writes; `chipNumber` is never returned.
+      description: >-
+        Reads an external listing by ID, including those hidden from the browse list. Returns the source link and
+        current revision.
       security: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: Read Adoption Listing succeeded.
+          description: External listing detail.
           content:
             application/json:
               schema:
@@ -34200,6 +34277,7 @@ paths:
                         properties:
                           listingId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           name:
                             type:
                             - string
@@ -34234,6 +34312,7 @@ paths:
                             type: array
                             items:
                               type: string
+                            description: Source image URLs. An empty array means the source supplied no images.
                           siteName:
                             type: string
                           listingUrl:
@@ -34255,6 +34334,9 @@ paths:
                             format: date-time
                           revision:
                             type: string
+                            description: >-
+                              Current revision as a decimal string. Pass it as expectedRevision when updating or
+                              deleting.
                         required:
                         - listingId
                         - name
@@ -34274,7 +34356,7 @@ paths:
                     - listing
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -34304,18 +34386,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -34344,12 +34428,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested catalog entry does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -34378,10 +34463,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -34392,21 +34484,24 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      x-permission-keys: []
+      x-permission-rule: No IAM permission key is required.
     patch:
       tags:
       - reference-catalogs
       summary: Update Adoption Listing
       operationId: R254
-      description: Internal write for the adoption crawler. Requires `expectedRevision` and at least one field; applies
-        the same validation as create and increments `revision`. A stale revision or a duplicate `listingUrl` returns 409;
-        a missing listing returns 404.
+      description: >-
+        Updates supplied fields using expectedRevision and increments the revision. Omitted fields keep their
+        values. An empty imageUrls array clears images.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: Update Adoption Listing succeeded.
+          description: External listing updated.
           content:
             application/json:
               schema:
@@ -34429,6 +34524,7 @@ paths:
                         properties:
                           listingId:
                             type: string
+                            pattern: '^[0-9a-fA-F]{24}$'
                           name:
                             type:
                             - string
@@ -34463,6 +34559,7 @@ paths:
                             type: array
                             items:
                               type: string
+                            description: Source image URLs. An empty array means the source supplied no images.
                           siteName:
                             type: string
                           listingUrl:
@@ -34484,6 +34581,9 @@ paths:
                             format: date-time
                           revision:
                             type: string
+                            description: >-
+                              Current revision as a decimal string. Pass it as expectedRevision when updating or
+                              deleting.
                         required:
                         - listingId
                         - name
@@ -34503,8 +34603,7 @@ paths:
                     - listing
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -34536,30 +34635,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The revision or a field is invalid, or the body contains no change beyond expectedRevision.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -34588,12 +34691,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -34623,12 +34727,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -34657,12 +34769,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested catalog entry does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -34691,12 +34804,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: 'The revision is stale, or another listing already uses this listingUrl.'
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -34725,10 +34839,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -34741,6 +34862,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -34749,22 +34873,23 @@ paths:
               expectedRevision: '1'
               name: Milo
             schema:
-              $ref: '#/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_updateAdoptionListingBodySchema'
+              $ref: >-
+                #/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_updateAdoptionListingBodySchema
       x-request-schema-source: functions/reference-catalogs/src/zodSchema/adoptionListingSchemas.ts#updateAdoptionListingBodySchema
+      x-permission-rule: Requires pet.adoption_listing.update in the selected acting context.
     delete:
       tags:
       - reference-catalogs
       summary: Delete Adoption Listing
       operationId: R255
-      description: Internal hard delete guarded by `expectedRevision`. A stale revision returns 409; a missing listing
-        returns 404.
+      description: Permanently deletes an external listing using its current expectedRevision.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
         '200':
-          description: Delete Adoption Listing succeeded.
+          description: External listing deleted.
           content:
             application/json:
               schema:
@@ -34784,13 +34909,13 @@ paths:
                     properties:
                       listingId:
                         type: string
+                        pattern: '^[0-9a-fA-F]{24}$'
                     additionalProperties: true
                     required:
                     - listingId
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -34822,30 +34947,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: Use a 24-character hexadecimal ID in the path.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -34874,12 +35003,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -34909,12 +35039,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The selected acting context lacks the required catalog permission.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -34943,12 +35081,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested catalog entry does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -34977,12 +35116,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The revision is stale.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -35011,10 +35151,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: This IP exceeded the operation’s limit in the 15-minute window.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -35027,6 +35174,9 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -35034,8 +35184,10 @@ paths:
             example:
               expectedRevision: '1'
             schema:
-              $ref: '#/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_deleteAdoptionListingBodySchema'
+              $ref: >-
+                #/components/schemas/reference_catalogs_src_zodSchema_adoptionListingSchemas_ts_deleteAdoptionListingBodySchema
       x-request-schema-source: functions/reference-catalogs/src/zodSchema/adoptionListingSchemas.ts#deleteAdoptionListingBodySchema
+      x-permission-rule: Requires pet.adoption_listing.delete in the selected acting context.
   /organizations/{organizationId}/permissions:
     get:
       tags:
@@ -92222,7 +92374,7 @@ components:
         key:
           type: string
           maxLength: 64
-          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+          pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
         labels:
           type: object
           properties:
@@ -92238,6 +92390,7 @@ components:
           - en
           - zh
           additionalProperties: false
+          description: English and Traditional Chinese labels. Both are required when labels are supplied.
         active:
           default: true
           type: boolean
@@ -92251,7 +92404,7 @@ components:
               key:
                 type: string
                 maxLength: 64
-                pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+                pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
               labels:
                 type: object
                 properties:
@@ -92274,6 +92427,7 @@ components:
             - key
             - labels
             additionalProperties: false
+          description: 'Up to 1,000 breeds with unique keys.'
       required:
       - key
       - labels
@@ -92296,6 +92450,7 @@ components:
           - en
           - zh
           additionalProperties: false
+          description: English and Traditional Chinese labels. Both are required when labels are supplied.
         active:
           type: boolean
         breeds:
@@ -92307,7 +92462,7 @@ components:
               key:
                 type: string
                 maxLength: 64
-                pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+                pattern: '^[a-z0-9]+(?:_[a-z0-9]+)*$'
               labels:
                 type: object
                 properties:
@@ -92330,6 +92485,7 @@ components:
             - key
             - labels
             additionalProperties: false
+          description: 'Up to 1,000 breeds with unique keys. Complete replacement. Retain all issued keys.'
       additionalProperties: false
       minProperties: 1
     reference_catalogs_src_zodSchema_catalogSchemas_ts_createBrandBodySchema:
@@ -92364,7 +92520,7 @@ components:
           type: string
           maxLength: 2048
           format: uri
-          pattern: ^https?://
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
         name:
           default: null
           type:
@@ -92417,6 +92573,7 @@ components:
           - string
           - 'null'
           maxLength: 50
+          description: Stored for the source feed. Excluded from every response.
         imageUrls:
           default: []
           type: array
@@ -92425,7 +92582,8 @@ components:
             type: string
             maxLength: 2048
             format: uri
-            pattern: ^https?://
+            pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
+          description: Up to 20 HTTP or HTTPS URLs. Duplicate entries are stored once.
         remark:
           default: null
           type:
@@ -92437,7 +92595,8 @@ components:
           - string
           - 'null'
           format: date-time
-          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$'
+          description: Leave out to use the write time. Pass null to store an unknown source time.
       required:
       - siteName
       - listingUrl
@@ -92447,7 +92606,8 @@ components:
       properties:
         expectedRevision:
           type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          pattern: '^(0|[1-9]\d{0,18})$'
+          description: Current revision as a decimal string from 0 through 9223372036854775807.
         siteName:
           type: string
           minLength: 1
@@ -92456,7 +92616,7 @@ components:
           type: string
           maxLength: 2048
           format: uri
-          pattern: ^https?://
+          pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
         name:
           type:
           - string
@@ -92502,6 +92662,7 @@ components:
           - string
           - 'null'
           maxLength: 50
+          description: Stored for the source feed. Excluded from every response.
         imageUrls:
           type: array
           maxItems: 20
@@ -92509,7 +92670,8 @@ components:
             type: string
             maxLength: 2048
             format: uri
-            pattern: ^https?://
+            pattern: '^[Hh][Tt][Tt][Pp][Ss]?://'
+          description: Up to 20 HTTP or HTTPS URLs. Duplicate entries are stored once.
         remark:
           type:
           - string
@@ -92520,7 +92682,7 @@ components:
           - string
           - 'null'
           format: date-time
-          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$'
       required:
       - expectedRevision
       minProperties: 2
@@ -92530,7 +92692,8 @@ components:
       properties:
         expectedRevision:
           type: string
-          pattern: ^(0|[1-9]\d{0,18})$
+          pattern: '^(0|[1-9]\d{0,18})$'
+          description: Current revision as a decimal string from 0 through 9223372036854775807.
       required:
       - expectedRevision
       additionalProperties: false
@@ -92566,14 +92729,24 @@ components:
     reference_catalogs_src_zodSchema_catalogSchemas_ts_catalogListQuerySchema:
       type: object
       properties:
-        page: *id024
-        limit: *id025
-        search: {}
-        active: {}
-      required:
-      - page
-      - limit
-      - search
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        search:
+          type: string
+          maxLength: 64
+        active:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
       additionalProperties: false
     commerce_payments_src_zodSchema_paSysRecurringSchema_ts_paSysTokenizationCallbackSchema:
       oneOf:
