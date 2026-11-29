@@ -15377,8 +15377,8 @@ paths:
       - iam-membership
       summary: List Internal Memberships
       operationId: R040
-      description: Lists internal staff memberships with page/limit pagination, filters by `userId`, `status`, and
-        `roleCode`, and sorting.
+      x-permission-rule: "Required: iam.internal_membership.list_all. The caller must select an authorized internal context."
+      description: "Lists internal memberships with page/limit pagination, userId/status/roleCode filters, and sortBy/sortOrder. No status filter returns all statuses."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -15579,7 +15579,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -15608,12 +15608,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: A pagination, filter, or sort parameter has an invalid value.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -15642,12 +15643,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -15677,46 +15679,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
-        '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.organizationNotFound.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - iam.organizationMembership.organizationNotFound
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                iam_organizationMembership_organizationNotFound:
-                  summary: iam.organizationMembership.organizationNotFound
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
                   value:
                     success: false
-                    errorKey: iam.organizationMembership.organizationNotFound
-                    error: Organization not found
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -15745,6 +15721,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -15756,21 +15733,30 @@ paths:
       x-permission-keys:
       - iam.internal_membership.list_all
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema: &id014
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema: &id015
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: userId
         in: query
         required: false
         schema: &id016
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: status
         in: query
         required: false
@@ -15812,12 +15798,8 @@ paths:
       - iam-membership
       summary: Read Internal Membership
       operationId: R041
-      description: |-
-        Returns one internal membership, the source of this staff account's role and permission overrides. Its permissionResolution shows current usable and blocked permissions.
-
-        Membership details include permissionResolution, calculated by the shared standing resolver. Authorized readers can still inspect stored configuration of suspended, removed, future-effective, expired, or otherwise unusable memberships; effective keys are empty when the acting context is unavailable. This is current configuration inspection, not historical point-in-time access. Existing membership Reach applies; no user-wide access-read permission is required.
-
-        permissionResolution includes baselinePermissionKeys and grantedPermissionKeys to identify sources. Existing overlaps remain visible; effective access still follows the shared union-minus-revokes formula and applicable ceiling/catalog gates.
+      x-permission-rule: "Required: iam.internal_membership.read_any. The caller must select an authorized internal context."
+      description: "Returns an internal membership and current permissionResolution, including baseline, granted, usable and blocked keys. Unusable memberships remain inspectable; effective permissions are empty when their context is unavailable."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -16067,7 +16049,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -16096,12 +16078,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -16130,12 +16113,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -16165,12 +16149,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.internalMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -16199,12 +16191,13 @@ paths:
               examples:
                 iam_internalMembership_notFound:
                   summary: iam.internalMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.internalMembership.notFound
                     error: Internal membership not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -16233,6 +16226,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -16244,20 +16238,21 @@ paths:
       x-permission-keys:
       - iam.internal_membership.read_any
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-membership
       summary: Update Internal Membership
       operationId: R042
-      description: |-
-        Changes an internal membership's role or reactivates it. Protected roles require a `reason`, and an internal administrator cannot change their own protected membership.
-
-        Role changes revalidate saved overrides. Remove a saved grant before selecting a role that includes that key in its baseline; otherwise HTTP 422 returns the membership-specific `invalidPolicy` error.
+      x-permission-rule: "Required: iam.internal_membership.update_any. The caller must select an authorized internal context."
+      description: "Changes the role or reactivates an internal membership. Saved overrides are revalidated against the role. Protected changes require a reason; internal administrators cannot change their own protected membership."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -16426,7 +16421,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -16457,24 +16452,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -16503,12 +16501,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -16538,12 +16537,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.internalMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -16572,12 +16579,13 @@ paths:
               examples:
                 iam_internalMembership_notFound:
                   summary: iam.internalMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.internalMembership.notFound
                     error: Internal membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.internalMembership.alreadyRemoved, iam.internalMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -16607,18 +16615,20 @@ paths:
               examples:
                 iam_internalMembership_alreadyRemoved:
                   summary: iam.internalMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.internalMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_internalMembership_conflict:
                   summary: iam.internalMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.internalMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.internalMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -16647,12 +16657,13 @@ paths:
               examples:
                 iam_internalMembership_invalidPolicy:
                   summary: iam.internalMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.internalMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -16681,6 +16692,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -16702,24 +16714,22 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /internal/memberships/{membershipId}/permissions:
     patch:
       tags:
       - iam-membership
       summary: Update Internal Membership Permissions
       operationId: R043
-      description: |-
-        Replaces an internal membership's grant and revoke permission overrides. Changes on a protected role
-        require a `reason`.
-
-        Override grantKeys must exclude the selected default-policy baseline. Redundant grants return HTTP 422
-        `iam.internalMembership.invalidPolicy`. Revokes must belong to the baseline; withdraw an extra grant
-        by removing it from grantKeys.
+      x-permission-rule: "Required: iam.internal_membership.update_permissions_any. The caller must select an authorized internal context."
+      description: "Replaces internal membership grantKeys and revokeKeys. Grants must not duplicate baseline keys; revokes must belong to the baseline. Protected changes require a reason."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -16888,7 +16898,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -16919,24 +16929,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -16965,12 +16978,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -17000,12 +17014,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.internalMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -17034,12 +17056,13 @@ paths:
               examples:
                 iam_internalMembership_notFound:
                   summary: iam.internalMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.internalMembership.notFound
                     error: Internal membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.internalMembership.alreadyRemoved, iam.internalMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -17069,18 +17092,20 @@ paths:
               examples:
                 iam_internalMembership_alreadyRemoved:
                   summary: iam.internalMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.internalMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_internalMembership_conflict:
                   summary: iam.internalMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.internalMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.internalMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -17109,12 +17134,13 @@ paths:
               examples:
                 iam_internalMembership_invalidPolicy:
                   summary: iam.internalMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.internalMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -17143,6 +17169,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -17165,19 +17192,22 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipPermissionsBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipPermissionsBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /internal/memberships/{membershipId}/remove:
     post:
       tags:
       - iam-membership
       summary: Remove Internal Membership
       operationId: R045
-      description: Removes an internal membership; the row is kept with status `removed`. Protected roles require
-        a `reason`.
+      x-permission-rule: "Required: iam.internal_membership.remove_any. The caller must select an authorized internal context."
+      description: "Marks an internal membership removed without deleting it. Reactivate it through PATCH before other changes. Protected changes require a reason; self-removal is denied."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -17346,7 +17376,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -17363,7 +17393,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -17377,24 +17406,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -17423,12 +17448,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -17458,12 +17484,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.internalMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -17492,12 +17526,13 @@ paths:
               examples:
                 iam_internalMembership_notFound:
                   summary: iam.internalMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.internalMembership.notFound
                     error: Internal membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.internalMembership.alreadyRemoved, iam.internalMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -17527,18 +17562,20 @@ paths:
               examples:
                 iam_internalMembership_alreadyRemoved:
                   summary: iam.internalMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.internalMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_internalMembership_conflict:
                   summary: iam.internalMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.internalMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.internalMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -17567,12 +17604,13 @@ paths:
               examples:
                 iam_internalMembership_invalidPolicy:
                   summary: iam.internalMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.internalMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -17601,6 +17639,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -17612,7 +17651,7 @@ paths:
       x-permission-keys:
       - iam.internal_membership.remove_any
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             example:
@@ -17621,19 +17660,22 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /internal/memberships/{membershipId}/suspend:
     post:
       tags:
       - iam-membership
       summary: Suspend Internal Membership
       operationId: R044
-      description: Suspends an internal membership so it no longer authorizes internal-context requests. Protected
-        roles require a `reason`.
+      x-permission-rule: "Required: iam.internal_membership.suspend_any. The caller must select an authorized internal context."
+      description: "Suspends an internal membership without deleting it. Protected changes require a reason. Self-suspension is denied; an already-suspended membership returns unchanged."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -17802,7 +17844,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -17819,7 +17861,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -17833,24 +17874,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -17879,12 +17916,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -17914,12 +17952,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.internalMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -17948,12 +17994,13 @@ paths:
               examples:
                 iam_internalMembership_notFound:
                   summary: iam.internalMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.internalMembership.notFound
                     error: Internal membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.internalMembership.alreadyRemoved, iam.internalMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -17983,18 +18030,20 @@ paths:
               examples:
                 iam_internalMembership_alreadyRemoved:
                   summary: iam.internalMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.internalMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_internalMembership_conflict:
                   summary: iam.internalMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.internalMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.internalMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -18023,12 +18072,13 @@ paths:
               examples:
                 iam_internalMembership_invalidPolicy:
                   summary: iam.internalMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.internalMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -18057,6 +18107,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -18068,7 +18119,7 @@ paths:
       x-permission-keys:
       - iam.internal_membership.suspend_any
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             example:
@@ -18077,11 +18128,14 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /logistics/lookups/areas:
     post:
       tags:
@@ -20390,12 +20444,8 @@ paths:
       - iam-membership
       summary: Read Organization Membership
       operationId: R035
-      description: |-
-        Returns one organization membership, the source of this staff account's role and permission overrides. Its permissionResolution applies the organization ceiling. Members may read memberships in their acting organization; internal callers may read any.
-
-        Membership details include permissionResolution, calculated by the shared standing resolver. Authorized readers can still inspect stored configuration of suspended, removed, future-effective, expired, or otherwise unusable memberships; effective keys are empty when the acting context is unavailable. This is current configuration inspection, not historical point-in-time access. Existing membership Reach applies; no user-wide access-read permission is required.
-
-        permissionResolution includes baselinePermissionKeys and grantedPermissionKeys to identify sources. Existing overlaps remain visible; effective access still follows the shared union-minus-revokes formula and applicable ceiling/catalog gates.
+      x-permission-rule: "Any of: iam.organization_membership.read_any for cross-organization access, or iam.organization_membership.read for the acting organization. IAM selects the first held key; reach still checks the target."
+      description: "Returns an organization membership and current permissionResolution, bounded by the organization ceiling. Unusable memberships remain inspectable; effective permissions are empty when their context is unavailable."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -20645,7 +20695,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -20674,12 +20724,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -20708,12 +20759,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -20743,12 +20795,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -20777,12 +20837,13 @@ paths:
               examples:
                 iam_organizationMembership_notFound:
                   summary: iam.organizationMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.notFound
                     error: Organization membership not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -20811,6 +20872,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -20823,20 +20885,21 @@ paths:
       - iam.organization_membership.read_any
       - iam.organization_membership.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-membership
       summary: Update Organization Membership
       operationId: R036
-      description: |-
-        Changes a membership's role, or reactivates it with `status: active`. The selected role must support the organization's type; its baseline may exceed the organization ceiling. Standing access is intersected with that ceiling, and explicit membership grants/revokes remain ceiling-bounded. Changes to or from a protected role require a `reason`. The caller's role must be allowed to manage the roles involved.
-
-        Role changes revalidate saved overrides. Remove a saved grant before selecting a role that includes that key in its baseline; otherwise HTTP 422 returns the membership-specific `invalidPolicy` error.
+      x-permission-rule: "Any of: iam.organization_membership.update_any for cross-organization access, or iam.organization_membership.update for the acting organization. IAM selects the first held key; reach still checks the target."
+      description: "Changes the role or reactivates an organization membership. The role must support the organization type; saved overrides must remain valid and ceiling-bounded. Protected changes require a reason and an authorized role assignment."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21005,7 +21068,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -21036,24 +21099,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -21082,12 +21148,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -21117,12 +21184,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -21151,12 +21226,13 @@ paths:
               examples:
                 iam_organizationMembership_notFound:
                   summary: iam.organizationMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.notFound
                     error: Organization membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organizationMembership.alreadyRemoved, iam.organizationMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -21186,18 +21262,20 @@ paths:
               examples:
                 iam_organizationMembership_alreadyRemoved:
                   summary: iam.organizationMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_organizationMembership_conflict:
                   summary: iam.organizationMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.organizationMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -21226,12 +21304,13 @@ paths:
               examples:
                 iam_organizationMembership_invalidPolicy:
                   summary: iam.organizationMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -21260,6 +21339,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -21282,24 +21362,22 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/memberships/{membershipId}/permissions:
     patch:
       tags:
       - iam-membership
       summary: Update Organization Membership Permissions
       operationId: R037
-      description: |-
-        Replaces a membership's grant and revoke permission overrides. Grants must fit the organization's
-        ceiling, and changes on a protected role require a `reason`.
-
-        Override grantKeys must exclude the selected default-policy baseline. Redundant grants return HTTP 422
-        `iam.organizationMembership.invalidPolicy`. Revokes must belong to the baseline; withdraw an extra
-        grant by removing it from grantKeys.
+      x-permission-rule: "Any of: iam.organization_membership.update_permissions_any for cross-organization access, or iam.organization_membership.update_permissions for the acting organization. IAM selects the first held key; reach still checks the target."
+      description: "Replaces organization membership grantKeys and revokeKeys within the organization ceiling. Grants must not duplicate baseline keys; revokes must belong to the baseline. Protected changes require a reason."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21468,7 +21546,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -21499,24 +21577,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing or empty.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -21545,12 +21626,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -21580,12 +21662,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -21614,12 +21704,13 @@ paths:
               examples:
                 iam_organizationMembership_notFound:
                   summary: iam.organizationMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.notFound
                     error: Organization membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organizationMembership.alreadyRemoved, iam.organizationMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -21649,18 +21740,20 @@ paths:
               examples:
                 iam_organizationMembership_alreadyRemoved:
                   summary: iam.organizationMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_organizationMembership_conflict:
                   summary: iam.organizationMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.organizationMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -21689,12 +21782,13 @@ paths:
               examples:
                 iam_organizationMembership_invalidPolicy:
                   summary: iam.organizationMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -21723,6 +21817,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -21746,19 +21841,22 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_updateMembershipPermissionsBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#updateMembershipPermissionsBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/memberships/{membershipId}/remove:
     post:
       tags:
       - iam-membership
       summary: Remove Organization Membership
       operationId: R039
-      description: Removes an organization membership. The row is kept with status `removed` and can be reactivated
-        through PATCH. Removing a protected role requires a `reason`.
+      x-permission-rule: "Any of: iam.organization_membership.remove_any for cross-organization access, or iam.organization_membership.remove for the acting organization. IAM selects the first held key; reach still checks the target."
+      description: "Marks an organization membership removed without deleting it. Reactivate it through PATCH before other changes. Protected changes require a reason; self-removal is denied."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21927,7 +22025,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -21944,7 +22042,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21958,24 +22055,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -22004,12 +22097,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -22039,12 +22133,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -22073,12 +22175,13 @@ paths:
               examples:
                 iam_organizationMembership_notFound:
                   summary: iam.organizationMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.notFound
                     error: Organization membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organizationMembership.alreadyRemoved, iam.organizationMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -22108,18 +22211,20 @@ paths:
               examples:
                 iam_organizationMembership_alreadyRemoved:
                   summary: iam.organizationMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_organizationMembership_conflict:
                   summary: iam.organizationMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.organizationMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -22148,12 +22253,13 @@ paths:
               examples:
                 iam_organizationMembership_invalidPolicy:
                   summary: iam.organizationMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -22182,6 +22288,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -22194,7 +22301,7 @@ paths:
       - iam.organization_membership.remove_any
       - iam.organization_membership.remove
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             example:
@@ -22203,20 +22310,22 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/memberships/{membershipId}/suspend:
     post:
       tags:
       - iam-membership
       summary: Suspend Organization Membership
       operationId: R038
-      description: Suspends an organization membership so it no longer authorizes requests. Suspending a protected
-        role requires a `reason`; suspending an already suspended membership returns it unchanged, and removed memberships
-        return 409.
+      x-permission-rule: "Any of: iam.organization_membership.suspend_any for cross-organization access, or iam.organization_membership.suspend for the acting organization. IAM selects the first held key; reach still checks the target."
+      description: "Suspends an organization membership without deleting it. Protected changes require a reason. Self-suspension is denied; an already-suspended membership returns unchanged."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -22385,7 +22494,7 @@ paths:
                     - membership
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -22402,7 +22511,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -22416,24 +22524,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The body is invalid, or a protected membership change lacks a required reason.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -22462,12 +22566,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -22497,12 +22602,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -22531,12 +22644,13 @@ paths:
               examples:
                 iam_organizationMembership_notFound:
                   summary: iam.organizationMembership.notFound
+                  description: The membership does not exist in this scope.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.notFound
                     error: Organization membership not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.organizationMembership.alreadyRemoved, iam.organizationMembership.conflict.'
+          description: Membership conflict.
           content:
             application/json:
               schema:
@@ -22566,18 +22680,20 @@ paths:
               examples:
                 iam_organizationMembership_alreadyRemoved:
                   summary: iam.organizationMembership.alreadyRemoved
+                  description: The membership is removed; reactivate it before other changes.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.alreadyRemoved
                     error: Membership is removed; reactivate it before other changes
                 iam_organizationMembership_conflict:
                   summary: iam.organizationMembership.conflict
+                  description: The membership changed during this request; read it again before retrying.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.conflict
                     error: Membership changed during this request
         '422':
-          description: 'HTTP 422. Possible error keys: iam.organizationMembership.invalidPolicy.'
+          description: Invalid membership policy.
           content:
             application/json:
               schema:
@@ -22606,12 +22722,13 @@ paths:
               examples:
                 iam_organizationMembership_invalidPolicy:
                   summary: iam.organizationMembership.invalidPolicy
+                  description: The role or permission overrides are invalid for this scope or its current permission ceiling.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.invalidPolicy
                     error: Membership role or permissions are invalid
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -22640,6 +22757,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -22652,7 +22770,7 @@ paths:
       - iam.organization_membership.suspend_any
       - iam.organization_membership.suspend
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             example:
@@ -22661,11 +22779,14 @@ paths:
               $ref: '#/components/schemas/iam_membership_src_zodSchema_membershipSchemas_ts_membershipLifecycleBodySchema'
       x-request-schema-source: functions/iam-membership/src/zodSchema/membershipSchemas.ts#membershipLifecycleBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: membershipId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /organizations/{organizationId}:
     get:
       tags:
@@ -24321,9 +24442,8 @@ paths:
       - iam-membership
       summary: List Organization Memberships
       operationId: R034
-      description: Lists memberships in one organization with page/limit pagination, filters by `userId`, `status`,
-        and `roleCode`, and sorting. Organization members see their own organization; internal callers may list
-        any organization.
+      x-permission-rule: "Any of: iam.organization_membership.list_any for cross-organization access, or iam.organization_membership.list for the acting organization. IAM selects the first held key; reach still checks the target."
+      description: "Lists memberships in the target organization with page/limit pagination, userId/status/roleCode filters, and sorting. No status filter returns all statuses."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -24524,7 +24644,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -24554,18 +24674,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: A pagination, filter, or sort parameter has an invalid value.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -24594,12 +24716,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: The bearer session is missing or invalid, or a required live password session no longer exists.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -24629,12 +24752,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting context, permission, reach, self-change restriction, or role-assignment policy denies this request.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Replace the initial password before calling protected endpoints.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
         '404':
-          description: 'HTTP 404. Possible error keys: iam.organizationMembership.organizationNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -24663,12 +24794,13 @@ paths:
               examples:
                 iam_organizationMembership_organizationNotFound:
                   summary: iam.organizationMembership.organizationNotFound
+                  description: The target organization does not exist.
                   value:
                     success: false
                     errorKey: iam.organizationMembership.organizationNotFound
                     error: Organization not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Too many requests.
           content:
             application/json:
               schema:
@@ -24697,6 +24829,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The per-IP limit of 60 requests in 15 minutes was exceeded.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -24709,11 +24842,14 @@ paths:
       - iam.organization_membership.list_any
       - iam.organization_membership.list
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: organizationId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
         required: false
