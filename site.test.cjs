@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited IAM domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited IAM domains document every declared error and permission rule', ()
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -226,4 +226,27 @@ test('policy lookup documents conditional keys and complete list query schemas',
   const prefix = 'iam_policy_src_zodSchema_policySchemas_ts_';
   assert.ok(spec.components.schemas[prefix + 'listAuditsQuerySchema'].properties.operationClass);
   assert.deepEqual(spec.components.schemas[prefix + 'listPermissionsQuerySchema'].properties.eligibleOnly.enum, ['true', 'false']);
+});
+
+test('user lifecycle and proof documentation preserve distinct contracts', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  for (const action of ['close', 'suspend']) {
+    const operation = spec.paths[`/users/{userId}/${action}`].post;
+    assert.equal(operation.requestBody.required, false);
+    assert.equal(operation.requestBody.content['application/json'].schema.additionalProperties, false);
+    assert.ok(!operation.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.missingBodyParams'));
+  }
+  assert.deepEqual(spec.paths['/users/{userId}/close'].post.responses['409'].content['application/json'].schema.properties.errorKey.enum, ['iam.user.lastOrganizationAdministrator']);
+  assert.deepEqual(spec.paths['/users/{userId}/suspend'].post.responses['409'].content['application/json'].schema.properties.errorKey.enum, ['iam.user.closed']);
+  const password = spec.paths['/users/{userId}/password-change'].post;
+  assert.deepEqual(password.responses['403'].content['application/json'].schema.properties.errorKey.enum, ['common.forbidden']);
+  const example = password.requestBody.content['application/json'].example;
+  assert.notEqual(example.currentPassword, example.newPassword);
+  for (const name of ['createIdentifierChallengeBodySchema', 'verifyIdentifierChallengeBodySchema']) {
+    const schema = spec.components.schemas['iam_user_src_zodSchema_identifierChallengeBodySchema_ts_' + name];
+    assert.deepEqual(schema.oneOf, [{ required: ['email'] }, { required: ['phone'] }]);
+  }
+  const multipart = spec.components.schemas.UserUpdateMultipart;
+  assert.equal(multipart.additionalProperties, false);
+  assert.equal(multipart.properties.payload.maxLength, 4096);
 });

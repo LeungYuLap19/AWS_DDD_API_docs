@@ -62448,8 +62448,7 @@ paths:
       - iam-user
       summary: List Users
       operationId: R016
-      description: Lists user accounts for internal callers with page/limit pagination, `search` on given, family,
-        or preferred name, filters by `accountClass` and `status`, and sorting.
+      description: "Lists user summaries with literal given/family/preferred-name search, account-class and status filters, and sorting. Omitted status includes all states; identifiers are not searched or returned."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -62543,7 +62542,7 @@ paths:
                     - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62572,12 +62571,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: "A query filter, pagination value, or sort option is invalid."
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -62606,12 +62606,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -62641,12 +62642,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -62675,6 +62684,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -62683,23 +62693,34 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. The list requires all-user reach."
       x-permission-keys:
       - iam.user.list_all
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: page
         in: query
         required: false
         schema: &id077
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema: &id078
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
       - name: search
         in: query
         required: false
-        schema: &id079 {}
+        schema: &id079
+          type: string
+          maxLength: 100
       - name: accountClass
         in: query
         required: false
@@ -62745,8 +62766,7 @@ paths:
       - iam-user
       summary: Read User
       operationId: R017
-      description: Returns one user's account class, status, identifiers, and profile, including the ordered `publicContacts`.
-        Users may read themselves; internal callers may read any user.
+      description: "Returns account details, identifiers, identifierRevision, profile, and a temporary avatarUrl when available. Public contacts are an ordered list."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -62916,7 +62936,7 @@ paths:
                     - user
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -62945,12 +62965,13 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -62979,12 +63000,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -63014,12 +63036,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -63048,12 +63078,13 @@ paths:
               examples:
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -63082,6 +63113,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -63090,26 +63122,25 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any user; the scoped key reaches only the authenticated user."
       x-permission-keys:
       - iam.user.read_any
       - iam.user.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
     patch:
       tags:
       - iam-user
       summary: Update User
       operationId: R018
-      description: 'Updates the user''s profile: name parts, birth date, gender, district, and `publicContacts`.
-        `publicContacts` is the complete ordered list (up to five `{ type: "phone" | "email", value }` entries)
-        shown on public pet lookups such as a PTag scan; phones must be E.164, emails are lowercased, duplicates
-        are rejected, and an empty list removes all public contacts. Send JSON to change fields or clear the avatar
-        with `avatarAssetId: null`, or send multipart form data with one `avatar` image file and the JSON fields
-        to replace the avatar.'
+      description: "Updates supplied profile fields. publicContacts replaces the whole ordered list, with at most five unique E.164 phone/email entries. JSON can clear an avatar with null; multipart requires exactly one avatar image and an optional JSON payload."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -63273,7 +63304,7 @@ paths:
                     - user
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -63304,24 +63335,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The profile is invalid, or multipart is malformed, lacks exactly one supported avatar image, or combines upload with avatarAssetId:null."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -63350,12 +63384,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -63385,12 +63420,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -63419,12 +63462,13 @@ paths:
               examples:
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.user.closed.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -63453,12 +63497,13 @@ paths:
               examples:
                 iam_user_closed:
                   summary: iam.user.closed
+                  description: "The user is closed and cannot be updated or suspended."
                   value:
                     success: false
                     errorKey: iam.user.closed
                     error: Closed accounts cannot be changed
         '413':
-          description: 'HTTP 413. Possible error keys: common.requestBodyTooLarge.'
+          description: Upload too large.
           content:
             application/json:
               schema:
@@ -63487,12 +63532,13 @@ paths:
               examples:
                 common_requestBodyTooLarge:
                   summary: common.requestBodyTooLarge
+                  description: "The avatar image exceeds 4 MiB."
                   value:
                     success: false
                     errorKey: common.requestBodyTooLarge
                     error: Request body is too large
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -63521,12 +63567,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '503':
-          description: 'HTTP 503. Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -63555,6 +63602,7 @@ paths:
               examples:
                 common_serviceUnavailable:
                   summary: common.serviceUnavailable
+                  description: "The required media or verification-delivery service is unavailable."
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
@@ -63563,6 +63611,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any user; the scoped key reaches only the authenticated user."
       x-permission-keys:
       - iam.user.update_any
       - iam.user.update
@@ -63585,34 +63634,37 @@ paths:
                 contentType: image/jpeg, image/png, image/gif, image/webp
       x-request-schema-source: functions/iam-user/src/zodSchema/updateUserBodySchema.ts#updateUserBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /users/{userId}/identifier-change-challenges:
     post:
       tags:
       - iam-user
       summary: Create current identifier authorization challenge
       operationId: createIdentifierChangeChallenge
-      description: Personal/internal accounts only. Send OTP to one currently verified identifier to authorize the
-        exact add/replace/remove intent. This is current-factor proof, separate from the new-destination OTP. Reissuing
-        creates a new challenge and invalidates the previous local challenge. Requires a live refresh session and
-        self target.
+      description: "Personal/internal accounts request current-factor OTP proof for an exact add, replace, or remove intent. Choose a currently verified proofChannel. No identifier changes at this step."
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/iam-user/src/router.ts
+      x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       requestBody:
         required: true
         content:
@@ -63665,7 +63717,7 @@ paths:
                 - data
                 additionalProperties: false
         '400':
-          description: 'Possible error keys: common.invalidPathParam, common.invalidBodyParams, common.missingBodyParams,
+          description: Invalid request.
             iam.user.identifierInvalidCode, iam.user.identifierRequired, iam.user.identifierUnchanged.'
           content:
             application/json:
@@ -63692,8 +63744,51 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body fails field, format, or cross-field validation.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body fails field, format, or cross-field validation.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
+                iam_user_identifierInvalidCode:
+                  summary: iam.user.identifierInvalidCode
+                  description: 'The account lacks a live refresh session, is organization staff, or proofChannel is not a currently verified identifier.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierInvalidCode
+                    error: 'The account lacks a live refresh session, is organization staff, or proofChannel is not a currently verified identifier.'
+                iam_user_identifierRequired:
+                  summary: iam.user.identifierRequired
+                  description: Removal would violate the required remaining identifier rule.
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierRequired
+                    error: Removal would violate the required remaining identifier rule.
+                iam_user_identifierUnchanged:
+                  summary: iam.user.identifierUnchanged
+                  description: The replacement destination is already the current identifier.
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnchanged
+                    error: The replacement destination is already the current identifier.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -63717,8 +63812,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -63740,8 +63843,30 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, required permission, or self/target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          description: 'Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -63762,8 +63887,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_notFound:
+                  summary: iam.user.notFound
+                  description: The target user does not exist; identifier operations also require an active user.
+                  value:
+                    success: false
+                    errorKey: iam.user.notFound
+                    error: The target user does not exist; identifier operations also require an active user.
         '409':
-          description: 'Possible error keys: iam.user.identifierConflict, iam.user.identifierUnavailable.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -63785,8 +63918,23 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_identifierConflict:
+                  summary: iam.user.identifierConflict
+                  description: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierConflict
+                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                iam_user_identifierUnavailable:
+                  summary: iam.user.identifierUnavailable
+                  description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnavailable
+                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
         '429':
-          description: 'Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -63807,8 +63955,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
         '503':
-          description: 'Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -63829,6 +63985,14 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -63839,24 +64003,23 @@ paths:
       - iam-user
       summary: Request identifier add or replacement
       operationId: createIdentifierChange
-      description: Prove current account and send OTP to the proposed destination. Personal/internal accounts submit
-        the action-bound challenge and OTP; organization staff submit their current password. Consume current proof
-        once. Keep existing identifiers, status, memberships, and service access while pending. Delivery failure
-        returns 503 without changing the user; restart needs fresh current-factor proof. Changing an existing channel
-        requires replace; adding requires an absent channel.
+      description: "Starts an add/replace using current-factor proof and sends a separate OTP to the new destination. Personal/internal accounts use the action-bound OTP challenge; organization staff use their current password. Existing identifiers stay unchanged until verification succeeds."
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/iam-user/src/router.ts
+      x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       requestBody:
         required: true
         content:
@@ -63912,7 +64075,7 @@ paths:
                 - data
                 additionalProperties: false
         '400':
-          description: 'Possible error keys: common.invalidPathParam, common.invalidBodyParams, common.missingBodyParams,
+          description: Invalid request.
             iam.user.identifierInvalidCode, iam.user.identifierRequired, iam.user.identifierUnchanged.'
           content:
             application/json:
@@ -63928,7 +64091,6 @@ paths:
                     - common.invalidBodyParams
                     - common.missingBodyParams
                     - iam.user.identifierInvalidCode
-                    - iam.user.identifierRequired
                     - iam.user.identifierUnchanged
                   error:
                     type: string
@@ -63939,8 +64101,44 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body fails field, format, or cross-field validation.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body fails field, format, or cross-field validation.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
+                iam_user_identifierInvalidCode:
+                  summary: iam.user.identifierInvalidCode
+                  description: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierInvalidCode
+                    error: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                iam_user_identifierUnchanged:
+                  summary: iam.user.identifierUnchanged
+                  description: The replacement destination is already the current identifier.
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnchanged
+                    error: The replacement destination is already the current identifier.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -63964,8 +64162,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -63987,8 +64193,30 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, required permission, or self/target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          description: 'Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -64009,8 +64237,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_notFound:
+                  summary: iam.user.notFound
+                  description: The target user does not exist; identifier operations also require an active user.
+                  value:
+                    success: false
+                    errorKey: iam.user.notFound
+                    error: The target user does not exist; identifier operations also require an active user.
         '409':
-          description: 'Possible error keys: iam.user.identifierConflict, iam.user.identifierUnavailable.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -64032,8 +64268,23 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_identifierConflict:
+                  summary: iam.user.identifierConflict
+                  description: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierConflict
+                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                iam_user_identifierUnavailable:
+                  summary: iam.user.identifierUnavailable
+                  description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnavailable
+                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
         '429':
-          description: 'Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -64054,8 +64305,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
         '503':
-          description: 'Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -64076,6 +64335,14 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -64086,24 +64353,23 @@ paths:
       - iam-user
       summary: Verify and complete identifier change
       operationId: verifyIdentifierChange
-      description: Prove the new destination using the exact changeId and canonical value. Recheck user, session,
-        IAM, revision, destination uniqueness, and staff credential state. Atomically change only the bound identifier,
-        increment revision, revoke all refresh sessions, and insert a security audit. Clear refresh cookie; client
-        returns to normal login. No replacement session is issued. Existing access JWTs remain valid until expiry.
-        Identifier-backed notification contacts resolve the new value; direct and public contacts do not change.
+      description: "Completes the matching changeId using the proposed value and destination OTP. Success changes only that identifier, increments identifierRevision, revokes all refresh sessions, and clears the refresh cookie. Sign in again; no replacement session is issued."
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/iam-user/src/router.ts
+      x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: changeId
         in: path
         required: true
@@ -64166,7 +64432,7 @@ paths:
               schema:
                 type: string
         '400':
-          description: 'Possible error keys: common.invalidPathParam, common.invalidBodyParams, common.missingBodyParams,
+          description: Invalid request.
             iam.user.identifierInvalidCode, iam.user.identifierRequired, iam.user.identifierUnchanged.'
           content:
             application/json:
@@ -64182,7 +64448,6 @@ paths:
                     - common.invalidBodyParams
                     - common.missingBodyParams
                     - iam.user.identifierInvalidCode
-                    - iam.user.identifierRequired
                     - iam.user.identifierUnchanged
                   error:
                     type: string
@@ -64193,8 +64458,44 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body fails field, format, or cross-field validation.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body fails field, format, or cross-field validation.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
+                iam_user_identifierInvalidCode:
+                  summary: iam.user.identifierInvalidCode
+                  description: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierInvalidCode
+                    error: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                iam_user_identifierUnchanged:
+                  summary: iam.user.identifierUnchanged
+                  description: The replacement destination is already the current identifier.
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnchanged
+                    error: The replacement destination is already the current identifier.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -64218,8 +64519,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -64241,8 +64550,30 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, required permission, or self/target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          description: 'Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -64263,8 +64594,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_notFound:
+                  summary: iam.user.notFound
+                  description: The target user does not exist; identifier operations also require an active user.
+                  value:
+                    success: false
+                    errorKey: iam.user.notFound
+                    error: The target user does not exist; identifier operations also require an active user.
         '409':
-          description: 'Possible error keys: iam.user.identifierConflict, iam.user.identifierUnavailable.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -64286,8 +64625,23 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_identifierConflict:
+                  summary: iam.user.identifierConflict
+                  description: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierConflict
+                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                iam_user_identifierUnavailable:
+                  summary: iam.user.identifierUnavailable
+                  description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnavailable
+                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
         '429':
-          description: 'Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -64308,8 +64662,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
         '503':
-          description: 'Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -64330,6 +64692,14 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -64340,23 +64710,23 @@ paths:
       - iam-user
       summary: Remove one login identifier
       operationId: removeUserIdentifier
-      description: Fresh current-factor proof must authorize this exact remove action and revision. Personal/internal
-        accounts must retain a verified identifier. Organization staff must retain email for password login; their
-        phone can be removed. Atomically remove, increment revision, revoke all refresh sessions, and audit. Clear
-        refresh cookie and return to normal login. Self-only; no administrator or agreement bypass.
+      description: "Removes one identifier using fresh proof bound to that channel and revision. Personal/internal accounts must retain a verified identifier; organization staff must retain email. Success increments identifierRevision and revokes all refresh sessions."
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/iam-user/src/router.ts
+      x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: channel
         in: path
         required: true
@@ -64424,7 +64794,7 @@ paths:
               schema:
                 type: string
         '400':
-          description: 'Possible error keys: common.invalidPathParam, common.invalidBodyParams, common.missingBodyParams,
+          description: Invalid request.
             iam.user.identifierInvalidCode, iam.user.identifierRequired, iam.user.identifierUnchanged.'
           content:
             application/json:
@@ -64441,7 +64811,6 @@ paths:
                     - common.missingBodyParams
                     - iam.user.identifierInvalidCode
                     - iam.user.identifierRequired
-                    - iam.user.identifierUnchanged
                   error:
                     type: string
                   requestId:
@@ -64451,8 +64820,44 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body fails field, format, or cross-field validation.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body fails field, format, or cross-field validation.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
+                iam_user_identifierInvalidCode:
+                  summary: iam.user.identifierInvalidCode
+                  description: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierInvalidCode
+                    error: 'Proof is invalid, expired, consumed, mismatched, or tied to a missing live refresh session.'
+                iam_user_identifierRequired:
+                  summary: iam.user.identifierRequired
+                  description: Removal would violate the required remaining identifier rule.
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierRequired
+                    error: Removal would violate the required remaining identifier rule.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -64476,8 +64881,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -64499,8 +64912,30 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, required permission, or self/target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: 'The acting context, required permission, or self/target reach check denies this request.'
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change the staff password before using this operation.
         '404':
-          description: 'Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -64521,8 +64956,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_notFound:
+                  summary: iam.user.notFound
+                  description: The target user does not exist; identifier operations also require an active user.
+                  value:
+                    success: false
+                    errorKey: iam.user.notFound
+                    error: The target user does not exist; identifier operations also require an active user.
         '409':
-          description: 'Possible error keys: iam.user.identifierConflict, iam.user.identifierUnavailable.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -64544,8 +64987,23 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_identifierConflict:
+                  summary: iam.user.identifierConflict
+                  description: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierConflict
+                    error: 'The revision is missing, stale, or exhausted, or add/replace/remove does not match current identifier state.'
+                iam_user_identifierUnavailable:
+                  summary: iam.user.identifierUnavailable
+                  description: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
+                  value:
+                    success: false
+                    errorKey: iam.user.identifierUnavailable
+                    error: 'The destination is already held by another live account, or a uniqueness check rejects the write.'
         '429':
-          description: 'Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -64566,8 +65024,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
         '503':
-          description: 'Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -64588,6 +65054,14 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: OTP delivery or SMS verification is unavailable; no identifier change is completed.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: OTP delivery or SMS verification is unavailable; no identifier change is completed.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -64598,9 +65072,7 @@ paths:
       - iam-user
       summary: Create Identifier Challenge
       operationId: R019
-      description: Sends a verification code to the caller's own current email or phone so they can prove it. The
-        destination must match the identifier on the account; an already verified identifier returns 200 without
-        sending a code.
+      description: "Sends a code to exactly one current email or phone belonging to the caller. The account must be active. Already-verified identifiers return 200 without sending; a sent code returns 202."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -64659,7 +65131,7 @@ paths:
                     - channel
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -64690,24 +65162,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -64736,12 +65211,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -64771,12 +65247,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.identifierNotFound, iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -64806,18 +65290,20 @@ paths:
               examples:
                 iam_user_identifierNotFound:
                   summary: iam.user.identifierNotFound
+                  description: "The supplied destination is not the current identifier on this account."
                   value:
                     success: false
                     errorKey: iam.user.identifierNotFound
                     error: Identifier not found
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -64846,12 +65332,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '503':
-          description: 'HTTP 503. Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -64880,6 +65367,7 @@ paths:
               examples:
                 common_serviceUnavailable:
                   summary: common.serviceUnavailable
+                  description: "The required media or verification-delivery service is unavailable."
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
@@ -64888,6 +65376,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Self-only, with an active account; broader permissions do not bypass this boundary."
       x-permission-keys:
       - iam.user.identifier_verify
       requestBody:
@@ -64907,19 +65396,21 @@ paths:
               $ref: '#/components/schemas/iam_user_src_zodSchema_identifierChallengeBodySchema_ts_createIdentifierChallengeBodySchema'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChallengeBodySchema.ts#createIdentifierChallengeBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /users/{userId}/identifiers/challenges/verify:
     post:
       tags:
       - iam-user
       summary: Verify Identifier Challenge
       operationId: R020
-      description: Verifies the 6-digit code for the caller's own email or phone and marks that identifier verified.
-        A wrong or expired code returns 400.
+      description: "Verifies exactly one current email or phone using a six-digit code and increments identifierRevision. An already-verified identifier succeeds without checking the code."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -64953,7 +65444,7 @@ paths:
                     - channel
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams,
+          description: Invalid request.
             iam.user.identifierInvalidCode.'
           content:
             application/json:
@@ -64986,30 +65477,34 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 iam_user_identifierInvalidCode:
                   summary: iam.user.identifierInvalidCode
+                  description: "The destination or OTP is wrong, expired, consumed, or changed during verification."
                   value:
                     success: false
                     errorKey: iam.user.identifierInvalidCode
                     error: Invalid verification code
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -65038,12 +65533,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -65073,12 +65569,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -65107,12 +65611,13 @@ paths:
               examples:
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -65141,12 +65646,13 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
         '503':
-          description: 'HTTP 503. Possible error keys: common.serviceUnavailable.'
+          description: Service unavailable.
           content:
             application/json:
               schema:
@@ -65175,6 +65681,7 @@ paths:
               examples:
                 common_serviceUnavailable:
                   summary: common.serviceUnavailable
+                  description: "The required media or verification-delivery service is unavailable."
                   value:
                     success: false
                     errorKey: common.serviceUnavailable
@@ -65183,6 +65690,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. Self-only, with an active account; broader permissions do not bypass this boundary."
       x-permission-keys:
       - iam.user.identifier_verify
       requestBody:
@@ -65204,11 +65712,14 @@ paths:
               $ref: '#/components/schemas/iam_user_src_zodSchema_identifierChallengeBodySchema_ts_verifyIdentifierChallengeBodySchema'
       x-request-schema-source: functions/iam-user/src/zodSchema/identifierChallengeBodySchema.ts#verifyIdentifierChallengeBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /users/{userId}/access:
     get:
       tags:
@@ -65668,9 +66179,7 @@ paths:
       - iam-user
       summary: Close User
       operationId: R022
-      description: Closes a user account and revokes all of its sessions. Users may close their own account; internal
-        callers may close any account. Closing is final, and the last active administrator of an organization cannot
-        be closed.
+      description: "Closes an account, revokes refresh sessions, and disables personal-owned devices. Omit the body or send {}. Repeating close succeeds. Closing an active organization staff account is blocked if it leaves an active organization without another effective administrator."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -65707,7 +66216,7 @@ paths:
                     - status
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -65724,7 +66233,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -65738,24 +66246,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -65784,12 +66288,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -65819,12 +66324,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -65853,12 +66366,13 @@ paths:
               examples:
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.user.closed, iam.user.lastOrganizationAdministrator.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -65873,7 +66387,6 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - iam.user.closed
                     - iam.user.lastOrganizationAdministrator
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -65886,20 +66399,15 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                iam_user_closed:
-                  summary: iam.user.closed
-                  value:
-                    success: false
-                    errorKey: iam.user.closed
-                    error: Closed accounts cannot be changed
                 iam_user_lastOrganizationAdministrator:
                   summary: iam.user.lastOrganizationAdministrator
+                  description: "Closing this user would leave an active organization without another effective administrator."
                   value:
                     success: false
                     errorKey: iam.user.lastOrganizationAdministrator
                     error: Assign another active organization administrator before closing this account
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -65928,6 +66436,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -65936,15 +66445,27 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any user; the scoped key reaches only the authenticated user."
       x-permission-keys:
       - iam.user.close_any
       - iam.user.close
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
   /users/{userId}/commerce/checkouts/drafts:
     post:
       tags:
@@ -68122,16 +68643,12 @@ paths:
       - iam-user
       summary: Change own organization password
       operationId: R023
-      description: Organization-staff self only. Requires current password, a live password session, organization
-        acting context, and the exact IAM key within the organization ceiling. No email OTP or verified email is required.
-        Initial-password sessions may call this route while normal protected operations return 403 common.passwordChangeRequired.
-        Success atomically replaces the hash, clears mustChangePassword and failure state, revokes every refresh session,
-        and inserts shared security audit evidence. Existing organization access tokens then fail the live-session
-        gate; sign in again. No administrator reset, personal, or internal password changes.
+      description: "Changes the caller organization-staff password using currentPassword and a different newPassword. Initial-password sessions may call this endpoint. Success clears the refresh cookie and revokes all refresh sessions; sign in again."
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/iam-user/src/router.ts
+      x-permission-rule: "Requires the listed permission key. Organization-staff self only, in organization acting context with a live password session. The initial-password restriction is waived only for this key."
       x-permission-keys:
       - iam.password_credential.change
       parameters:
@@ -68140,7 +68657,7 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: X-Acting-Context
         in: header
         required: true
@@ -68159,7 +68676,7 @@ paths:
           application/json:
             example:
               currentPassword: ExamplePass123!
-              newPassword: ExamplePass123!
+              newPassword: DifferentPass456!
             schema:
               type: object
               properties:
@@ -68218,7 +68735,7 @@ paths:
                 - data
                 additionalProperties: false
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidBodyParams, common.missingBodyParams,
+          description: Invalid request.
             iam.user.passwordInvalid, iam.user.passwordUnchanged.'
           content:
             application/json:
@@ -68247,8 +68764,44 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: A path ID or channel is invalid; userId is a 24-character hexadecimal document ID.
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body fails field, format, or cross-field validation.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: 'The body fails field, format, or cross-field validation.'
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: A nonempty JSON body is required.
+                iam_user_passwordInvalid:
+                  summary: iam.user.passwordInvalid
+                  description: 'The current password is wrong, or its credential is missing or unusable.'
+                  value:
+                    success: false
+                    errorKey: iam.user.passwordInvalid
+                    error: 'The current password is wrong, or its credential is missing or unusable.'
+                iam_user_passwordUnchanged:
+                  summary: iam.user.passwordUnchanged
+                  description: The new password matches the current password.
+                  value:
+                    success: false
+                    errorKey: iam.user.passwordUnchanged
+                    error: The new password matches the current password.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -68272,8 +68825,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -68297,8 +68858,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, required permission, or self/target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: 'The acting context, required permission, or self/target reach check denies this request.'
         '409':
-          description: 'HTTP 409. Possible error keys: iam.user.passwordConflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -68322,8 +68891,16 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                iam_user_passwordConflict:
+                  summary: iam.user.passwordConflict
+                  description: The credential changed during the update; sign in or read the current state before retrying.
+                  value:
+                    success: false
+                    errorKey: iam.user.passwordConflict
+                    error: The credential changed during the update; sign in or read the current state before retrying.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -68347,6 +68924,14 @@ paths:
                 - errorKey
                 - error
                 additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-action IP or identifier limit was exceeded; retry after the limit resets.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: The per-action IP or identifier limit was exceeded; retry after the limit resets.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -68357,9 +68942,7 @@ paths:
       - iam-user
       summary: Revoke User Sessions
       operationId: R024
-      description: 'Ends refresh sessions for a user. `scope: session` ends the caller''s current session; `scope:
-        all` ends every session of the target user. Only the user themselves may end their current session; internal
-        callers may end all sessions of another user.'
+      description: "Revokes refresh sessions. scope=session uses the caller session ID and is self-only; scope=all revokes every refresh session of the target. No replacement session is issued."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -68396,7 +68979,7 @@ paths:
                     - generationsRevoked
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -68427,24 +69010,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: "A nonempty JSON body is required."
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -68473,12 +69059,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -68508,12 +69095,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -68542,12 +69137,13 @@ paths:
               examples:
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -68576,6 +69172,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -68584,6 +69181,7 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "IAM selects the first held key in the listed order. The _any key reaches any user; the scoped key reaches only the authenticated user. scope=session remains self-only even with the _any key."
       x-permission-keys:
       - iam.user.session_revoke_any
       - iam.user.session_revoke
@@ -68597,11 +69195,14 @@ paths:
               $ref: '#/components/schemas/iam_user_src_zodSchema_revokeUserSessionsBodySchema_ts_revokeUserSessionsBodySchema'
       x-request-schema-source: functions/iam-user/src/zodSchema/revokeUserSessionsBodySchema.ts#revokeUserSessionsBodySchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /users/{userId}/subscriptions:
     get:
       tags:
@@ -71191,8 +71792,7 @@ paths:
       - iam-user
       summary: Suspend User
       operationId: R021
-      description: Internal operation that suspends a user account and revokes all of its sessions. Closed accounts
-        return 409, and the last active administrator of an organization cannot be suspended.
+      description: "Suspends another user and revokes refresh sessions. Personal-owned devices are disabled. Omit the body or send {}. Closed accounts cannot be suspended; self-suspension is forbidden."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -71229,7 +71829,7 @@ paths:
                     - status
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -71246,7 +71846,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidPathParam
-                    - common.missingBodyParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -71260,24 +71859,20 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: "The body fails field, format, or cross-field validation."
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: "A path ID or channel is invalid; userId is a 24-character hexadecimal document ID."
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
-                common_missingBodyParams:
-                  summary: common.missingBodyParams
-                  value:
-                    success: false
-                    errorKey: common.missingBodyParams
-                    error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -71306,12 +71901,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: "Authentication is missing or invalid, or the selected staff context requires a live password session."
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -71341,12 +71937,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: "The acting context, required permission, or self/target reach check denies this request."
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: "Change the staff password before using this operation."
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -71375,12 +71979,13 @@ paths:
               examples:
                 iam_user_notFound:
                   summary: iam.user.notFound
+                  description: "The target user does not exist; identifier operations also require an active user."
                   value:
                     success: false
                     errorKey: iam.user.notFound
                     error: User not found
         '409':
-          description: 'HTTP 409. Possible error keys: iam.user.closed, iam.user.lastOrganizationAdministrator.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -71396,7 +72001,6 @@ paths:
                     type: string
                     enum:
                     - iam.user.closed
-                    - iam.user.lastOrganizationAdministrator
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -71410,18 +72014,13 @@ paths:
               examples:
                 iam_user_closed:
                   summary: iam.user.closed
+                  description: "The user is closed and cannot be updated or suspended."
                   value:
                     success: false
                     errorKey: iam.user.closed
                     error: Closed accounts cannot be changed
-                iam_user_lastOrganizationAdministrator:
-                  summary: iam.user.lastOrganizationAdministrator
-                  value:
-                    success: false
-                    errorKey: iam.user.lastOrganizationAdministrator
-                    error: Assign another active organization administrator before closing this account
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -71450,6 +72049,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: "The per-action IP or identifier limit was exceeded; retry after the limit resets."
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -71458,14 +72058,26 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: "Requires the listed permission key. The target must differ from the authenticated user."
       x-permission-keys:
       - iam.user.suspend_any
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
   /users/{userId}/notifications/preferences:
     get:
       tags:
@@ -78435,6 +79047,15 @@ components:
       - action
       - channel
       - expectedIdentifierRevision
+      allOf:
+      - if:
+          properties:
+            action: {const: remove}
+        then:
+          not:
+            required: [value]
+        else:
+          required: [value]
       additionalProperties: false
     IdentifierCurrentProof:
       oneOf:
@@ -78493,6 +79114,11 @@ components:
       required:
       - intent
       - currentProof
+      allOf:
+      - properties:
+          intent:
+            properties:
+              action: {enum: [add, replace]}
       additionalProperties: false
       description: Only add/replace actions are accepted. Pending request does not modify the stored identifier.
     VerifyIdentifierChange:
@@ -80985,9 +81611,11 @@ components:
       properties:
         profile:
           type: object
+          minProperties: 1
           properties:
             name:
               type: object
+              minProperties: 1
               properties:
                 given:
                   anyOf:
@@ -81008,6 +81636,7 @@ components:
             birthDate:
               anyOf:
               - type: string
+                format: date
               - type: 'null'
             gender:
               anyOf:
@@ -81022,6 +81651,7 @@ components:
                 maxLength: 120
               - type: 'null'
             publicContacts:
+              uniqueItems: true
               maxItems: 5
               type: array
               items:
@@ -81069,6 +81699,9 @@ components:
         phone:
           type: string
           pattern: ^\+[1-9]\d{1,14}$
+      oneOf:
+      - required: [email]
+      - required: [phone]
       additionalProperties: false
     iam_user_src_zodSchema_identifierChallengeBodySchema_ts_verifyIdentifierChallengeBodySchema:
       type: object
@@ -81086,6 +81719,9 @@ components:
           pattern: ^\d{6}$
       required:
       - code
+      oneOf:
+      - required: [email]
+      - required: [phone]
       additionalProperties: false
     iam_user_src_zodSchema_revokeUserSessionsBodySchema_ts_revokeUserSessionsBodySchema:
       type: object
@@ -81839,12 +82475,14 @@ components:
             format: binary
     UserUpdateMultipart:
       type: object
+      additionalProperties: false
       required:
       - avatar
       properties:
         payload:
           type: string
-          description: JSON encoded partial updateUserBodySchema payload; omit or use an empty object for avatar-only updates.
+          maxLength: 4096
+          description: JSON encoded partial updateUserBodySchema payload; omit or use {} for avatar-only updates. Do not include avatarAssetId:null with an upload.
         avatar:
           type: string
           format: binary
@@ -82986,12 +83624,6 @@ components:
         status: *id081
         sortBy: *id082
         sortOrder: *id083
-      required:
-      - page
-      - limit
-      - search
-      - sortBy
-      - sortOrder
       additionalProperties: false
     iam_organization_src_zodSchema_organizationSchemas_ts_listOrganizationsQuerySchema:
       type: object
