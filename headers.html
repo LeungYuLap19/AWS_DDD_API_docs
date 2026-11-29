@@ -20,12 +20,12 @@
       </nav>
     </header>
     <nav class="section-bar" aria-label="Documentation">
-      <a class="section-tab active" href="./headers.html" aria-current="page">Request headers</a>
       <a class="section-tab" href="./">API Reference</a>
+      <a class="section-tab active" href="./headers.html" aria-current="page">Request Headers</a>
     </nav>
     <main class="header-guide-main">
       <span class="eyebrow">Integration guide</span>
-      <h1>Request headers</h1>
+      <h1>Request Headers</h1>
       <p class="header-guide-lede">Use the headers listed for each endpoint. <code>X-</code> is a naming convention. Each endpoint defines which headers it accepts and how it validates them.</p>
       <div class="header-guide-callout">Check each endpoint's <strong>Security</strong>, header parameters, and <strong>Permission keys</strong> separately. Credentials, context selectors, permission keys, and signatures are different checks. Do not send a header just because another endpoint uses it.</div>
       <p>OpenAPI fields such as <code>x-permission-keys</code>, <code>x-permission-rule</code> and <code>x-source-router</code> describe the API. They are not HTTP headers; do not send them.</p>
