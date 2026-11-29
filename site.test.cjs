@@ -162,7 +162,7 @@ test('audited domains document every declared error and permission rule', () => 
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
-    'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6,
+    'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
   };
   const counts = Object.fromEntries(Object.keys(expectedCounts).map(tag => [tag, 0]));
   for (const methods of Object.values(spec.paths)) {
@@ -379,4 +379,22 @@ test('signed device routes document the conditional camera agreement separately'
   }
   assert.deepEqual(spec.paths['/devices/heartbeat'].post['x-permission-keys'], []);
   assert.match(spec.paths['/devices/upload/policy'].get.description, /configured maximum/);
+});
+
+test('pet profile documents composed permissions and public read projection', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const list = spec.paths['/pets'].get;
+  assert.deepEqual(list['x-permission-keys'], [
+    'pet.profile.list_all', 'pet.profile.list_any', 'pet.profile.list',
+    'pet.external_identifier.list_any', 'pet.external_identifier.list',
+    'pet.deworm_record.list_any', 'pet.deworm_record.list',
+    'pet.organization_status.read_any', 'pet.organization_status.read',
+  ]);
+  const profile = spec.paths['/pets/{petId}'].get.responses['200'].content['application/json'].schema.properties.data.properties.pet;
+  assert.deepEqual(profile.oneOf[1].required, ['petId', 'name', 'species', 'breed', 'sex', 'lifeStateKey']);
+  for (const resource of ['pedigree', 'source']) {
+    const put = spec.paths['/pets/{petId}/' + resource].put;
+    assert.deepEqual(put['x-permission-keys'], ['create_any', 'create', 'update_any', 'update'].map(action => 'pet.' + resource + '.' + action));
+    assert.match(put['x-permission-rule'], /Replacing an existing record also requires/);
+  }
 });
