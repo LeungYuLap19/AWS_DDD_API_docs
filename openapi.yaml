@@ -78342,7 +78342,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.paymentConfirmationPending
-                    error: payments.errors.paymentConfirmationPending
+                    error: 'Payment confirmation is pending. Retry the same request.'
                 payments_errors_recurringAlreadyConfigured:
                   summary: payments.errors.recurringAlreadyConfigured
                   description: The recurring attempt has succeeded or already has an active schedule.
@@ -78586,7 +78586,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.paymentConfirmationPending
-                    error: payments.errors.paymentConfirmationPending
+                    error: 'Payment confirmation is pending. Retry the same request.'
                 common_internalError:
                   summary: common.internalError
                   description: An internal or upstream failure prevented completion.
