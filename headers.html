@@ -29,6 +29,7 @@
       <h1>Request headers</h1>
       <p class="header-guide-lede">Use the exact headers listed for an endpoint. An <code>X-</code> prefix is only part of a header name; it does not make a value trusted, grant permissions, or mean every route accepts it.</p>
       <div class="header-guide-callout">Check each endpoint's <strong>Security</strong>, header parameters, and <strong>Permission keys</strong> separately. Credentials, context selectors, permission keys, and signatures are different checks. Do not send a header just because another endpoint uses it.</div>
+      <p>OpenAPI fields such as <code>x-permission-keys</code>, <code>x-permission-rule</code> and <code>x-source-router</code> describe the API. They are not HTTP headers; do not send them.</p>
 
       <section class="header-guide-section">
         <h2>Credentials</h2>

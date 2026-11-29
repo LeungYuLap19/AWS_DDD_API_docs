@@ -157,9 +157,9 @@ test('response examples render per-error explanations as escaped text', () => {
   assert.doesNotMatch(rendered, /<script>/);
 });
 
-test('audited IAM domains document every declared error and permission rule', () => {
+test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited IAM domains document every declared error and permission rule', ()
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -273,4 +273,26 @@ test('catalog separates public lookup from protected shop management', () => {
   assert.notEqual(verify.requestBody.content['application/json'].example.shopCode, '');
   const product = spec.components.schemas.commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema;
   assert.equal(product.anyOf.length, 4);
+});
+
+test('physical orders document token boundaries, pagination and refund constraints', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const draft = spec.paths['/commerce/checkouts/drafts'].post;
+  assert.deepEqual(draft['x-permission-keys'], []);
+  assert.equal(draft.responses['401'], undefined);
+  assert.deepEqual(draft.responses['403'].content['application/json'].schema.properties.errorKey.enum, ['orders.errors.checkoutAccessDenied']);
+  assert.deepEqual(draft.responses['404'].content['application/json'].schema.properties.errorKey.enum, ['orders.errors.quoteNotFound']);
+  assert.match(draft.description, /issued by the quote endpoint/);
+  const list = spec.paths['/commerce/orders'].get;
+  assert.match(list['x-permission-rule'], /With userId, that key is excluded/);
+  assert.deepEqual(list.parameters.find((parameter) => parameter.name === 'page').schema, { type: 'integer', minimum: 1, maximum: 10000, default: 1 });
+  assert.deepEqual(list.parameters.find((parameter) => parameter.name === 'limit').schema, { type: 'integer', minimum: 1, maximum: 100, default: 30 });
+  const payment = spec.paths['/commerce/orders/{orderId}/payments'].post;
+  assert.deepEqual(payment['x-permission-keys'], []);
+  assert.ok(payment.responses['403'].content['application/json'].schema.properties.errorKey.enum.includes('payments.errors.returnUrlNotAllowed'));
+  assert.ok(payment.responses['409'].content['application/json'].schema.properties.errorKey.enum.includes('payments.errors.idempotencyConflict'));
+  const refund = spec.components.schemas.commerce_orders_src_zodSchema_orderCommandContractSchema_ts_approveOrderRefundSchema;
+  assert.deepEqual(refund.properties.amount.not, { const: '0.00' });
+  assert.deepEqual(refund.anyOf, [{ not: { required: ['amount'] } }, { required: ['reason'] }]);
+  assert.match(readFileSync('headers.html', 'utf8'), /They are not HTTP headers/);
 });

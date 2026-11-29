@@ -6273,20 +6273,12 @@ paths:
       - commerce-orders
       summary: Create Guest Draft
       operationId: R182
-      description: 'Creates a guest checkout draft from a quote and returns the checkout token used on the guest checkout
-        and order routes (`x-checkout-token`). Preview-deployed; atomically copy quote-owned
-        itemCustomizations into the order. Do not submit asset IDs or itemCustomizations in the JSON body; attachments
-        cannot be replaced or cleared. After payment, guest confirmation emails wait for issued PTags
-        and include their codes, short links and QR images, as authenticated purchase emails do.
-        For Hong Kong pickup, send shipping.address, shipping.country=HK, and shipping.pickup with netCode and locationName
-        from the public pickup lookup. The draft saves the selection without calling SF.
-        Choose the payment method in the UI and collect customer, billing and shipping details before creating this draft.
-        Do not send requestedNetwork to this endpoint; send it later to POST /commerce/orders/{orderId}/payments.
-        For CreditCard, save non-empty customer.billingAddress.address, state, country and postalCode in this request.
-        Other payment methods do not require state or postalCode. Draft validation permits those two fields to be omitted,
-        but a later CreditCard payment will return HTTP 422 orders.errors.creditCardBillingIncomplete if either is absent.
-        The payment endpoint reads the saved billing details and cannot add or edit them; replaying this draft does not
-        update them. Switching to CreditCard after draft creation only works when the saved billing details are complete.'
+      description: >-
+        Creates a guest order from a quote using the matching x-checkout-token issued by the quote endpoint. Copies
+        quote-owned printing photos; do not submit asset IDs. Checkout access lasts 30 minutes. Replays return the
+        existing order without changing billing or shipping. For HK pickup, save shipping.pickup.netCode and
+        locationName from the lookup; no SF validation runs here. Collect complete billing before drafting for
+        CreditCard; see the billingAddress fields.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -6311,7 +6303,7 @@ paths:
                     $ref: '#/components/schemas/Response_checkoutDraftSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -6342,58 +6334,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
-        '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.unauthorized
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_unauthorized:
-                  summary: common.unauthorized
-                  value:
-                    success: false
-                    errorKey: common.unauthorized
-                    error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, orders.errors.checkoutAccessDenied.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -6408,7 +6369,6 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - common.forbidden
                     - orders.errors.checkoutAccessDenied
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -6421,20 +6381,15 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                common_forbidden:
-                  summary: common.forbidden
-                  value:
-                    success: false
-                    errorKey: common.forbidden
-                    error: Forbidden
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
                     error: This checkout link is invalid or no longer available.
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound, orders.errors.quoteNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -6449,7 +6404,6 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - common.notFound
                     - orders.errors.quoteNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -6462,20 +6416,15 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                common_notFound:
-                  summary: common.notFound
-                  value:
-                    success: false
-                    errorKey: common.notFound
-                    error: The requested resource was not found
                 orders_errors_quoteNotFound:
                   summary: orders.errors.quoteNotFound
+                  description: No quote matches the supplied quoteId and checkout token.
                   value:
                     success: false
                     errorKey: orders.errors.quoteNotFound
                     error: Checkout quote not found.
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict, orders.errors.quoteConsumed, orders.errors.quoteExpired.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -6490,7 +6439,6 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - common.conflict
                     - orders.errors.quoteConsumed
                     - orders.errors.quoteExpired
                     description: Stable key for frontend handling; error text is localized.
@@ -6504,26 +6452,22 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                common_conflict:
-                  summary: common.conflict
-                  value:
-                    success: false
-                    errorKey: common.conflict
-                    error: Conflict
                 orders_errors_quoteConsumed:
                   summary: orders.errors.quoteConsumed
+                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
                   value:
                     success: false
                     errorKey: orders.errors.quoteConsumed
                     error: The checkout quote has already been used.
                 orders_errors_quoteExpired:
                   summary: orders.errors.quoteExpired
+                  description: The quote has expired or no longer contains usable selections.
                   value:
                     success: false
                     errorKey: orders.errors.quoteExpired
                     error: The checkout quote has expired.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -6552,6 +6496,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -6606,6 +6551,7 @@ paths:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
       x-printing-photo-implementation-status: deployed
+      x-permission-keys: []
   /commerce/checkouts/quotes:
     post:
       tags:
@@ -6613,12 +6559,11 @@ paths:
       summary: '[PUBLIC] Create Checkout Quote'
       operationId: R183
       x-public: true
-      description: 'Prices a cart on the server and returns a short-lived quote token. Checkout drafts must present
-        this token, so clients cannot set prices. The server calculates the quote and returns the checkout token needed
-        for draft, detail, payment, and cancellation. Delivery is charged once per quote at HKD 50.00 in production
-        and HKD 0.10 in development/previews. Use returned pricing; existing quote and order snapshots keep their original
-        amounts. Preview-deployed; units[] returns explicit unitIndex/itemIndex/quantityIndex mapping
-        for write-once printing-photo uploads; no client-supplied unit identity.'
+      description: >-
+        Calculates prices for 1-20 PTag or PTag Air selections and returns a quote valid for 15 minutes, its
+        checkout token, and explicit units for photo upload. An optional shopCode sets the per-unit price for either
+        family; promotionCode is unsupported. One configured delivery fee applies to the whole quote, independent of
+        destination. Use returned pricing, not client calculations. No query parameters are accepted.
       security: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
@@ -6642,8 +6587,7 @@ paths:
                     $ref: '#/components/schemas/Response_checkoutQuoteSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams,
-            orders.errors.invalidProductSelection, orders.errors.invalidPromotionCode, orders.errors.invalidShopCode.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -6677,42 +6621,48 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 orders_errors_invalidProductSelection:
                   summary: orders.errors.invalidProductSelection
+                  description: 'The product, tier or options are unavailable, or the product is not PTag or PTag Air.'
                   value:
                     success: false
                     errorKey: orders.errors.invalidProductSelection
                     error: Invalid product or tier selection.
                 orders_errors_invalidPromotionCode:
                   summary: orders.errors.invalidPromotionCode
+                  description: Physical-order quotes do not accept promotionCode.
                   value:
                     success: false
                     errorKey: orders.errors.invalidPromotionCode
                     error: This promotion code is not supported by the refined checkout yet.
                 orders_errors_invalidShopCode:
                   summary: orders.errors.invalidShopCode
+                  description: No shop with this code has a usable fixed price.
                   value:
                     success: false
                     errorKey: orders.errors.invalidShopCode
                     error: Invalid shop code.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -6741,6 +6691,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -6761,19 +6712,18 @@ paths:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutQuoteRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutQuoteRequestSchema
       x-printing-photo-implementation-status: deployed
+      x-permission-keys: []
   /commerce/checkouts/quotes/{quoteId}/units/{unitIndex}/photo:
     post:
       tags:
       - commerce-orders
       summary: Attach immutable printing photo to checkout unit
       operationId: uploadCheckoutUnitPhoto
-      description: Preview-deployed 2026-11-24. Upload one multipart photo for an explicit
-        server-returned quote unit. Requires the matching x-checkout-token and an unexpired, unconsumed quote; no
-        JWT or API key. JPEG/PNG/GIF/WebP by file signature, at most 4 MiB per file and 4 MiB plus 64 KiB decoded
-        body. The first accepted photo is immutable. Identical active-quote retries return the same asset; replacement/removal
-        is forbidden. The server binds the verified asset to the quote and draft creation copies it atomically. No
-        asset ID is submitted to the draft. Quote upload and draft consumption use concurrency guards. Uploads do
-        not extend quote expiry or change pricing, payment gateway commands, callbacks or refunds.
+      description: >-
+        Uploads one photo for a unit returned by the quote. Requires the matching checkout token and an unexpired,
+        unconsumed quote. JPEG, PNG, GIF or WebP is detected by bytes; limits are 4 MiB per file and 4 MiB plus 64
+        KiB per decoded request. The first photo is immutable. Identical retries return 200; a new attachment
+        returns 201. Draft creation copies the attachment. No query parameters are accepted.
       x-implementation-status: deployed
       security:
       - checkoutToken: []
@@ -6847,7 +6797,7 @@ paths:
                   data:
                     $ref: '#/components/schemas/CheckoutUnitPhotoUploadResult'
         '400':
-          description: Invalid path/query/multipart/image.
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -6870,8 +6820,32 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: common.invalidPathParam
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: common.invalidQueryParams
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: common.invalidBodyParams
         '403':
-          description: Missing, invalid or foreign checkout capability; do not disclose the foreign quote.
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -6892,8 +6866,16 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+              examples:
+                orders_errors_checkoutAccessDenied:
+                  summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.checkoutAccessDenied
+                    error: orders.errors.checkoutAccessDenied
         '404':
-          description: Valid quote capability, but no such purchased unit.
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -6914,8 +6896,16 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: The unitIndex is not in this quote.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: common.notFound
         '409':
-          description: Photo already attached with different content, quote expired, or quote already consumed.
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -6938,8 +6928,30 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: 'The unit already has different photo bytes, or concurrent updates exhausted retries.'
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: common.conflict
+                orders_errors_quoteExpired:
+                  summary: orders.errors.quoteExpired
+                  description: The quote has expired or no longer contains usable selections.
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteExpired
+                    error: orders.errors.quoteExpired
+                orders_errors_quoteConsumed:
+                  summary: orders.errors.quoteConsumed
+                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteConsumed
+                    error: orders.errors.quoteConsumed
         '413':
-          description: File exceeds 4 MiB or decoded multipart body exceeds 4 MiB plus 64 KiB.
+          description: Request too large.
           content:
             application/json:
               schema:
@@ -6960,8 +6972,16 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+              examples:
+                common_requestBodyTooLarge:
+                  summary: common.requestBodyTooLarge
+                  description: 'The image exceeds 4 MiB, or the decoded multipart request exceeds 4 MiB plus 64 KiB.'
+                  value:
+                    success: false
+                    errorKey: common.requestBodyTooLarge
+                    error: common.requestBodyTooLarge
         '429':
-          description: Upload rate limit exceeded.
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -6982,6 +7002,14 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: common.rateLimited
         4XX:
           description: Gateway or other client error.
           content:
@@ -7022,16 +7050,17 @@ paths:
                   requestId:
                     type: string
                 additionalProperties: true
+      x-permission-keys: []
   /commerce/checkouts/{checkoutId}:
     get:
       tags:
       - commerce-orders
       summary: Read Checkout
       operationId: R184
-      description: 'Reads a checkout and its order. Requires the checkout token issued for this checkout, sent as `x-checkout-token`,
-        while it is still valid. Preview-deployed; units[] joins each purchased unit to its issued
-        PTag/QR and immutable printing photo. Photo URLs expire within 300 seconds and never after the checkout-access
-        deadline; reread while the capability remains valid.'
+      description: >-
+        Returns full order details using the matching, unexpired checkout token. Units include issued PTags, QR
+        links and immutable printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
+        access; reread to renew them. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -7055,7 +7084,7 @@ paths:
                     $ref: '#/components/schemas/OwnedOrderView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -7085,18 +7114,22 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '403':
-          description: 'HTTP 403. Possible error keys: orders.errors.checkoutAccessDenied.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -7125,12 +7158,13 @@ paths:
               examples:
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
                     error: This checkout link is invalid or no longer available.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -7159,6 +7193,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -7173,7 +7208,11 @@ paths:
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
       x-printing-photo-implementation-status: deployed
+      x-permission-keys: []
   /commerce/discount-codes:
     get:
       tags:
@@ -8727,9 +8766,10 @@ paths:
       - commerce-orders
       summary: List All Orders
       operationId: R185
-      description: Lists physical order summaries. Without a user target, the internal list requires `commerce.order.list_all`.
-        With `userId`, checks `commerce.order.list_any` or `commerce.order.list` plus existing user Reach. Status
-        filtering and pagination apply in both modes.
+      description: >-
+        Lists physical-order summaries within the permitted user scope or across all users. Supports status,
+        inclusive creation-time bounds and sorting. Without status, returns all order statuses. Unknown query
+        parameters are rejected.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -8948,7 +8988,7 @@ paths:
                         type: integer
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -8977,12 +9017,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -9011,12 +9052,15 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -9046,12 +9090,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: common.passwordChangeRequired
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -9080,6 +9132,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -9088,11 +9141,17 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: >-
+        Without userId, requires commerce.order.list_all. With userId, that key is excluded: requires
+        commerce.order.list_any for any user or commerce.order.list for the caller's own ID. IAM and Reach apply to
+        the selected scope.
       x-permission-keys:
       - commerce.order.list_all
       - commerce.order.list_any
       - commerce.order.list
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: createdAtFrom
         in: query
         required: false
@@ -9120,12 +9179,16 @@ paths:
         schema:
           type: integer
           minimum: 1
+          maximum: 10000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
           type: integer
           minimum: 1
+          maximum: 100
+          default: 30
       - name: status
         in: query
         required: false
@@ -9170,8 +9233,10 @@ paths:
       summary: '[PUBLIC] Read Public Order'
       operationId: R187
       x-public: true
-      description: Public read of an order by its order reference, with personal and payment details redacted. Public
-        order reference returns sanitized detail, without the private owner or payment projection.
+      description: >-
+        Returns public order status, items, pricing and timestamps by reference. Payment contains status only;
+        shipment contains provider, status and dates only. Excludes customer, address, internal order ID, payment
+        reference, tracking number and printing photos. No query parameters are accepted.
       security: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
@@ -9194,7 +9259,7 @@ paths:
                     $ref: '#/components/schemas/PublicOrderView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -9224,18 +9289,22 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '404':
-          description: 'HTTP 404. Possible error keys: orders.errors.orderNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -9264,12 +9333,15 @@ paths:
               examples:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes, the
+                    supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
                     error: Order not found.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -9298,6 +9370,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -9312,16 +9385,20 @@ paths:
         required: true
         schema:
           type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+      x-permission-keys: []
   /commerce/orders/{orderId}:
     get:
       tags:
       - commerce-orders
       summary: Read Order
       operationId: R188
-      description: 'Returns full details of one physical order. The ordering user may read it; internal callers may
-        read any order, including guest orders. Preview-deployed; units[] returns exact unit/product/PTag/QR/photo
-        rows. Printing photos are immutable; verified images use temporary signed URLs with expiresAt describing URL
-        validity only. No replacement or removal operation.'
+      description: >-
+        Returns full physical-order details within the caller's permitted scope, including issued PTags and
+        immutable printing photos. Verified images use signed URLs valid for at most 300 seconds; reread to renew
+        them. No query parameters are accepted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -9346,7 +9423,7 @@ paths:
                     $ref: '#/components/schemas/OwnedOrderView'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -9376,18 +9453,22 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -9416,12 +9497,15 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -9451,12 +9535,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: common.passwordChangeRequired
         '404':
-          description: 'HTTP 404. Possible error keys: orders.errors.orderNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -9485,12 +9577,15 @@ paths:
               examples:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes, the
+                    supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
                     error: Order not found.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -9519,6 +9614,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -9527,15 +9623,21 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: >-
+        Requires commerce.order.read_any for any physical order, including guest orders, or commerce.order.read for
+        an order owned by the caller. IAM and Reach apply.
       x-permission-keys:
       - commerce.order.read_any
       - commerce.order.read
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: orderId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       x-printing-photo-implementation-status: deployed
   /commerce/orders/{orderId}/cancel:
     post:
@@ -9543,9 +9645,10 @@ paths:
       - commerce-orders
       summary: Cancel Order
       operationId: R190
-      description: Cancels an unpaid order that has no active payment attempt. Requires the order's checkout token
-        in `x-checkout-token`. The checkout token must be supplied in x-checkout-token; cancellation is allowed
-        before payment begins.
+      description: >-
+        Cancels an awaiting-payment order with no payment attempt, or only a failed attempt. Requires matching,
+        unexpired checkout access. Repeating the same idempotencyKey and reason returns success; changing either
+        after cancellation returns 409. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -9570,8 +9673,7 @@ paths:
                     $ref: '#/components/schemas/Response_orderCommandDataSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -9603,30 +9705,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '403':
-          description: 'HTTP 403. Possible error keys: orders.errors.checkoutAccessDenied.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -9655,12 +9763,13 @@ paths:
               examples:
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
                     error: This checkout link is invalid or no longer available.
         '404':
-          description: 'HTTP 404. Possible error keys: orders.errors.orderNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -9689,13 +9798,13 @@ paths:
               examples:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
+                  description: No order matches the ID and a currently valid checkout token.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
                     error: Order not found.
         '409':
-          description: 'HTTP 409. Possible error keys: orders.errors.orderAlreadyCancelled, orders.errors.orderNotCancellable,
-            orders.errors.paymentAttemptActive.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -9726,24 +9835,29 @@ paths:
               examples:
                 orders_errors_orderAlreadyCancelled:
                   summary: orders.errors.orderAlreadyCancelled
+                  description: The order was cancelled with a different idempotencyKey or reason.
                   value:
                     success: false
                     errorKey: orders.errors.orderAlreadyCancelled
                     error: This order was already cancelled using another request.
                 orders_errors_orderNotCancellable:
                   summary: orders.errors.orderNotCancellable
+                  description: 'The order is not awaiting payment, or its state changed during cancellation.'
                   value:
                     success: false
                     errorKey: orders.errors.orderNotCancellable
                     error: This order can no longer be cancelled as an unpaid order.
                 orders_errors_paymentAttemptActive:
                   summary: orders.errors.paymentAttemptActive
+                  description: >-
+                    An active payment attempt prevents this action. A newly reserved attempt cannot be reopened during
+                    its first 30 seconds.
                   value:
                     success: false
                     errorKey: orders.errors.paymentAttemptActive
                     error: A payment attempt is already active for this order.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -9772,6 +9886,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -9796,30 +9911,62 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      x-permission-keys: []
   /commerce/orders/{orderId}/payments:
     post:
       tags:
       - commerce-orders
       summary: Create Order Payment
       operationId: R189
-      description: Starts payment for an order and returns the PA-SYS hosted payment action. Requires the order's
-        checkout token in `x-checkout-token`. The checkout token must be supplied in x-checkout-token; the request
-        body cannot replace it. Choose the payment method and collect its billing details before creating the guest
-        or signed-in draft. This endpoint accepts only requestedNetwork, returnContext and idempotencyKey; it cannot
-        add or edit customer or billing details. When requestedNetwork is CreditCard, the order's saved
-        customer.billingAddress must contain non-empty address, state, country and postalCode strings.
-        Missing, non-string or whitespace-only values return HTTP 422 orders.errors.creditCardBillingIncomplete
-        before reserving a payment attempt or invoking the payment service. This error does not identify individual fields.
-        Draft input requires address with 1-500 characters, state and country with exactly two ASCII letters,
-        and postalCode with 1-32 ASCII letters, digits, spaces or hyphens, starting with a letter or digit.
-        State and country are trimmed and uppercased. HK/HK/00000 and MO/MO/00000 pass these backend billing format
-        checks for country/state/postalCode, but do not establish PA-SYS or issuer acceptance. Full Chinese province
-        names do not satisfy the two-letter state format. Other payment methods do not trigger the CreditCard billing
-        completeness check. Draft creation alone therefore does not prove the saved details are complete for CreditCard.
+      description: >-
+        Returns a PA-SYS hosted form for the order using its matching checkout token. Submit the returned fields
+        unchanged to action using method. Only requestedNetwork, returnContext and idempotencyKey are accepted;
+        saved billing cannot be edited here. CreditCard requires nonempty saved address, state, country and
+        postalCode; missing values return 422 before reserving an attempt. Other networks skip that completeness
+        check. Retry unchanged terms with the same key; a failed attempt requires a new key. Active attempts block
+        different keys. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
+        '502':
+          description: Downstream failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.internalError
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: >-
+                    An internal or downstream failure prevented completion; do not assume a payment or refund can be
+                    safely repeated with a new key.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: common.internalError
         '201':
           description: Create Order Payment succeeded.
           content:
@@ -9840,8 +9987,7 @@ paths:
                     $ref: '#/components/schemas/Response_createOrderPaymentDataSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -9873,30 +10019,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '403':
-          description: 'HTTP 403. Possible error keys: orders.errors.checkoutAccessDenied.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -9912,6 +10064,7 @@ paths:
                     type: string
                     enum:
                     - orders.errors.checkoutAccessDenied
+                    - payments.errors.returnUrlNotAllowed
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9925,12 +10078,20 @@ paths:
               examples:
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
                     error: This checkout link is invalid or no longer available.
+                payments_errors_returnUrlNotAllowed:
+                  summary: payments.errors.returnUrlNotAllowed
+                  description: clientOrigin has no configured return URL. The new payment reservation is rolled back.
+                  value:
+                    success: false
+                    errorKey: payments.errors.returnUrlNotAllowed
+                    error: payments.errors.returnUrlNotAllowed
         '404':
-          description: 'HTTP 404. Possible error keys: orders.errors.orderNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -9946,6 +10107,7 @@ paths:
                     type: string
                     enum:
                     - orders.errors.orderNotFound
+                    - payments.errors.purchaseNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9959,13 +10121,22 @@ paths:
               examples:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes, the
+                    supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
                     error: Order not found.
+                payments_errors_purchaseNotFound:
+                  summary: payments.errors.purchaseNotFound
+                  description: The payment service cannot load a valid eligible purchase snapshot.
+                  value:
+                    success: false
+                    errorKey: payments.errors.purchaseNotFound
+                    error: payments.errors.purchaseNotFound
         '409':
-          description: 'HTTP 409. Possible error keys: orders.errors.checkoutExpired, orders.errors.orderNotPayable,
-            orders.errors.paymentAttemptActive, orders.errors.paymentAttemptStateIncomplete, orders.errors.paymentRetryRequiresNewKey.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -9985,6 +10156,12 @@ paths:
                     - orders.errors.paymentAttemptActive
                     - orders.errors.paymentAttemptStateIncomplete
                     - orders.errors.paymentRetryRequiresNewKey
+                    - payments.errors.purchaseMismatch
+                    - payments.errors.networkNotAllowed
+                    - payments.errors.paymentRetryRequiresNewKey
+                    - payments.errors.idempotencyConflict
+                    - payments.errors.recurringAlreadyConfigured
+                    - payments.errors.paymentConfirmationPending
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9998,40 +10175,85 @@ paths:
               examples:
                 orders_errors_checkoutExpired:
                   summary: orders.errors.checkoutExpired
+                  description: The order payment deadline passed; the order is marked expired if still awaiting payment.
                   value:
                     success: false
                     errorKey: orders.errors.checkoutExpired
                     error: The unpaid checkout has expired.
                 orders_errors_orderNotPayable:
                   summary: orders.errors.orderNotPayable
+                  description: The order is not awaiting payment or its payment already succeeded.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotPayable
                     error: This order is not available for payment.
                 orders_errors_paymentAttemptActive:
                   summary: orders.errors.paymentAttemptActive
+                  description: >-
+                    An active payment attempt prevents this action. A newly reserved attempt cannot be reopened during
+                    its first 30 seconds.
                   value:
                     success: false
                     errorKey: orders.errors.paymentAttemptActive
                     error: A payment attempt is already active for this order.
                 orders_errors_paymentAttemptStateIncomplete:
                   summary: orders.errors.paymentAttemptStateIncomplete
+                  description: The active payment attempt has no saved idempotency key.
                   value:
                     success: false
                     errorKey: orders.errors.paymentAttemptStateIncomplete
                     error: The existing payment attempt cannot be safely replayed. Please contact support.
                 orders_errors_paymentRetryRequiresNewKey:
                   summary: orders.errors.paymentRetryRequiresNewKey
+                  description: The previous attempt failed; start another attempt with a new idempotencyKey.
                   value:
                     success: false
                     errorKey: orders.errors.paymentRetryRequiresNewKey
                     error: Use a new idempotency key for a payment retry.
+                payments_errors_purchaseMismatch:
+                  summary: payments.errors.purchaseMismatch
+                  description: The payment snapshot does not match this physical order or its one-time billing mode.
+                  value:
+                    success: false
+                    errorKey: payments.errors.purchaseMismatch
+                    error: payments.errors.purchaseMismatch
+                payments_errors_networkNotAllowed:
+                  summary: payments.errors.networkNotAllowed
+                  description: The selected network is not allowed by the saved order.
+                  value:
+                    success: false
+                    errorKey: payments.errors.networkNotAllowed
+                    error: payments.errors.networkNotAllowed
+                payments_errors_paymentRetryRequiresNewKey:
+                  summary: payments.errors.paymentRetryRequiresNewKey
+                  description: The payment service marks this attempt terminal; a new key is required.
+                  value:
+                    success: false
+                    errorKey: payments.errors.paymentRetryRequiresNewKey
+                    error: payments.errors.paymentRetryRequiresNewKey
+                payments_errors_idempotencyConflict:
+                  summary: payments.errors.idempotencyConflict
+                  description: The key is already bound to different payment or refund terms.
+                  value:
+                    success: false
+                    errorKey: payments.errors.idempotencyConflict
+                    error: payments.errors.idempotencyConflict
+                payments_errors_recurringAlreadyConfigured:
+                  summary: payments.errors.recurringAlreadyConfigured
+                  description: The existing payment attempt already succeeded; it cannot be reopened.
+                  value:
+                    success: false
+                    errorKey: payments.errors.recurringAlreadyConfigured
+                    error: payments.errors.recurringAlreadyConfigured
+                payments_errors_paymentConfirmationPending:
+                  summary: payments.errors.paymentConfirmationPending
+                  description: The stored attempt is not reopenable while confirmation is pending.
+                  value:
+                    success: false
+                    errorKey: payments.errors.paymentConfirmationPending
+                    error: payments.errors.paymentConfirmationPending
         '422':
-          description: 'HTTP 422. Possible error keys: orders.errors.creditCardBillingIncomplete, orders.errors.paymentCurrencyUnsupported.
-            orders.errors.creditCardBillingIncomplete occurs only for requestedNetwork=CreditCard when the saved
-            customer.billingAddress is missing or any of address, state, country or postalCode is absent, not a string,
-            or blank after trimming. No payment attempt is reserved and no payment-service call is made by this request.
-            The response does not contain a list of missing fields; validate all four fields before creating the draft.'
+          description: Payment data rejected.
           content:
             application/json:
               schema:
@@ -10061,18 +10283,22 @@ paths:
               examples:
                 orders_errors_creditCardBillingIncomplete:
                   summary: orders.errors.creditCardBillingIncomplete
+                  description: >-
+                    Saved customer.billingAddress lacks a nonempty address, state, country or postalCode. No
+                    field-specific details are returned; the payment endpoint cannot repair billing.
                   value:
                     success: false
                     errorKey: orders.errors.creditCardBillingIncomplete
                     error: Credit card billing details are incomplete.
                 orders_errors_paymentCurrencyUnsupported:
                   summary: orders.errors.paymentCurrencyUnsupported
+                  description: Physical-order payment supports HKD only.
                   value:
                     success: false
                     errorKey: orders.errors.paymentCurrencyUnsupported
                     error: Only HKD payments are currently supported for physical orders.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -10101,6 +10327,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -10127,20 +10354,96 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      x-permission-keys: []
   /commerce/orders/{orderId}/refund/approve:
     post:
       tags:
       - commerce-orders
       summary: Approve Order Refund
       operationId: R192
-      description: Internal refund approval. Approves the customer's recorded request, or starts a direct refund
-        when a `reason` and optional `amount` are sent, including for guest orders. Writes an audit event before
-        the provider refund is requested.
+      description: >-
+        Approves a recorded refund using its idempotencyKey, or submits a direct refund with reason and optional
+        amount, including for guest orders. Amount requires reason. Writes a human audit event before invoking the
+        payment service. A 200 response reports refund_pending, not confirmed settlement. No query parameters are
+        accepted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.serviceUnavailable
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: The downstream service is unavailable or refund endpoints are not configured.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: common.serviceUnavailable
+        '502':
+          description: Downstream failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.internalError
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: >-
+                    An internal or downstream failure prevented completion; do not assume a payment or refund can be
+                    safely repeated with a new key.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: common.internalError
         '200':
           description: Approve Order Refund succeeded.
           content:
@@ -10161,8 +10464,7 @@ paths:
                     $ref: '#/components/schemas/Response_orderCommandDataSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -10194,30 +10496,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -10246,12 +10554,15 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -10281,12 +10592,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: common.passwordChangeRequired
         '404':
-          description: 'HTTP 404. Possible error keys: orders.errors.orderNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -10302,6 +10621,7 @@ paths:
                     type: string
                     enum:
                     - orders.errors.orderNotFound
+                    - payments.errors.purchaseNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -10315,12 +10635,22 @@ paths:
               examples:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes, the
+                    supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
                     error: Order not found.
+                payments_errors_purchaseNotFound:
+                  summary: payments.errors.purchaseNotFound
+                  description: The payment service cannot load a valid eligible purchase snapshot.
+                  value:
+                    success: false
+                    errorKey: payments.errors.purchaseNotFound
+                    error: payments.errors.purchaseNotFound
         '409':
-          description: 'HTTP 409. Possible error keys: orders.errors.refundApprovalConflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -10336,6 +10666,11 @@ paths:
                     type: string
                     enum:
                     - orders.errors.refundApprovalConflict
+                    - payments.errors.idempotencyConflict
+                    - payments.errors.refundAmountInvalid
+                    - payments.errors.refundRequiresSuccessfulPayment
+                    - payments.errors.refundRequestMismatch
+                    - payments.errors.refundStateConflict
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -10349,12 +10684,48 @@ paths:
               examples:
                 orders_errors_refundApprovalConflict:
                   summary: orders.errors.refundApprovalConflict
+                  description: Recorded refund terms or the order state do not match the requested approval.
                   value:
                     success: false
                     errorKey: orders.errors.refundApprovalConflict
                     error: This refund request cannot be approved in its current state.
+                payments_errors_idempotencyConflict:
+                  summary: payments.errors.idempotencyConflict
+                  description: The key is already bound to different payment or refund terms.
+                  value:
+                    success: false
+                    errorKey: payments.errors.idempotencyConflict
+                    error: payments.errors.idempotencyConflict
+                payments_errors_refundAmountInvalid:
+                  summary: payments.errors.refundAmountInvalid
+                  description: The payment service rejects the amount or it exceeds the captured balance.
+                  value:
+                    success: false
+                    errorKey: payments.errors.refundAmountInvalid
+                    error: payments.errors.refundAmountInvalid
+                payments_errors_refundRequiresSuccessfulPayment:
+                  summary: payments.errors.refundRequiresSuccessfulPayment
+                  description: 'No eligible successful payment is available, or another refund is active.'
+                  value:
+                    success: false
+                    errorKey: payments.errors.refundRequiresSuccessfulPayment
+                    error: payments.errors.refundRequiresSuccessfulPayment
+                payments_errors_refundRequestMismatch:
+                  summary: payments.errors.refundRequestMismatch
+                  description: The stored customer refund request no longer matches the approved terms.
+                  value:
+                    success: false
+                    errorKey: payments.errors.refundRequestMismatch
+                    error: payments.errors.refundRequestMismatch
+                payments_errors_refundStateConflict:
+                  summary: payments.errors.refundStateConflict
+                  description: 'The order, captured payment, provider environment or currency does not match the refund state.'
+                  value:
+                    success: false
+                    errorKey: payments.errors.refundStateConflict
+                    error: payments.errors.refundStateConflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -10383,6 +10754,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -10391,6 +10763,9 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: >-
+        Requires commerce.refund.approve_any. This authorizes any physical order, including guest orders; IAM still
+        validates the acting context.
       x-permission-keys:
       - commerce.refund.approve_any
       requestBody:
@@ -10403,19 +10778,24 @@ paths:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_approveOrderRefundSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/orderCommandContractSchema.ts#approveOrderRefundSchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: orderId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /commerce/orders/{orderId}/refund/request:
     post:
       tags:
       - commerce-orders
       summary: Request Order Refund
       operationId: R191
-      description: The ordering customer requests a refund of the refundable remaining amount. This records the
-        request only; no money moves until an internal approval.
+      description: >-
+        Records the ordering user's refund request without moving money. Omitted amount requests the unrefunded
+        balance. Repeating identical key, reason and amount is idempotent; another pending request conflicts. No
+        query parameters are accepted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -10441,8 +10821,7 @@ paths:
                     $ref: '#/components/schemas/Response_orderCommandDataSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams, orders.errors.invalidRefundAmount.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -10475,36 +10854,43 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
                 orders_errors_invalidRefundAmount:
                   summary: orders.errors.invalidRefundAmount
+                  description: The requested amount is not positive or exceeds the remaining unrefunded balance.
                   value:
                     success: false
                     errorKey: orders.errors.invalidRefundAmount
                     error: The refund amount must be positive and cannot exceed the order amount.
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -10533,12 +10919,15 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -10568,12 +10957,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: common.passwordChangeRequired
         '404':
-          description: 'HTTP 404. Possible error keys: orders.errors.orderNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -10602,12 +10999,15 @@ paths:
               examples:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes, the
+                    supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
                     error: Order not found.
         '409':
-          description: 'HTTP 409. Possible error keys: orders.errors.orderNotRefundable, orders.errors.refundAlreadyRequested.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -10637,18 +11037,20 @@ paths:
               examples:
                 orders_errors_orderNotRefundable:
                   summary: orders.errors.orderNotRefundable
+                  description: 'The order is not paid, shipped, delivered, fulfilled or partially_refunded, or its state changed.'
                   value:
                     success: false
                     errorKey: orders.errors.orderNotRefundable
                     error: This order is not eligible for a refund request.
                 orders_errors_refundAlreadyRequested:
                   summary: orders.errors.refundAlreadyRequested
+                  description: A pending refund request has different terms or a different idempotencyKey.
                   value:
                     success: false
                     errorKey: orders.errors.refundAlreadyRequested
                     error: A refund has already been requested using another request.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -10677,6 +11079,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -10685,6 +11088,9 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: >-
+        Requires commerce.refund.request and ownership by the authenticated user. The checkout token does not
+        authorize this route.
       x-permission-keys:
       - commerce.refund.request
       requestBody:
@@ -10698,11 +11104,14 @@ paths:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_requestOrderRefundSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/orderCommandContractSchema.ts#requestOrderRefundSchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: orderId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
   /commerce/payments/notify:
     post:
       tags:
@@ -67309,19 +67718,11 @@ paths:
       - commerce-orders
       summary: Create User Draft
       operationId: R181
-      description: 'Creates or resumes a signed-in user''s checkout draft from a quote. The quote token must match and
-        is consumed once; replaying a draft only works before the checkout deadline. Self only, or an internal caller
-        with the broad key; the quote proof is never skipped. Preview-deployed; atomically
-        copy quote-owned itemCustomizations into the order. No arbitrary asset-ID input or attachment edits.
-        For Hong Kong pickup, send shipping.address, shipping.country=HK, and shipping.pickup with netCode and locationName
-        from the public pickup lookup. The draft saves the selection without calling SF.
-        Choose the payment method in the UI and collect customer, billing and shipping details before creating this draft.
-        Do not send requestedNetwork to this endpoint; send it later to POST /commerce/orders/{orderId}/payments.
-        For CreditCard, save non-empty customer.billingAddress.address, state, country and postalCode in this request.
-        Other payment methods do not require state or postalCode. Draft validation permits those two fields to be omitted,
-        but a later CreditCard payment will return HTTP 422 orders.errors.creditCardBillingIncomplete if either is absent.
-        The payment endpoint reads the saved billing details and cannot add or edit them; replaying this draft does not
-        update them. Switching to CreditCard after draft creation only works when the saved billing details are complete.'
+      description: >-
+        Creates or resumes an active user's order using the matching quote token. Can claim a guest draft for that
+        user, but cannot move an owned draft to another user. Replays require live checkout access and do not update
+        billing or shipping. Copies quote-owned printing photos. HK pickup is saved without SF validation. Collect
+        complete billing before drafting for CreditCard; see the billingAddress fields.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -67348,8 +67749,7 @@ paths:
                     $ref: '#/components/schemas/Response_checkoutDraftSchema'
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam, common.invalidQueryParams,
-            common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -67381,30 +67781,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -67433,12 +67839,15 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired, orders.errors.checkoutAccessDenied.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -67469,18 +67878,27 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: common.passwordChangeRequired
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
                     error: This checkout link is invalid or no longer available.
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound, orders.errors.quoteNotFound.'
+          description: Resource not found.
           content:
             application/json:
               schema:
@@ -67510,18 +67928,20 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The target active user does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
                 orders_errors_quoteNotFound:
                   summary: orders.errors.quoteNotFound
+                  description: No quote matches the supplied quoteId and checkout token.
                   value:
                     success: false
                     errorKey: orders.errors.quoteNotFound
                     error: Checkout quote not found.
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict, orders.errors.quoteConsumed, orders.errors.quoteExpired.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -67552,24 +67972,27 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The guest-order claim changed concurrently; reread before retrying.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
                 orders_errors_quoteConsumed:
                   summary: orders.errors.quoteConsumed
+                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
                   value:
                     success: false
                     errorKey: orders.errors.quoteConsumed
                     error: The checkout quote has already been used.
                 orders_errors_quoteExpired:
                   summary: orders.errors.quoteExpired
+                  description: The quote has expired or no longer contains usable selections.
                   value:
                     success: false
                     errorKey: orders.errors.quoteExpired
                     error: The checkout quote has expired.
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -67598,6 +68021,7 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
                   value:
                     success: false
                     errorKey: common.rateLimited
@@ -67606,6 +68030,9 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: >-
+        Requires commerce.checkout.create_any for any active target user, or commerce.checkout.create for the
+        caller's own user ID. The matching quote token is required in both cases; it never replaces IAM checks.
       x-permission-keys:
       - commerce.checkout.create_any
       - commerce.checkout.create
@@ -67655,11 +68082,14 @@ paths:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
       parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       - name: userId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       x-printing-photo-implementation-status: deployed
   /users/{userId}/notifications/contact:
     delete:
@@ -80614,6 +81044,7 @@ components:
           - billingAddress
           additionalProperties: false
         shipping:
+          description: Address delivery or HK pickup snapshot. The saved phone is customer.phone, even when shipping.phone is supplied.
           oneOf:
           - type: object
             properties:
@@ -80808,6 +81239,7 @@ components:
           type: object
           properties:
             clientOrigin:
+              description: Origin only; no credentials, query, fragment or non-root path. Allowed schemes are http, https, tauri, phealthos and phealthos-edge; the last two require host payment. Must match a configured return URL.
               type: string
               minLength: 1
               maxLength: 2048
@@ -80844,8 +81276,15 @@ components:
           minLength: 1
           maxLength: 1000
         amount:
+          not:
+            const: '0.00'
+          description: Positive HKD amount with exactly two decimal places; omitted means the unrefunded balance.
           type: string
           pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+      anyOf:
+      - not:
+          required: [amount]
+      - required: [reason]
       required:
       - idempotencyKey
       additionalProperties: false
@@ -80862,6 +81301,9 @@ components:
           minLength: 1
           maxLength: 1000
         amount:
+          not:
+            const: '0.00'
+          description: Positive HKD amount with exactly two decimal places; omitted means the unrefunded balance.
           type: string
           pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
       required:
@@ -84798,40 +85240,52 @@ components:
       additionalProperties: false
     commerce_orders_src_zodSchema_orderReadContractSchema_ts_userOrderListOptionsSchema:
       type: object
+      description: Optional list fields; createdAtFrom must not exceed createdAtTo. Unknown query fields are rejected.
       properties:
-        page: {}
-        limit: {}
+        page:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
         status:
           type: string
           enum:
-          - awaiting_payment
-          - paid
-          - shipped
-          - delivered
-          - fulfilled
-          - cancel_requested
-          - cancelled
-          - failed
-          - expired
-          - refund_pending
-          - partially_refunded
-          - refunded
+            - awaiting_payment
+            - paid
+            - shipped
+            - delivered
+            - fulfilled
+            - cancel_requested
+            - cancelled
+            - failed
+            - expired
+            - refund_pending
+            - partially_refunded
+            - refunded
         sortBy:
           default: updatedAt
           type: string
           enum:
-          - createdAt
-          - updatedAt
-          - orderStatus
+            - createdAt
+            - updatedAt
+            - orderStatus
         sortOrder:
           default: desc
           type: string
           enum:
-          - asc
-          - desc
-      required:
-      - sortBy
-      - sortOrder
+            - asc
+            - desc
+        createdAtFrom:
+          type: string
+          format: date-time
+        createdAtTo:
+          type: string
+          format: date-time
       additionalProperties: false
     support_src_zodSchema_bugReportSchema_ts_bugReportListQuerySchema:
       type: object
@@ -85674,7 +86128,7 @@ components:
           type: array
           maxItems: 1980
           readOnly: true
-          description: Preview-deployed 2026-11-24. Explicit unit identities for photo uploads.
+          description: Explicit unit identities for photo uploads.
           x-implementation-status: deployed
           items:
             $ref: '#/components/schemas/CheckoutQuotedUnit'
@@ -85686,6 +86140,7 @@ components:
       - items
       - pricing
       - expiresAt
+      - units
       additionalProperties: false
     Response_createOrderPaymentDataSchema:
       type: object
@@ -86591,8 +87046,8 @@ components:
           type: array
           maxItems: 1980
           readOnly: true
-          description: Preview-deployed 2026-11-24. Exact product-unit/tag/printing-photo correspondence.
-            Legacy orders without canonical unit mapping return an empty array.
+          description: Exact product-unit, tag and printing-photo correspondence. Legacy orders return a unit
+            only when the saved data provides a reliable mapping.
           x-implementation-status: deployed
           items:
             $ref: '#/components/schemas/OrderPrintingUnit'
@@ -86610,6 +87065,7 @@ components:
       - orderId
       - checkoutId
       - quoteId
+      - units
     PedigreeReadNode:
       type: object
       properties:
