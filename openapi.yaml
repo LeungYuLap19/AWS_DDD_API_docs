@@ -79640,20 +79640,23 @@ paths:
       - device-account
       summary: List devices
       operationId: R123
-      description: Lists installations currently owned by the selected reachable account. Never returns signing secrets.
+      description: >-
+        Lists installations owned by ownerType and ownerId without pagination. Omit enabled to include enabled and
+        disabled installations. Unseen devices sort last when sorting by lastSeenAt. Signing secrets are excluded.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/device-account/src/router.ts
       responses:
         '200':
-          description: List User Devices succeeded.
+          description: Device installations retrieved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -79671,14 +79674,16 @@ paths:
                           properties:
                             deploymentId:
                               type: string
+                              pattern: '^[A-Za-z0-9._:-]+$'
+                              minLength: 1
+                              maxLength: 128
                             deviceId:
                               type: string
+                              pattern: '^[A-Za-z0-9._:-]+$'
+                              minLength: 1
+                              maxLength: 128
                             enabled:
-                              oneOf:
-                              - type: boolean
-                                const: false
-                              - type: boolean
-                                const: true
+                              type: boolean
                             runtimeProfile:
                               type: string
                               enum:
@@ -79706,8 +79711,6 @@ paths:
                           - deploymentId
                           - deviceId
                           - enabled
-                          - runtimeProfile
-                          - supportedSourceTypes
                           - lastSeenAt
                           - createdAt
                           - updatedAt
@@ -79716,7 +79719,7 @@ paths:
                     - devices
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -79745,12 +79748,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: Invalid path parameter
+                    error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -79779,12 +79783,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -79814,12 +79819,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -79848,10 +79861,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -79863,18 +79883,27 @@ paths:
       - name: enabled
         in: query
         schema:
-          type: boolean
+          type: string
+          enum:
+          - 'true'
+          - 'false'
       - name: sortBy
         in: query
         schema:
           type: string
-          enum: [updatedAt, createdAt, lastSeenAt, deviceId]
+          enum:
+          - updatedAt
+          - createdAt
+          - lastSeenAt
+          - deviceId
           default: updatedAt
       - name: sortOrder
         in: query
         schema:
           type: string
-          enum: [asc, desc]
+          enum:
+          - asc
+          - desc
           default: desc
       - name: ownerType
         in: query
@@ -79888,32 +79917,39 @@ paths:
       - name: ownerId
         in: query
         required: true
-        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are
-          required.
+        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are required.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Any of device.device.list_any for the selected owner or device.device.list for the acting owner only. Both
+        owner selectors are required.
   /monitoring-settings:
     get:
       tags:
       - device-account
       summary: Get monitoring settings
       operationId: R124
-      description: Returns the selected account’s monitoring preferences and entitlement. Cameras no longer registered
-        are dropped from the selection.
+      description: >-
+        Returns monitoring selections and entitlement. Removes stale cameras from stored preferences and reports
+        their IDs. Accounts with no stored preferences return empty selections. Organization entitlements have
+        unlimited caps.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/device-account/src/router.ts
       responses:
         '200':
-          description: Get User Monitoring Settings succeeded.
+          description: Monitoring settings and entitlement retrieved.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -79944,24 +79980,41 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date-time
                           endsAt:
                             type:
                             - string
                             - 'null'
+                            format: date-time
                           daysRemaining:
                             type:
                             - number
                             - 'null'
                           cameraLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           aiModelSelectionLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           petCapacity:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           videoRetentionDays:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           healthAlertContactLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           features:
                             type: object
                             required:
@@ -80003,13 +80056,27 @@ paths:
                         - features
                         - priceHkd
                         - intervalDays
+                      selectedCameraIds:
+                        type: array
+                        items:
+                          type: string
+                        description: Camera identifiers retained for monitoring.
+                      removedCameraIds:
+                        type: array
+                        items:
+                          type: string
+                        description: >-
+                          Camera identifiers removed because no enabled deployment owned by this account registers
+                          them.
                     additionalProperties: true
                     required:
+                    - selectedCameraIds
+                    - removedCameraIds
                     - selectedAiModelKeys
                     - entitlement
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -80038,12 +80105,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: Invalid path parameter
+                    error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -80072,12 +80140,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -80107,12 +80176,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -80141,10 +80218,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -80165,31 +80249,38 @@ paths:
       - name: ownerId
         in: query
         required: true
-        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are
-          required.
+        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are required.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Any of device.monitoring_setting.read_any for the selected owner or device.monitoring_setting.read for the
+        acting owner only. Both owner selectors are required.
     patch:
       tags:
       - device-account
       summary: Update monitoring settings
       operationId: R125
-      description: Updates monitoring preferences for the selected reachable account. Existing camera ownership and
-        entitlement validation still apply.
+      description: >-
+        Replaces both monitoring selections. Send empty arrays to clear them. Duplicate values are collapsed and
+        cameras without an enabled deployment for the selected account are removed. Personal entitlement limits
+        apply to retained selections.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/device-account/src/router.ts
       responses:
         '200':
-          description: Patch User Monitoring Settings succeeded.
+          description: Monitoring selections updated.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -80204,10 +80295,14 @@ paths:
                         type: array
                         items:
                           type: string
+                        description: Camera identifiers retained for monitoring.
                       removedCameraIds:
                         type: array
                         items:
                           type: string
+                        description: >-
+                          Camera identifiers removed because no enabled deployment owned by this account registers
+                          them.
                       selectedAiModelKeys:
                         type: array
                         items:
@@ -80228,24 +80323,41 @@ paths:
                             type:
                             - string
                             - 'null'
+                            format: date-time
                           endsAt:
                             type:
                             - string
                             - 'null'
+                            format: date-time
                           daysRemaining:
                             type:
                             - number
                             - 'null'
                           cameraLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           aiModelSelectionLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           petCapacity:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           videoRetentionDays:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           healthAlertContactLimit:
-                            type: number
+                            type:
+                            - number
+                            - 'null'
+                            description: Null represents an unlimited organization entitlement.
                           features:
                             type: object
                             required:
@@ -80289,13 +80401,13 @@ paths:
                         - intervalDays
                     additionalProperties: true
                     required:
-                    - selectedAiModelKeys
-                    - entitlement
                     - selectedCameraIds
                     - removedCameraIds
+                    - selectedAiModelKeys
+                    - entitlement
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -80326,24 +80438,27 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
-                    error: Invalid path parameter
+                    error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -80372,13 +80487,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired, subscription.errors.aiModelLimitExceeded,
-            subscription.errors.cameraLimitExceeded.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -80410,24 +80525,34 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: The acting identity lacks the required permission or cannot reach this user.
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
                 subscription_errors_aiModelLimitExceeded:
                   summary: subscription.errors.aiModelLimitExceeded
+                  description: The number of distinct selected AI models exceeds the personal account entitlement.
                   value:
                     success: false
                     errorKey: subscription.errors.aiModelLimitExceeded
                     error: The selected AI models exceed this subscription's limit.
                 subscription_errors_cameraLimitExceeded:
                   summary: subscription.errors.cameraLimitExceeded
+                  description: The number of retained cameras exceeds the personal account entitlement.
                   value:
                     success: false
                     errorKey: subscription.errors.cameraLimitExceeded
                     error: The selected cameras exceed this subscription's limit.
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -80456,12 +80581,15 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: >-
+                    The owner selected with update_any does not exist, is inactive, or is not a personal account
+                    when ownerType is personal.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -80490,10 +80618,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -80509,7 +80644,8 @@ paths:
               selectedCameraIds: []
               selectedAiModelKeys: []
             schema:
-              $ref: '#/components/schemas/device_account_src_zodSchema_monitoringSettingsSchema_ts_monitoringSettingsPatchSchema'
+              $ref: >-
+                #/components/schemas/device_account_src_zodSchema_monitoringSettingsSchema_ts_monitoringSettingsPatchSchema
       x-request-schema-source: functions/device-account/src/zodSchema/monitoringSettingsSchema.ts#monitoringSettingsPatchSchema
       parameters:
       - name: ownerType
@@ -80524,11 +80660,15 @@ paths:
       - name: ownerId
         in: query
         required: true
-        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are
-          required.
+        description: MongoDB ObjectId for the selected personal account or organization. Both owner selectors are required.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Any of device.monitoring_setting.update_any for the selected active owner or
+        device.monitoring_setting.update for the acting owner only. Both owner selectors are required.
   /cameras:
     post:
       tags:

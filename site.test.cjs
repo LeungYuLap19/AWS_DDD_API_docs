@@ -159,7 +159,7 @@ test('response examples render per-error explanations as escaped text', () => {
 
 test('audited domains document every declared error and permission rule', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0, logistics: 0, 'device-provisioning': 0 };
+  const counts = { 'iam-auth': 0, 'iam-bootstrap': 0, 'iam-membership': 0, 'iam-organization': 0, 'iam-policy': 0, 'iam-user': 0, 'commerce-catalog': 0, 'commerce-orders': 0, 'commerce-payments': 0, 'commerce-subscriptions': 0, logistics: 0, 'device-provisioning': 0, 'device-account': 0 };
   for (const methods of Object.values(spec.paths)) {
     for (const operation of Object.values(methods)) {
       const domain = operation.tags?.find((tag) => tag in counts);
@@ -177,7 +177,7 @@ test('audited domains document every declared error and permission rule', () => 
       }
     }
   }
-  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6, 'device-provisioning': 3 });
+  assert.deepEqual(counts, { 'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13, 'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6, 'device-provisioning': 3, 'device-account': 3 });
 });
 
 test('membership lifecycle requests are optional and internal lists have no organization error', () => {
@@ -348,4 +348,18 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.deepEqual(shipment.responses['502'].content['application/json'].schema.properties.errorKey.enum, ['common.internalError']);
   const delivery = spec.paths['/logistics/orders/{orderId}/deliver'].post;
   assert.match(delivery.description, /no more than five minutes ahead/);
+});
+
+test('monitoring settings expose camera selections and unlimited organization caps', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  for (const method of ['get', 'patch']) {
+    const operation = spec.paths['/monitoring-settings'][method];
+    const data = operation.responses['200'].content['application/json'].schema.properties.data;
+    assert.ok(data.required.includes('selectedCameraIds'));
+    assert.ok(data.required.includes('removedCameraIds'));
+    assert.deepEqual(data.properties.entitlement.properties.cameraLimit.type, ['number', 'null']);
+    assert.equal(operation.responses['429'].headers['Retry-After'].schema.type, 'integer');
+  }
+  const devices = spec.paths['/devices'].get;
+  assert.deepEqual(devices.parameters.find(parameter => parameter.name === 'enabled').schema, { type: 'string', enum: ['true', 'false'] });
 });
