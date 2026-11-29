@@ -42480,20 +42480,21 @@ paths:
       - pet-ownership
       summary: Read Ownership Event
       operationId: R105
-      description: Returns a transfer or imported history record. Access requires the current owner, a named registered party, or the internal read_any grant.
+      description: Reads one transfer or imported history record.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-ownership/src/router.ts
       responses:
         '200':
-          description: Read Ownership Event succeeded.
+          description: Ownership event.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -42511,7 +42512,7 @@ paths:
                     - ownershipEvent
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidPathParam, common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -42541,18 +42542,20 @@ paths:
               examples:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -42581,12 +42584,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -42616,12 +42620,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'The acting context lacks the required key or cannot reach the selected event, party, or pet.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -42650,12 +42662,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The event is missing or is an intake event.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -42684,10 +42697,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -42701,19 +42721,36 @@ paths:
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.ownership_event.read_any, or pet.ownership_event.read for the current owner or a registered
+        party named on the event.
     patch:
-      tags: [pet-ownership]
+      tags:
+      - pet-ownership
       summary: Correct Ownership Event
       operationId: R256
-      description: Internal staff with pet.ownership_event.update_any may correct history. The event and its audit entry commit together. Current ownership is unaffected.
+      description: >-
+        Corrects a history record and records its audit reason in the same transaction. Supply the expected
+        revision and at least one change. Current ownership stays unchanged.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-ownership/src/router.ts
-      x-permission-keys: [pet.ownership_event.update_any]
+      x-permission-keys:
+      - pet.ownership_event.update_any
       x-request-schema-source: functions/pet-ownership/src/zodSchema/transferBodySchema.ts#patchOwnershipEventSchema
       parameters:
-      - {name: eventId, in: path, required: true, schema: {type: string}}
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
       requestBody:
         required: true
         content:
@@ -42731,18 +42768,25 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, data]
+                required:
+                - success
+                - data
                 properties:
-                  success: {const: true}
+                  success:
+                    const: true
                   data:
                     type: object
-                    required: [ownershipEvent]
+                    required:
+                    - ownershipEvent
                     properties:
                       ownershipEvent:
                         $ref: '#/components/schemas/PetOwnershipEvent'
+                  message:
+                    type: string
+                  requestId:
+                    type: string
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidInput,
-            common.invalidPathParam, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -42758,7 +42802,6 @@ paths:
                     type: string
                     enum:
                     - common.invalidBodyParams
-                    - common.invalidInput
                     - common.invalidPathParam
                     - common.invalidQueryParams
                     - common.missingBodyParams
@@ -42775,36 +42818,36 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: >-
+                    The change is invalid. A system event must keep a transfer reason, both parties, and an
+                    effective time.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
-                common_invalidInput:
-                  summary: common.invalidInput
-                  value:
-                    success: false
-                    errorKey: common.invalidInput
-                    error: Invalid input
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -42833,12 +42876,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -42868,12 +42912,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'The acting context lacks the required key or cannot reach the selected event, party, or pet.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -42902,12 +42954,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: 'The event is missing or is intake, or a supplied registered party does not exist.'
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -42936,12 +42989,13 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: The event revision is stale or the row changed concurrently.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -42970,14 +43024,22 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
+      x-permission-rule: Requires pet.ownership_event.update_any in internal context.
   /pets/ptags/{tagCode}/location-reports:
     post:
       summary: '[PUBLIC] Submit PTag location report'
@@ -48494,20 +48556,48 @@ paths:
       - pet-ownership
       summary: Transfer Ownership
       operationId: R106
-      description: Transfers ownership to a registered or external party. An external recipient leaves the pet registered with no registered owner. Internal staff with pet.ownership.reassign supply an external fromOwner and a registered toOwner when assigning a pet with no registered owner. Use the current ownership revision and an Idempotency-Key for each transfer.
+      description: >-
+        Transfers a pet using its current ownership revision and an Idempotency-Key. An external recipient leaves
+        no registered owner. An identical eligible retry returns the stored event.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-ownership/src/router.ts
       responses:
-        '201':
-          description: Transfer Ownership succeeded.
+        '200':
+          description: Previously completed transfer.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      ownershipEvent:
+                        $ref: '#/components/schemas/PetOwnershipEvent'
+                    additionalProperties: true
+                    required:
+                    - ownershipEvent
+                additionalProperties: true
+        '201':
+          description: Ownership changed and transfer event created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
                 properties:
                   success:
                     const: true
@@ -48525,8 +48615,7 @@ paths:
                     - ownershipEvent
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidInput, common.invalidPathParam,
-            common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -48559,36 +48648,41 @@ paths:
               examples:
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
+                  description: The transfer fields are invalid. A transfer from a registered owner omits fromOwner.
                   value:
                     success: false
                     errorKey: common.invalidBodyParams
                     error: Invalid request body parameters
                 common_invalidInput:
                   summary: common.invalidInput
+                  description: 'Idempotency-Key must contain 8–128 ASCII letters, digits, underscores, or hyphens.'
                   value:
                     success: false
                     errorKey: common.invalidInput
                     error: Invalid input
                 common_invalidPathParam:
                   summary: common.invalidPathParam
+                  description: A path value is invalid.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: Query parameters are unsupported or fail validation.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
                 common_missingBodyParams:
                   summary: common.missingBodyParams
+                  description: The required JSON body is missing.
                   value:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -48617,12 +48711,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -48652,12 +48747,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'The acting context lacks the required key or cannot reach the selected event, party, or pet.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -48686,12 +48789,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The pet or eligible registered recipient is unavailable.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '409':
-          description: 'HTTP 409. Possible error keys: common.conflict.'
+          description: State conflict.
           content:
             application/json:
               schema:
@@ -48720,12 +48824,15 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
+                  description: >-
+                    The ownership row or revision changed, the recipient is already the owner, or this key was
+                    used with different transfer data.
                   value:
                     success: false
                     errorKey: common.conflict
                     error: Conflict
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -48754,10 +48861,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -48782,12 +48896,21 @@ paths:
       - name: Idempotency-Key
         in: header
         required: true
-        schema: {type: string, pattern: '^[A-Za-z0-9_-]{8,128}$'}
+        schema:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{8,128}$'
       - name: petId
         in: path
         required: true
         schema:
           type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        With fromOwner, requires pet.ownership.reassign in internal context for a pet without a registered owner
+        and a registered recipient. Without fromOwner, requires pet.ownership.transfer_any or
+        pet.ownership.transfer for the current owner.
   /pets/{petId}/pedigree:
     get:
       tags:
@@ -81746,23 +81869,23 @@ paths:
       - pet-ownership
       summary: List ownership events
       operationId: R102
-      description: Supply exactly one of `petId`, `userId`, or `organizationId`. Account targets return events naming
-        the selected account as previous or new owner; intake is excluded. For a pet target, a current owner or authorized
-        internal caller receives current ownership and all visible events. Former registered parties receive only
-        events naming their account.
+      description: >-
+        Lists history for exactly one petId, userId, or organizationId. Excludes intake events. Effective-time
+        bounds are inclusive and exclude undated records.
       security:
       - bearerAuth: []
         apiKeyAuth: []
       x-source-router: functions/pet-ownership/src/router.ts
       responses:
         '200':
-          description: List Pet Ownership Events succeeded.
+          description: Visible ownership events with pagination. currentOwnership is included for pet scope with full reach.
           content:
             application/json:
               schema:
                 type: object
                 required:
                 - success
+                - data
                 properties:
                   success:
                     const: true
@@ -81785,8 +81908,9 @@ paths:
                               properties:
                                 display:
                                   type: object
-                                  description: List-only reference labels; null for missing, hard-deleted, closed
-                                    or unavailable references. Stored IDs remain unchanged. No contact fields.
+                                  description: >-
+                                    List-only reference labels; null for missing, hard-deleted, closed or
+                                    unavailable references. Stored IDs remain unchanged. No contact fields.
                                   required:
                                   - fromPartyName
                                   - toPartyName
@@ -81806,8 +81930,9 @@ paths:
                                       - 'null'
                                   additionalProperties: false
                         currentOwnership:
-                          description: Present for current owners and callers with list_any. An owner of null means
-                            no registered owner.
+                          description: >-
+                            Present for current owners and callers with list_any. An owner of null means no
+                            registered owner.
                           oneOf:
                           - type: 'null'
                           - type: object
@@ -81848,6 +81973,7 @@ paths:
                       required:
                       - ownershipEvents
                       - pagination
+                      - currentOwnership
                     - type: object
                       properties:
                         ownershipEvents:
@@ -81861,8 +81987,9 @@ paths:
                               properties:
                                 display:
                                   type: object
-                                  description: List-only reference labels; null for missing, hard-deleted, closed
-                                    or unavailable references. Stored IDs remain unchanged. No contact fields.
+                                  description: >-
+                                    List-only reference labels; null for missing, hard-deleted, closed or
+                                    unavailable references. Stored IDs remain unchanged. No contact fields.
                                   required:
                                   - fromPartyName
                                   - toPartyName
@@ -81903,7 +82030,7 @@ paths:
                       - pagination
                 additionalProperties: true
         '400':
-          description: 'HTTP 400. Possible error keys: common.invalidQueryParams.'
+          description: Invalid request.
           content:
             application/json:
               schema:
@@ -81932,12 +82059,13 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
+                  description: 'Supply exactly one valid target, supported filters, and an ordered effective-time range.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
         '401':
-          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          description: Authentication required.
           content:
             application/json:
               schema:
@@ -81966,12 +82094,13 @@ paths:
               examples:
                 common_unauthorized:
                   summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
                   value:
                     success: false
                     errorKey: common.unauthorized
                     error: Authentication required. Please log in.
         '403':
-          description: 'HTTP 403. Possible error keys: common.forbidden, common.passwordChangeRequired.'
+          description: Access denied.
           content:
             application/json:
               schema:
@@ -82001,12 +82130,20 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
+                  description: 'The acting context lacks the required key or cannot reach the selected event, party, or pet.'
                   value:
                     success: false
                     errorKey: common.forbidden
                     error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Password change required
         '404':
-          description: 'HTTP 404. Possible error keys: common.notFound.'
+          description: Not found.
           content:
             application/json:
               schema:
@@ -82035,12 +82172,13 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
+                  description: The requested record does not exist.
                   value:
                     success: false
                     errorKey: common.notFound
                     error: The requested resource was not found
         '429':
-          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          description: Rate limit exceeded.
           content:
             application/json:
               schema:
@@ -82069,10 +82207,17 @@ paths:
               examples:
                 common_rateLimited:
                   summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
                   value:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: 'Seconds until a retry may be accepted, when available.'
+              schema:
+                type: integer
+                minimum: 0
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -82095,7 +82240,9 @@ paths:
         in: query
         schema:
           type: string
-          enum: [asc, desc]
+          enum:
+          - asc
+          - desc
           default: desc
       - name: petId
         in: query
@@ -82103,31 +82250,43 @@ paths:
         description: Select one pet.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: userId
         in: query
         required: false
         description: Select one personal account.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: organizationId
         in: query
         required: false
         description: Select one organization.
         schema:
           type: string
-          pattern: ^[0-9a-fA-F]{24}$
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: page
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
       - name: limit
         in: query
         required: false
         schema:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        Requires pet.ownership_event.list_any for any target, or pet.ownership_event.list for the acting account,
+        its current pet, or events naming it as a former party. Only the current owner and list_any can see all
+        visible events and currentOwnership for a pet.
   /devices:
     get:
       tags:
@@ -86860,7 +87019,8 @@ components:
           type: string
           pattern: ^[a-fA-F0-9]{24}$
     ExternalPetTransferParty:
-      description: Private historical contact information for a party outside the system. Provide at least one nonempty
+      description: >-
+        Private historical contact information for a party outside the system. Provide at least one nonempty
         field.
       type: object
       required:
@@ -86879,7 +87039,7 @@ components:
           type:
           - string
           - 'null'
-          pattern: ^\+[1-9][0-9]{1,14}$
+          pattern: '^\+[1-9][0-9]{1,14}$'
           default: null
         email:
           type:
@@ -86888,6 +87048,25 @@ components:
           format: email
           maxLength: 254
           default: null
+      anyOf:
+      - required:
+        - displayName
+        properties:
+          displayName:
+            type: string
+            minLength: 1
+      - required:
+        - phone
+        properties:
+          phone:
+            type: string
+            minLength: 1
+      - required:
+        - email
+        properties:
+          email:
+            type: string
+            minLength: 1
     PetTransferParty:
       oneOf:
       - $ref: '#/components/schemas/RegisteredPetOwner'
@@ -86969,17 +87148,36 @@ components:
           maxLength: 2000
     pet_ownership_src_zodSchema_transferBodySchema_ts_transferBodySchema:
       type: object
-      required: [expectedRevision, toOwner]
+      required:
+      - expectedRevision
+      - toOwner
       additionalProperties: false
       properties:
-        expectedRevision: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$'}
+        expectedRevision:
+          type: string
+          pattern: '^(0|[1-9][0-9]{0,18})$'
         toOwner:
           $ref: '#/components/schemas/PetTransferParty'
         fromOwner:
-          description: Required only when internal staff reassign a pet with no registered owner. Supply the external sender and a registered recipient.
+          description: >-
+            Required only when internal staff reassign a pet with no registered owner. Supply the external sender
+            and a registered recipient.
           $ref: '#/components/schemas/ExternalPetTransferParty'
-        placeDescription: {type: [string, 'null'], maxLength: 200}
-        notes: {type: [string, 'null'], maxLength: 2000}
+        placeDescription:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        notes:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+      dependentSchemas:
+        fromOwner:
+          properties:
+            toOwner:
+              $ref: '#/components/schemas/RegisteredPetOwner'
     pet_profile_src_zodSchema_sourceSchemas_ts_sourceBodySchema:
       type: object
       properties:
@@ -89497,12 +89695,27 @@ components:
       type: object
       properties:
         page:
-          type: number
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
         limit:
-          type: number
-      required:
-      - page
-      - limit
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        effectiveAtFrom:
+          type: string
+          format: date-time
+        effectiveAtTo:
+          type: string
+          format: date-time
+        sortOrder:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
       additionalProperties: false
     pet_access_src_zodSchema_accessSchemas_ts_accessListQuerySchema:
       type: object
