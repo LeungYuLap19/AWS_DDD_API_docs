@@ -21051,8 +21051,9 @@ paths:
       description: >-
         Books SF shipping for a paid physical order, emails the waybill PDF internally, and marks the order shipped.
         Shipping supports only Hong Kong (HK), mainland China (CN) and Macau (MO). Other destinations return
-        400 logistics.shippingDestinationUnsupported. For HK pickup, pass the buyer's saved netCode or a corrected
-        code explicitly. Omit netCode for address delivery. The server sets the SF attribute to Residential.
+        400 logistics.shippingDestinationUnsupported. For HK pickup, omitted netCode uses the order's saved
+        pickup code. Supply a string to override it or null for address delivery. With no saved code,
+        omission also selects address delivery. The server sets the SF attribute to Residential.
         Recipient corrections affect the booking, not the saved order. Use customs to replace saved declaration
         defaults. Retry transport failures with the same body and key. A reconciliation error requires checking
         SF; this endpoint does not resolve it automatically. Change submitted shipping data with a new key only
@@ -88800,7 +88801,10 @@ components:
           maxLength: 128
           pattern: ^[A-Za-z0-9._:-]+$
         netCode:
-          type: string
+          description: Omit to use the order's saved pickup code; a string overrides it, and null selects address delivery. HK pickup only.
+          type:
+          - string
+          - 'null'
           minLength: 1
           maxLength: 64
           pattern: ^[A-Za-z0-9_-]+$
@@ -88861,8 +88865,10 @@ components:
       type: object
       description: >-
         Required for CN and MO shipments unless the order has saved customs defaults for every item in one
-        currency. If supplied, provide one declaration row for every order line. Quantities come from the paid
-        order; declared unit values are independent of checkout discounts.
+        currency. Defaults are copied from products when the quote is created and saved in the order;
+        later product edits do not update existing quotes or orders. HK shipments do not send saved customs
+        defaults to SF. If supplied, provide one declaration row for every order line, including for HK.
+        Quantities come from the paid order; declared unit values are independent of checkout discounts.
       properties:
         currency:
           type: string

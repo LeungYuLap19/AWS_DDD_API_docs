@@ -446,7 +446,10 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.deepEqual(Object.keys(schema.properties), ['idempotencyKey', 'netCode', 'recipient', 'customs']);
   assert.deepEqual(schema.required, ['idempotencyKey']);
   assert.equal(schema.additionalProperties, false);
-  assert.match(shipment.description, /pass the buyer's saved netCode or a\s+corrected\s+code explicitly/);
+  assert.match(shipment.description, /omitted netCode uses the order's saved\s+pickup code/);
+  assert.match(shipment.description, /null for address delivery/);
+  assert.deepEqual(schema.properties.netCode.type, ['string', 'null']);
+  assert.equal(schema.properties.netCode.pattern, '^[A-Za-z0-9_-]+$');
   assert.deepEqual(shipment['x-permission-keys'], ['logistics.shipment.ship_any']);
   assert.deepEqual(shipment.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
   assert.match(shipment['x-permission-rule'], /Reach allows any physical order, including guest orders/);
@@ -492,6 +495,8 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   }
   assert.deepEqual(schema.properties.customs, { $ref: '#/components/schemas/ShipmentCustoms' });
   const customs = spec.components.schemas.ShipmentCustoms;
+  assert.match(customs.description, /Defaults are copied from products when the quote is created/);
+  assert.match(customs.description, /HK shipments do not send saved customs defaults to SF/);
   assert.deepEqual(customs.required, ['currency', 'items']);
   assert.equal(customs.additionalProperties, false);
   assert.equal(customs.properties.currency.pattern, '^\\s*[A-Za-z]{3}\\s*$');
