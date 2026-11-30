@@ -485,3 +485,81 @@ test('date and ObjectId request schemas accept surrounding whitespace', () => {
     assert.doesNotMatch(value, objectId);
   }
 });
+
+test('all datetime request fields use the shared UTC contract, including multipart and telemetry variants', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const { z } = require('../AWS_DDD_API/node_modules/zod');
+  const utc = spec.components.schemas.UtcDateTimeInput;
+  const runtime = z.toJSONSchema(z.iso.datetime().max(64));
+  for (const key of ['type', 'format', 'pattern', 'maxLength']) assert.equal(utc[key], runtime[key]);
+  const pattern = new RegExp(utc.pattern);
+  for (const value of ['2030-06-15T12:30Z', '2030-06-15T12:30:45Z', '2030-06-15T12:30:45.123Z']) {
+    assert.match(value, pattern);
+  }
+  for (const value of ['2030-06-15T12:30:45+00:00', '2030-06-15T20:30:45+08:00',
+    '2030-06-15T12:30:45', '2030-06-15 12:30:45', '2030-06-15',
+    '2030-02-30T12:30:45Z', ' 2030-06-15T12:30:45Z ']) assert.doesNotMatch(value, pattern);
+  const resolve = schema => schema.$ref
+    ? { ...schema.$ref.slice(2).split('/').reduce((value, key) => value[key], spec), ...schema }
+    : schema;
+  const bodyRoutes = new Set();
+  const queryRoutes = new Set();
+  function walk(input, label, found) {
+    const schema = resolve(input);
+    if (schema.format === 'date-time') {
+      assert.equal(input.$ref, '#/components/schemas/UtcDateTimeInput', label);
+      if (schema.example) assert.match(schema.example, pattern, label);
+      found();
+    }
+    for (const [name, child] of Object.entries(schema.properties || {})) walk(child, label + '.' + name, found);
+    if (schema.items) walk(schema.items, label + '[]', found);
+    for (const keyword of ['oneOf', 'anyOf', 'allOf']) {
+      for (const child of schema[keyword] || []) walk(child, label, found);
+    }
+  }
+  for (const [path, methods] of Object.entries(spec.paths)) {
+    for (const [method, operation] of Object.entries(methods)) {
+      const route = method.toUpperCase() + ' ' + path;
+      for (const media of Object.values(operation.requestBody?.content || {})) {
+        walk(media.schema, route, () => bodyRoutes.add(route));
+      }
+      for (const input of operation.parameters || []) {
+        const parameter = resolve(input);
+        if (parameter.in === 'query') walk(parameter.schema, route, () => queryRoutes.add(route));
+      }
+    }
+  }
+  assert.equal(bodyRoutes.size, 26);
+  assert.equal(queryRoutes.size, 11);
+  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 37);
+  for (const kind of ['summary', 'timeline']) {
+    const operation = spec.paths['/pets/{petId}/behavior/' + kind].get;
+    for (const name of ['from', 'to']) {
+      const parameter = operation.parameters.find(input => input.name === name);
+      assert.equal(parameter.schema.$ref, '#/components/schemas/UtcDateTimeInput');
+      assert.doesNotMatch(parameter.description, /Accepts YYYY-MM-DD|day\/month\/year/);
+    }
+  }
+  const recovery = spec.paths['/pets/recovery-cases'].get.parameters;
+  for (const name of ['from', 'to']) {
+    assert.deepEqual(recovery.find(parameter => parameter.name === name).schema.oneOf.map(branch => branch.$ref),
+      ['#/components/schemas/PetCalendarDate', '#/components/schemas/UtcDateTimeInput']);
+  }
+});
+
+test('all eight signed device routes retain UTC and Unix timestamp alternatives', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const timestamp = spec.components.parameters['x-timestamp'];
+  assert.equal(timestamp.schema.oneOf[0].$ref, '#/components/schemas/UtcDateTimeInput');
+  const unix = new RegExp(timestamp.schema.oneOf[1].pattern);
+  for (const value of ['1796034600', '1796034600000']) assert.match(value, unix);
+  for (const value of ['179603460', '179603460000', '1.7960346e9']) assert.doesNotMatch(value, unix);
+  let routes = 0;
+  for (const methods of Object.values(spec.paths)) {
+    for (const operation of Object.values(methods)) {
+      if ((operation.parameters || []).some(parameter => parameter.$ref === '#/components/parameters/x-timestamp')) routes++;
+    }
+  }
+  assert.equal(routes, 8);
+  assert.match(readFileSync('headers.html', 'utf8'), /Offsets and local datetimes are rejected/);
+});

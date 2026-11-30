@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-11-29.2
+  version: 2026-11-30.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. The error message is localized and
@@ -11,6 +11,10 @@ info:
     API Gateway and upstream providers can return different payloads. Public operations require neither an
     account access token nor an API key. Other route-specific checks still apply. Replace sample IDs, tokens,
     codes, and catalog selections with values from your environment before sending a request.
+    Request datetimes must end in uppercase Z, for example 2026-11-30T08:30:00Z. Clients convert local times
+    to UTC before sending and localize display themselves. Offsets (including +00:00), local datetimes and
+    surrounding whitespace are rejected. Calendar-only fields remain YYYY-MM-DD. Device-signing timestamps
+    additionally accept the documented Unix formats; provider callbacks retain their own formats.
 servers:
 - url: https://{apiId}.execute-api.{region}.amazonaws.com/{stage}
   description: Set these variables to the deployed API Gateway stage.
@@ -1572,17 +1576,15 @@ paths:
       - name: from
         in: query
         required: false
-        description: "Inclusive occurredAt lower bound as an ISO 8601 timestamp with Z or an offset."
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed to.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: to
         in: query
         required: false
-        description: "Inclusive occurredAt upper bound as an ISO 8601 timestamp with Z or an offset; cannot precede from."
+        description: Inclusive upper bound as UTC datetime ending in Z.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortOrder
         in: query
         required: false
@@ -9393,17 +9395,15 @@ paths:
       - name: createdAtFrom
         in: query
         required: false
-        description: Inclusive creation-time lower bound. Supply an offset or UTC, and do not exceed createdAtTo.
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: createdAtTo
         in: query
         required: false
-        description: Inclusive creation-time upper bound. Supply an offset or UTC.
+        description: Inclusive upper bound as UTC datetime ending in Z.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: userId
         in: query
         required: false
@@ -13499,18 +13499,14 @@ paths:
         in: query
         required: false
         schema:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed submittedTo.
       - name: submittedTo
         in: query
         required: false
         schema:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive upper bound as UTC datetime ending in Z.
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: Requires support.bug_report.list_all. Reaches all submitted reports.
@@ -43749,15 +43745,13 @@ paths:
       - name: receivedAtFrom
         in: query
         schema:
-          type: string
-          format: date-time
-        description: Inclusive receipt timestamp. Include a timezone offset or Z.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed receivedAtTo.
       - name: receivedAtTo
         in: query
         schema:
-          type: string
-          format: date-time
-        description: Inclusive receipt timestamp. Include a timezone offset or Z.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive upper bound as UTC datetime ending in Z.
       - name: petId
         in: path
         required: true
@@ -44815,24 +44809,22 @@ paths:
       - name: from
         in: query
         required: false
-        description: 'Inclusive event bound. A date starts at 00:00 UTC. For date-only records, compares the UTC calendar day.'
+        description: Inclusive event bound. A date starts at 00:00 UTC. For date-only records, compares the UTC calendar
+          day. Datetimes must end in Z.
         schema:
-          type: string
           oneOf:
-          - format: date
-          - format: date-time
+          - $ref: '#/components/schemas/PetCalendarDate'
+          - $ref: '#/components/schemas/UtcDateTimeInput'
         example: '2026-09-01'
       - name: to
         in: query
         required: false
-        description: >-
-          Inclusive event bound. A date ends at 23:59:59.999 UTC. For date-only records, compares the UTC calendar
-          day.
+        description: Inclusive event bound. A date ends at 23:59:59.999 UTC. For date-only records, compares the UTC calendar
+          day. Datetimes must end in Z.
         schema:
-          type: string
           oneOf:
-          - format: date
-          - format: date-time
+          - $ref: '#/components/schemas/PetCalendarDate'
+          - $ref: '#/components/schemas/UtcDateTimeInput'
         example: '2026-09-30'
       - name: sortBy
         in: query
@@ -48251,24 +48243,16 @@ paths:
         in: query
         required: true
         schema:
-          type: string
-          minLength: 1
-          maxLength: 64
-          example: '2026-11-25'
-        description: >-
-          Inclusive start. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601 timestamp. YYYY-MM-DD starts at
-          midnight UTC.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+          example: '2026-11-25T00:00:00Z'
+        description: Inclusive start as UTC datetime ending in Z.
       - name: to
         in: query
         required: true
         schema:
-          type: string
-          minLength: 1
-          maxLength: 64
-          example: '2026-11-25'
-        description: >-
-          Includes timestamps before this value plus 24 hours. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601
-          timestamp. YYYY-MM-DD starts at midnight UTC.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+          example: '2026-11-25T00:00:00Z'
+        description: UTC datetime ending in Z; includes timestamps before this value plus 24 hours.
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: >-
@@ -48527,24 +48511,16 @@ paths:
         in: query
         required: true
         schema:
-          type: string
-          minLength: 1
-          maxLength: 64
-          example: '2026-11-25'
-        description: >-
-          Inclusive start. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601 timestamp. YYYY-MM-DD starts at
-          midnight UTC.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+          example: '2026-11-25T00:00:00Z'
+        description: Inclusive start as UTC datetime ending in Z.
       - name: to
         in: query
         required: true
         schema:
-          type: string
-          minLength: 1
-          maxLength: 64
-          example: '2026-11-25'
-        description: >-
-          Ends at the UTC bucket containing this value. Accepts YYYY-MM-DD, day/month/year, or an ISO 8601
-          timestamp. YYYY-MM-DD starts at midnight UTC.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+          example: '2026-11-25T00:00:00Z'
+        description: UTC datetime ending in Z; ends at the UTC bucket containing this value.
       - name: bucket
         in: query
         required: false
@@ -55885,13 +55861,13 @@ paths:
       - name: occurredFrom
         in: query
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed occurredTo.
       - name: occurredTo
         in: query
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive upper bound as UTC datetime ending in Z.
       - name: sortOrder
         in: query
         schema:
@@ -66353,8 +66329,8 @@ paths:
         userId, requires subscription.payment.list_all for the unscoped list.
       description: >-
         Lists subscription purchase attempts, not individual recurring charges. Omitting status includes all
-        statuses. Dates are inclusive offset timestamps; createdAtFrom must not exceed createdAtTo. Checkout
-        secrets, billing contacts, and private provider references are excluded.
+        statuses. Dates are inclusive UTC timestamps ending in Z; createdAtFrom must not exceed createdAtTo.
+        Checkout secrets, billing contacts, and private provider references are excluded.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -66668,17 +66644,15 @@ paths:
       - name: createdAtFrom
         in: query
         required: false
-        description: Inclusive lower bound.
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: createdAtTo
         in: query
         required: false
-        description: Inclusive upper bound.
+        description: Inclusive upper bound as UTC datetime ending in Z.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -76704,17 +76678,15 @@ paths:
       - name: expiresAtFrom
         in: query
         required: false
-        description: 'Inclusive expiry lower bound. Supply an offset or UTC, and do not exceed expiresAtTo.'
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed expiresAtTo.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: expiresAtTo
         in: query
         required: false
-        description: Inclusive expiry upper bound. Supply an offset or UTC.
+        description: Inclusive upper bound as UTC datetime ending in Z.
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -84653,13 +84625,13 @@ paths:
       - name: effectiveAtFrom
         in: query
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed effectiveAtTo.
       - name: effectiveAtTo
         in: query
         schema:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        description: Inclusive upper bound as UTC datetime ending in Z.
       - name: sortOrder
         in: query
         schema:
@@ -86635,9 +86607,15 @@ components:
       name: x-timestamp
       in: header
       required: true
-      description: Signed request time; server checks the allowed clock window.
+      description: >-
+        Signed UTC time ending in Z, or 10-digit Unix seconds or 13-digit Unix milliseconds. Must be within
+        five minutes of server time. Header values are trimmed before verification.
       schema:
-        type: string
+        oneOf:
+        - $ref: '#/components/schemas/UtcDateTimeInput'
+        - type: string
+          pattern: '^(?:\d{10}|\d{13})$'
+      example: '2026-11-30T08:30:00Z'
     x-nonce:
       name: x-nonce
       in: header
@@ -86653,6 +86631,15 @@ components:
       schema:
         type: string
   schemas:
+    UtcDateTimeInput:
+      type: string
+      maxLength: 64
+      format: date-time
+      pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+      description: >-
+        UTC datetime ending in uppercase Z, at most 64 characters. Offsets, local times and surrounding
+        whitespace are rejected.
+      example: '2026-11-25T00:00:00Z'
     OrganizationPolicyImpactReport:
       type: object
       required:
@@ -87326,17 +87313,11 @@ components:
             uniqueItems: true
             description: Subset of requested keys. Omit to grant all requested keys.
           consentedFrom:
-            type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+            $ref: '#/components/schemas/UtcDateTimeInput'
             description: Start within the requested time window. Defaults to requestedFrom.
           consentedUntil:
-            type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
-            description: 'End after consentedFrom, in the future, and at or before requestedUntil. Defaults to requestedUntil.'
+            $ref: '#/components/schemas/UtcDateTimeInput'
+            description: End after consentedFrom, in the future, and at or before requestedUntil. Defaults to requestedUntil.
         required:
         - decision
         additionalProperties: false
@@ -88425,10 +88406,7 @@ components:
           minLength: 1
           maxLength: 128
         collectedAt:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
         schemaVersion:
           type: string
           minLength: 1
@@ -88627,9 +88605,7 @@ components:
           maxLength: 128
           pattern: ^[A-Za-z0-9._:-]+$
         deliveredAt:
-          type: string
-          format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
       required:
       - idempotencyKey
       additionalProperties: false
@@ -88829,9 +88805,7 @@ components:
                 type: string
                 const: kg
               measuredAt:
-                type: string
-                format: date-time
-                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                $ref: '#/components/schemas/UtcDateTimeInput'
             required:
             - value
             - unit
@@ -89536,10 +89510,7 @@ components:
           - type: 'null'
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -89609,10 +89580,7 @@ components:
           - type: 'null'
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -89656,15 +89624,9 @@ components:
           minLength: 1
           maxLength: 1000
         requestedFrom:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
         requestedUntil:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
           description: Must be after requestedFrom and later than the current time.
       required:
       - requestedPermissionKeys
@@ -89808,11 +89770,9 @@ components:
           - unknown
           type: string
         effectiveAt:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          anyOf:
+          - $ref: '#/components/schemas/UtcDateTimeInput'
+          - type: 'null'
         placeDescription:
           type:
           - string
@@ -90280,12 +90240,8 @@ components:
             type: object
             properties:
               timestamp:
-                type: string
-                minLength: 1
-                maxLength: 64
-                description: >-
-                  Send an ISO timestamp with a UTC or numeric offset. Legacy YYYY-MM-DD HH:mm:ss is interpreted in
-                  UTC.
+                $ref: '#/components/schemas/UtcDateTimeInput'
+                description: UTC event time ending in Z; offsets and legacy space-separated timestamps are rejected.
               behavior:
                 type: string
                 maxLength: 500
@@ -90339,9 +90295,7 @@ components:
             type: object
             properties:
               timestamp:
-                type: string
-                minLength: 1
-                maxLength: 64
+                $ref: '#/components/schemas/UtcDateTimeInput'
               durationSeconds:
                 type: integer
                 minimum: 1
@@ -90787,10 +90741,7 @@ components:
                 type: string
                 const: kg
               measuredAt:
-                type: string
-                format: date-time
-                pattern: >-
-                  ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                $ref: '#/components/schemas/UtcDateTimeInput'
             required:
             - value
             - unit
@@ -91091,10 +91042,7 @@ components:
           minLength: 1
           maxLength: 200
         occurredAt:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
         status:
           default: in_progress
           type: string
@@ -91103,10 +91051,7 @@ components:
           - completed
         completedAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         summary:
           type: string
@@ -91150,10 +91095,7 @@ components:
           minLength: 1
           maxLength: 200
         occurredAt:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
         status:
           type: string
           enum:
@@ -91162,10 +91104,7 @@ components:
           - cancelled
         completedAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         summary:
           type: string
@@ -91467,10 +91406,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91514,10 +91450,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91559,10 +91492,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91651,10 +91581,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91741,10 +91668,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91790,10 +91714,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91837,10 +91758,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91890,10 +91808,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91941,10 +91856,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -91956,10 +91868,7 @@ components:
           properties:
             cbcDate:
               anyOf:
-              - type: string
-                format: date-time
-                pattern: >-
-                  ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+              - $ref: '#/components/schemas/UtcDateTimeInput'
               - type: 'null'
             knownFipHistory:
               anyOf:
@@ -92002,10 +91911,7 @@ components:
       properties:
         occurredAt:
           anyOf:
-          - type: string
-            format: date-time
-            pattern: >-
-              ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          - $ref: '#/components/schemas/UtcDateTimeInput'
           - type: 'null'
         occurredDate:
           anyOf:
@@ -92017,10 +91923,7 @@ components:
           properties:
             cbcDate:
               anyOf:
-              - type: string
-                format: date-time
-                pattern: >-
-                  ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+              - $ref: '#/components/schemas/UtcDateTimeInput'
               - type: 'null'
             knownFipHistory:
               anyOf:
@@ -92814,11 +92717,8 @@ components:
           minimum: 1
           maximum: 366
         expiresAt:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
-          description: Must be in the future; include UTC Z or a numeric offset.
+          $ref: '#/components/schemas/UtcDateTimeInput'
+          description: Must be in the future.
         maxRedemptions:
           type: integer
           minimum: 1
@@ -92836,10 +92736,7 @@ components:
         active:
           type: boolean
         expiresAt:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          $ref: '#/components/schemas/UtcDateTimeInput'
         maxRedemptions:
           type: integer
           minimum: 1
@@ -93132,11 +93029,9 @@ components:
           - 'null'
           maxLength: 5000
         sourceCreatedAt:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$'
+          anyOf:
+          - $ref: '#/components/schemas/UtcDateTimeInput'
+          - type: 'null'
           description: Leave out to use the write time. Pass null to store an unknown source time.
       required:
       - siteName
@@ -93219,11 +93114,9 @@ components:
           - 'null'
           maxLength: 5000
         sourceCreatedAt:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$'
+          anyOf:
+          - $ref: '#/components/schemas/UtcDateTimeInput'
+          - type: 'null'
       required:
       - expectedRevision
       minProperties: 2

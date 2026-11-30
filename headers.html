@@ -76,7 +76,7 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
             <tbody>
               <tr><td><code>x-deployment-id</code></td><td>Selects the registered deployment used to resolve the device secret.</td></tr>
               <tr><td><code>x-device-id</code></td><td>Signed device identifier; currently informational after signature verification.</td></tr>
-              <tr><td><code>x-timestamp</code></td><td>Signed request time. Send ISO 8601 UTC, 10-digit Unix seconds, or 13-digit Unix milliseconds within five minutes of server time.</td></tr>
+              <tr><td><code>x-timestamp</code></td><td>Signed request time. Send UTC ending in uppercase <code>Z</code>, 10-digit Unix seconds, or 13-digit Unix milliseconds within five minutes of server time. Offsets and local datetimes are rejected.</td></tr>
               <tr><td><code>x-nonce</code></td><td>Unique signed value; reusing a nonce for a deployment is rejected.</td></tr>
               <tr><td><code>x-signature</code></td><td>Hex HMAC-SHA256 using the registered device secret.</td></tr>
             </tbody>
@@ -84,7 +84,7 @@ X-Acting-Organization: &lt;organization-id&gt;</pre>
         </div>
         <p>Sort decoded query pairs by key, then by value, using JavaScript <code>localeCompare</code>. Encode each key and value with <code>encodeURIComponent</code>, replace <code>%20</code> with <code>+</code>, and join the <code>key=value</code> pairs with <code>&amp;</code>. Send each query key once. Omit the leading <code>?</code>.</p>
         <p>For example, <code>?z=a%20b&amp;a=%2B</code> becomes <code>a=%2B&amp;z=a+b</code>.</p>
-        <p>Join these eight fields with LF (<code>\n</code>) and no trailing newline. Keep the third line empty when there is no query. Hash the exact body bytes, or the empty body if absent.</p>
+        <p>Join these eight fields with LF (<code>\n</code>) and no trailing newline. Keep the third line empty when there is no query. Header values are trimmed before verification. Hash the exact body bytes, or the empty body if absent.</p>
         <pre class="header-guide-code">UPPERCASE_HTTP_METHOD
 request path as seen by the Lambda
 canonical query
