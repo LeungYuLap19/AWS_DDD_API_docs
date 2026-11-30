@@ -86173,6 +86173,7 @@ paths:
                       - organizationId
                       - clientUserId
                       - petId
+                      - display
                       - type
                       - severity
                       - ruleKey
@@ -86208,6 +86209,19 @@ paths:
                         petId:
                           type: string
                           description: MongoDB ObjectId.
+                        display:
+                          type: object
+                          description: >-
+                            List-only pet label resolved after recipient authorization and pagination. Null for
+                            missing, deleted or nameless pets. Stored IDs remain unchanged. No contact fields.
+                          required:
+                          - petName
+                          properties:
+                            petName:
+                              type:
+                              - string
+                              - 'null'
+                          additionalProperties: false
                         type:
                           type: string
                           enum:
