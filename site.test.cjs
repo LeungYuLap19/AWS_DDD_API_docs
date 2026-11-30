@@ -332,7 +332,31 @@ test('catalog separates public lookup from protected shop management', () => {
   assert.ok(!verify.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.missingBodyParams'));
   assert.notEqual(verify.requestBody.content['application/json'].example.shopCode, '');
   const product = spec.components.schemas.commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema;
-  assert.equal(product.anyOf.length, 4);
+  assert.equal(product.anyOf.length, 5);
+  assert.deepEqual(product.anyOf.at(-1), { required: ['customs'] });
+  assert.deepEqual(product.required, ['expectedRevision']);
+  assert.deepEqual(product.properties.customs.anyOf, [
+    { $ref: '#/components/schemas/ProductCustoms' }, { type: 'null' },
+  ]);
+  const create = spec.components.schemas.commerce_catalog_src_zodSchema_productSchemas_ts_createProductBodySchema;
+  assert.deepEqual(create.properties.customs, { $ref: '#/components/schemas/ProductCustoms' });
+  assert.ok(!create.required.includes('customs'));
+  for (const [path, method, status, permission] of [
+    ['/commerce/catalog/products/ptags', 'post', '201', 'commerce.ptag_product.create'],
+    ['/commerce/catalog/products/ptags/{productId}', 'patch', '200', 'commerce.ptag_product.update'],
+  ]) {
+    const operation = spec.paths[path][method];
+    assert.deepEqual(operation['x-permission-keys'], [permission]);
+    assert.deepEqual(operation.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
+    assert.equal(operation.responses[status].content['application/json'].schema.properties.data.$ref,
+      '#/components/schemas/PtagProductMutationView');
+  }
+  assert.equal(spec.components.schemas.PtagProductView.properties.customs, undefined);
+  assert.deepEqual(spec.components.schemas.PtagProductMutationView.required, ['customs']);
+  assert.deepEqual(spec.paths['/commerce/catalog/products/ptags'].get.responses['200']
+    .content['application/json'].schema.properties.data.items, { $ref: '#/components/schemas/PtagProductView' });
+  assert.deepEqual(spec.paths['/commerce/catalog/products/ptags/{productId}'].get.responses['200']
+    .content['application/json'].schema.properties.data, { $ref: '#/components/schemas/PtagProductView' });
 });
 
 test('physical orders document token boundaries, pagination and refund constraints', () => {
@@ -419,9 +443,96 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   }
   const shipment = spec.paths['/logistics/orders/{orderId}/ship'].post;
   const schema = spec.components.schemas.logistics_src_zodSchema_logisticsSchema_ts_shipOrderSchema;
-  assert.deepEqual(Object.keys(schema.properties), ['idempotencyKey', 'netCode']);
+  assert.deepEqual(Object.keys(schema.properties), ['idempotencyKey', 'netCode', 'recipient', 'customs']);
   assert.deepEqual(schema.required, ['idempotencyKey']);
-  assert.match(shipment.description, /pass the buyer's saved netCode or a corrected code explicitly/);
+  assert.equal(schema.additionalProperties, false);
+  assert.match(shipment.description, /pass the buyer's saved netCode or a\s+corrected\s+code explicitly/);
+  assert.deepEqual(shipment['x-permission-keys'], ['logistics.shipment.ship_any']);
+  assert.deepEqual(shipment.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
+  assert.match(shipment['x-permission-rule'], /Reach allows any physical order, including guest orders/);
+  const recipient = schema.properties.recipient;
+  assert.equal(recipient.type, 'object');
+  assert.equal(recipient.minProperties, 1);
+  assert.equal(recipient.required, undefined);
+  assert.equal(recipient.additionalProperties, false);
+  const draft = spec.components.schemas.commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema;
+  const address = draft.properties.shipping.oneOf[0];
+  const readShipping = spec.components.schemas.OwnedOrderView.properties.shipping;
+  for (const field of ['recipientName', 'phone', 'address', 'state', 'city', 'district', 'postalCode', 'email']) {
+    assert.ok(recipient.properties[field], field);
+    assert.ok(address.properties[field], field);
+    assert.ok(readShipping.properties[field], field);
+  }
+  for (const field of ['road', 'buildingNumber', 'company', 'certType', 'certCardNo', 'vat', 'eori']) {
+    for (const shipping of [recipient, ...draft.properties.shipping.oneOf, readShipping]) {
+      assert.equal(shipping.properties[field], undefined, field);
+    }
+  }
+  assert.equal(recipient.properties.recipientName.maxLength, 255);
+  assert.equal(recipient.properties.postalCode.maxLength, 32);
+  assert.equal(address.properties.recipientName.maxLength, 255);
+  assert.equal(address.properties.postalCode.maxLength, 32);
+  assert.equal(address.properties.country.pattern, '^\\s*[A-Za-z]{2}\\s*$');
+  assert.equal(address.properties.country.enum, undefined);
+  assert.equal(address.properties.state.pattern, undefined);
+  assert.equal(address.additionalProperties, false);
+  assert.equal(draft.properties.shipping.oneOf[1].properties.country.const, 'HK');
+  assert.match(draft.properties.shipping.description, /does not confirm carrier availability/);
+  assert.doesNotMatch(JSON.stringify({ shipment, recipient, draft, readShipping }),
+    /IUOP|internationalNotConfigured|SF_INTERNATIONAL_CONFIG|invoice|overseas/);
+  assert.equal(shipment.responses['503'], undefined);
+  for (const [status, key, message] of [
+    ['400', 'shippingDestinationUnsupported', 'Shipping currently supports Hong Kong, Macau and mainland China only'],
+    ['400', 'shippingDetailsIncomplete', 'Complete the recipient address and customs declaration for this destination'],
+    ['409', 'shipmentNeedsReconciliation', 'The SF booking needs reconciliation. Do not create another shipment'],
+  ]) {
+    const media = shipment.responses[status].content['application/json'];
+    assert.ok(media.schema.properties.errorKey.enum.includes('logistics.' + key));
+    assert.equal(media.examples['logistics_' + key].value.error, message);
+  }
+  assert.deepEqual(schema.properties.customs, { $ref: '#/components/schemas/ShipmentCustoms' });
+  const customs = spec.components.schemas.ShipmentCustoms;
+  assert.deepEqual(customs.required, ['currency', 'items']);
+  assert.equal(customs.additionalProperties, false);
+  assert.equal(customs.properties.currency.pattern, '^\\s*[A-Za-z]{3}\\s*$');
+  assert.equal(customs.properties.items.minItems, 1);
+  assert.equal(customs.properties.items.maxItems, 20);
+  assert.match(customs.properties.items.description, /itemIndex must be unique/);
+  const item = customs.properties.items.items;
+  assert.deepEqual(item.allOf, [{ $ref: '#/components/schemas/CustomsItem' }]);
+  assert.deepEqual(item.required, ['itemIndex']);
+  assert.equal(item.unevaluatedProperties, false);
+  assert.equal(item.properties.itemIndex.minimum, 0);
+  assert.equal(item.properties.itemIndex.maximum, 19);
+  const fields = spec.components.schemas.CustomsItem;
+  assert.deepEqual(fields.required, ['description', 'originCountry', 'unitValue', 'unitWeightKg']);
+  assert.equal(fields.properties.description.maxLength, 100);
+  assert.equal(fields.properties.originCountry.pattern, '^\\s*[A-Za-z]{2}\\s*$');
+  const valuePattern = new RegExp(fields.properties.unitValue.pattern);
+  for (const value of ['0.01', '50.00', '9999999.99']) assert.match(value, valuePattern);
+  for (const value of ['0.00', '01.00', '10000000.00', '1.001', '-1.00']) assert.doesNotMatch(value, valuePattern);
+  assert.equal(fields.properties.hsCode.pattern, '^\\s*\\d{6,12}\\s*$');
+  for (const country of [address.properties.country, recipient.properties.country, fields.properties.originCountry]) {
+    for (const input of ['HK', 'cn', ' MO ', '\tCN\n']) assert.match(input, new RegExp(country.pattern));
+    for (const input of ['', 'C', 'CHN', 'C N', '123']) assert.doesNotMatch(input, new RegExp(country.pattern));
+  }
+  for (const currency of [customs.properties.currency, spec.components.schemas.ProductCustoms.properties.currency]) {
+    assert.match(' hkd ', new RegExp(currency.pattern));
+    assert.doesNotMatch('HK', new RegExp(currency.pattern));
+    assert.doesNotMatch('HKD1', new RegExp(currency.pattern));
+  }
+  assert.match(' 392690 ', new RegExp(fields.properties.hsCode.pattern));
+  assert.doesNotMatch('39 2690', new RegExp(fields.properties.hsCode.pattern));
+  assert.match(shipment.description, /not the saved order/);
+  assert.match(shipment.description, /does not resolve it automatically/);
+  for (const weight of [fields.properties.unitWeightKg, customs.properties.totalWeightKg]) {
+    assert.equal(weight.minimum, 0.01);
+    assert.equal(weight.exclusiveMinimum, undefined);
+    assert.equal(weight.multipleOf, 0.01);
+  }
+  assert.equal(fields.properties.unitWeightKg.maximum, 1000);
+  assert.equal(customs.properties.totalWeightKg.maximum, 10000);
+  assert.deepEqual(spec.components.schemas.ProductCustoms.allOf, [{ $ref: '#/components/schemas/CustomsItem' }]);
   assert.deepEqual(shipment.responses['502'].content['application/json'].schema.properties.errorKey.enum, ['common.internalError']);
   const delivery = spec.paths['/logistics/orders/{orderId}/deliver'].post;
   assert.match(delivery.description, /no more than five minutes ahead/);

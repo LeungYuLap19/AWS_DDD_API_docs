@@ -5742,7 +5742,7 @@ paths:
       summary: '[PUBLIC] List Products'
       operationId: R175
       x-public: true
-      description: "Lists all PTag products, newest first, without pagination. No query parameters are accepted."
+      description: "Lists all PTag products, newest first, without pagination. Public responses omit customs defaults. No query parameters are accepted."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -5846,7 +5846,7 @@ paths:
       - commerce-catalog
       summary: Create Product
       operationId: R178
-      description: "Creates a PTag product with revision 0. Monetary values allow up to two decimal places; option and tier names must be unique ignoring case. No query parameters are accepted."
+      description: "Creates a PTag product with revision 0 and optional customs defaults. Monetary values allow up to two decimal places; option and tier names must be unique ignoring case. No query parameters are accepted."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -5868,7 +5868,7 @@ paths:
                   requestId:
                     type: string
                   data:
-                    $ref: '#/components/schemas/PtagProductView'
+                    $ref: '#/components/schemas/PtagProductMutationView'
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -6050,6 +6050,13 @@ paths:
               tiers:
               - type: example
                 price: 0
+              customs:
+                description: Pet identification tag
+                originCountry: CN
+                unitValue: '50.00'
+                unitWeightKg: 0.05
+                currency: HKD
+                hsCode: '392690'
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_productSchemas_ts_createProductBodySchema'
       parameters:
@@ -6062,7 +6069,7 @@ paths:
       summary: '[PUBLIC] Read Product'
       operationId: R176
       x-public: true
-      description: "Returns one PTag product by document ID. No query parameters are accepted."
+      description: "Returns one PTag product by document ID. Public responses omit customs defaults. No query parameters are accepted."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -6214,7 +6221,7 @@ paths:
       - commerce-catalog
       summary: Update Product
       operationId: R180
-      description: "Updates supplied product fields using expectedRevision, then increments revision. Provide at least one changed field; options and tiers replace their complete lists. No query parameters are accepted."
+      description: "Updates supplied product fields using expectedRevision, then increments revision. Provide at least one changed field. Options and tiers replace their complete lists. Supply a customs object to replace its defaults or null to clear them. No query parameters are accepted."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -6236,7 +6243,7 @@ paths:
                   requestId:
                     type: string
                   data:
-                    $ref: '#/components/schemas/PtagProductView'
+                    $ref: '#/components/schemas/PtagProductMutationView'
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -6504,6 +6511,7 @@ paths:
             example:
               expectedRevision: '1'
               name: Updated name
+              customs: null
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema'
   /commerce/checkouts/drafts:
@@ -6516,8 +6524,9 @@ paths:
         Creates a guest order from a quote using the matching x-checkout-token issued by the quote endpoint. Copies
         quote-owned printing photos; do not submit asset IDs. Checkout access lasts 30 minutes. Replays return the
         existing order without changing billing or shipping. For HK pickup, save shipping.pickup.netCode and
-        locationName from the lookup; no SF validation runs here. Collect complete billing before drafting for
-        CreditCard; see the billingAddress fields.
+        locationName from the lookup; no SF validation runs here. Supply shipping.phone for a separate recipient
+        number. When omitted, checkout saves customer.phone as the shipping phone. Collect complete billing before
+        drafting for CreditCard; see the billingAddress fields.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -6786,6 +6795,49 @@ paths:
                     pickup:
                       netCode: EXAMPLE_PICKUP_CODE
                       locationName: SF pickup location from lookup
+              mainlandChina:
+                summary: Mainland China address with a separate recipient phone
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: Alex
+                    lastName: Chan
+                    phone: '+85291234567'
+                    billingAddress:
+                      address: 123 Example Road
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Jane Chen
+                    phone: '+8613812345678'
+                    address: 123 Example Road
+                    country: CN
+                    state: Guangdong
+                    city: Shenzhen
+                    district: Nanshan
+                    postalCode: '518000'
+              macau:
+                summary: Macau address with a separate recipient phone
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: Alex
+                    lastName: Chan
+                    phone: '+85291234567'
+                    billingAddress:
+                      address: 123 Example Road
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Alex Chan
+                    phone: '+85366123456'
+                    address: 123 Example Road
+                    country: MO
+                    city: Macau
+                    district: Taipa
+                    email: recipient@example.com
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
@@ -20997,10 +21049,14 @@ paths:
       summary: Ship Order
       operationId: R199
       description: >-
-        Creates an SF waybill for a paid physical order, emails the PDF internally, and marks the order shipped.
-        For pickup, pass the buyer's saved netCode or a corrected code explicitly. Omit netCode for address
-        delivery. The server sets the SF attribute to Residential. Retry an uncertain result with the same body
-        and key. Change the code with a new key only after confirmed SF rejection with no waybill.
+        Books SF shipping for a paid physical order, emails the waybill PDF internally, and marks the order shipped.
+        Shipping supports only Hong Kong (HK), mainland China (CN) and Macau (MO). Other destinations return
+        400 logistics.shippingDestinationUnsupported. For HK pickup, pass the buyer's saved netCode or a corrected
+        code explicitly. Omit netCode for address delivery. The server sets the SF attribute to Residential.
+        Recipient corrections affect the booking, not the saved order. Use customs to replace saved declaration
+        defaults. Retry transport failures with the same body and key. A reconciliation error requires checking
+        SF; this endpoint does not resolve it automatically. Change submitted shipping data with a new key only
+        after confirmed SF rejection with no waybill.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21064,6 +21120,8 @@ paths:
                     - common.invalidPathParam
                     - common.invalidQueryParams
                     - common.missingBodyParams
+                    - logistics.shippingDetailsIncomplete
+                    - logistics.shippingDestinationUnsupported
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21103,6 +21161,20 @@ paths:
                     success: false
                     errorKey: common.missingBodyParams
                     error: Missing required request body parameters
+                logistics_shippingDetailsIncomplete:
+                  summary: logistics.shippingDetailsIncomplete
+                  description: The recipient details or customs declaration fail the destination's booking requirements.
+                  value:
+                    success: false
+                    errorKey: logistics.shippingDetailsIncomplete
+                    error: Complete the recipient address and customs declaration for this destination
+                logistics_shippingDestinationUnsupported:
+                  summary: logistics.shippingDestinationUnsupported
+                  description: The saved or corrected destination is not HK, CN or MO.
+                  value:
+                    success: false
+                    errorKey: logistics.shippingDestinationUnsupported
+                    error: Shipping currently supports Hong Kong, Macau and mainland China only
         '401':
           description: Authentication required.
           content:
@@ -21235,6 +21307,7 @@ paths:
                     - logistics.invalidShipmentState
                     - logistics.orderAlreadyShipped
                     - logistics.orderNotReadyToShip
+                    - logistics.shipmentNeedsReconciliation
                     - logistics.shippingIdempotencyConflict
                     - logistics.shippingInProgress
                     description: Stable key for frontend handling; error text is localized.
@@ -21269,6 +21342,13 @@ paths:
                     success: false
                     errorKey: logistics.orderNotReadyToShip
                     error: Only a paid order can be shipped
+                logistics_shipmentNeedsReconciliation:
+                  summary: logistics.shipmentNeedsReconciliation
+                  description: SF booking outcome is uncertain. Do not create another shipment until it is reconciled.
+                  value:
+                    success: false
+                    errorKey: logistics.shipmentNeedsReconciliation
+                    error: The SF booking needs reconciliation. Do not create another shipment
                 logistics_shippingIdempotencyConflict:
                   summary: logistics.shippingIdempotencyConflict
                   description: >-
@@ -21412,6 +21492,47 @@ paths:
                 value:
                   idempotencyKey: example
                   netCode: EXAMPLE_PICKUP_CODE
+              mainlandChina:
+                summary: Mainland China delivery with regional address and customs
+                value:
+                  idempotencyKey: ship-cn-example
+                  recipient:
+                    country: CN
+                    state: Guangdong
+                    city: Shenzhen
+                    district: Nanshan
+                    postalCode: '518000'
+                    address: 123 Example Road
+                  customs:
+                    currency: HKD
+                    items:
+                    - itemIndex: 0
+                      description: Pet identification tag
+                      originCountry: CN
+                      unitValue: '50.00'
+                      unitWeightKg: 0.05
+                      hsCode: '392690'
+              macau:
+                summary: Macau delivery with recipient corrections and customs
+                value:
+                  idempotencyKey: ship-mo-example
+                  recipient:
+                    recipientName: Alex Chan
+                    phone: '+85366123456'
+                    address: 123 Example Road
+                    country: MO
+                    city: Macau
+                    district: Taipa
+                    email: recipient@example.com
+                  customs:
+                    currency: HKD
+                    items:
+                      - itemIndex: 0
+                        description: Pet identification tag
+                        originCountry: CN
+                        unitValue: '50.00'
+                        unitWeightKg: 0.05
+                    totalWeightKg: 0.1
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_shipOrderSchema'
       x-request-schema-source: functions/logistics/src/zodSchema/logisticsSchema.ts#shipOrderSchema
@@ -72466,8 +72587,9 @@ paths:
       description: >-
         Creates or resumes an active user's order using the matching quote token. Can claim a guest draft for that
         user, but cannot move an owned draft to another user. Replays require live checkout access and do not update
-        billing or shipping. Copies quote-owned printing photos. HK pickup is saved without SF validation. Collect
-        complete billing before drafting for CreditCard; see the billingAddress fields.
+        billing or shipping. Copies quote-owned printing photos. HK pickup is saved without SF validation. Supply
+        shipping.phone for a separate recipient number. When omitted, checkout saves customer.phone as the shipping
+        phone. Collect complete billing before drafting for CreditCard; see the billingAddress fields.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -72823,6 +72945,49 @@ paths:
                     pickup:
                       netCode: EXAMPLE_PICKUP_CODE
                       locationName: SF pickup location from lookup
+              mainlandChina:
+                summary: Mainland China address with a separate recipient phone
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: Alex
+                    lastName: Chan
+                    phone: '+85291234567'
+                    billingAddress:
+                      address: 123 Example Road
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Jane Chen
+                    phone: '+8613812345678'
+                    address: 123 Example Road
+                    country: CN
+                    state: Guangdong
+                    city: Shenzhen
+                    district: Nanshan
+                    postalCode: '518000'
+              macau:
+                summary: Macau address with a separate recipient phone
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: Alex
+                    lastName: Chan
+                    phone: '+85291234567'
+                    billingAddress:
+                      address: 123 Example Road
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Alex Chan
+                    phone: '+85366123456'
+                    address: 123 Example Road
+                    country: MO
+                    city: Macau
+                    district: Taipa
+                    email: recipient@example.com
             schema:
               $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
       x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
@@ -87887,7 +88052,10 @@ components:
           - billingAddress
           additionalProperties: false
         shipping:
-          description: Address delivery or HK pickup snapshot. The saved phone is customer.phone, even when shipping.phone is supplied.
+          description: Address delivery or HK pickup snapshot. Checkout saves shipping.phone when supplied and
+            uses customer.phone otherwise. For address delivery, supply state or province, city and any available
+            district, postal code and email for fulfillment. Country validation checks only the ISO2 format;
+            acceptance by checkout does not confirm carrier availability.
           oneOf:
           - type: object
             properties:
@@ -87904,15 +88072,29 @@ components:
                 maxLength: 500
               state:
                 type: string
-                pattern: ^[A-Za-z]{2}$
+                minLength: 1
+                maxLength: 128
               country:
                 type: string
-                pattern: ^[A-Za-z]{2}$
+                pattern: ^\s*[A-Za-z]{2}\s*$
+              city:
+                type: string
+                minLength: 1
+                maxLength: 128
+              district:
+                type: string
+                minLength: 1
+                maxLength: 128
               postalCode:
                 type: string
                 pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
                 minLength: 1
                 maxLength: 32
+              email:
+                type: string
+                maxLength: 254
+                format: email
+                pattern: ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
             required:
             - recipientName
             - address
@@ -88622,8 +88804,98 @@ components:
           minLength: 1
           maxLength: 64
           pattern: ^[A-Za-z0-9_-]+$
+        recipient:
+          type: object
+          description: >-
+            Supply at least one field to override the saved recipient for this booking. Shipping supports
+            only HK, CN and MO; other destinations return 400 logistics.shippingDestinationUnsupported.
+            Mainland China requires state (province) and city. The regional SF service allows up to 25
+            characters for postalCode when sent. Request validation accepts recipientName up to 255 characters
+            and postalCode up to 32 characters.
+          minProperties: 1
+          properties:
+            recipientName:
+              type: string
+              minLength: 1
+              maxLength: 255
+            phone:
+              type: string
+              pattern: ^\+[1-9]\d{1,14}$
+            address:
+              type: string
+              minLength: 1
+              maxLength: 500
+            state:
+              type: string
+              minLength: 1
+              maxLength: 128
+            country:
+              type: string
+              pattern: ^\s*[A-Za-z]{2}\s*$
+              description: Two-letter code, trimmed and normalized to uppercase. Booking supports only HK, CN and MO.
+            city:
+              type: string
+              minLength: 1
+              maxLength: 128
+            district:
+              type: string
+              minLength: 1
+              maxLength: 128
+            postalCode:
+              type: string
+              pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+              minLength: 1
+              maxLength: 32
+            email:
+              type: string
+              maxLength: 254
+              format: email
+              pattern: ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+          additionalProperties: false
+        customs:
+          $ref: '#/components/schemas/ShipmentCustoms'
       required:
       - idempotencyKey
+      additionalProperties: false
+    ShipmentCustoms:
+      type: object
+      description: >-
+        Required for CN and MO shipments unless the order has saved customs defaults for every item in one
+        currency. If supplied, provide one declaration row for every order line. Quantities come from the paid
+        order; declared unit values are independent of checkout discounts.
+      properties:
+        currency:
+          type: string
+          pattern: ^\s*[A-Za-z]{3}\s*$
+          description: Three-letter currency code, trimmed and normalized to uppercase.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: Each itemIndex must be unique.
+          items:
+            allOf:
+            - $ref: '#/components/schemas/CustomsItem'
+            type: object
+            properties:
+              itemIndex:
+                type: integer
+                minimum: 0
+                maximum: 19
+                description: Zero-based order line index.
+            required:
+            - itemIndex
+            unevaluatedProperties: false
+        totalWeightKg:
+          type: number
+          minimum: 0.01
+          maximum: 10000
+          multipleOf: 0.01
+          description: Total parcel weight. Defaults to the sum of unit weights multiplied by their quantities.
+            When supplied, it must be at least that sum.
+      required:
+      - currency
+      - items
       additionalProperties: false
     iam_organization_src_zodSchema_organizationSchemas_ts_updateOrganizationBodySchema:
       type: object
@@ -90148,6 +90420,8 @@ components:
             - type
             - price
             additionalProperties: false
+        customs:
+          $ref: '#/components/schemas/ProductCustoms'
       required:
       - name
       - tiers
@@ -90212,14 +90486,61 @@ components:
             - type
             - price
             additionalProperties: false
+        customs:
+          description: Replace the customs defaults or pass null to clear them.
+          anyOf:
+          - $ref: '#/components/schemas/ProductCustoms'
+          - type: 'null'
       anyOf:
       - required: [name]
       - required: [deliveryCharge]
       - required: [options]
       - required: [tiers]
+      - required: [customs]
       required:
       - expectedRevision
       additionalProperties: false
+    CustomsItem:
+      type: object
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 100
+        originCountry:
+          type: string
+          pattern: ^\s*[A-Za-z]{2}\s*$
+          description: Two-letter origin country code, trimmed and normalized to uppercase.
+        unitValue:
+          type: string
+          pattern: ^(?!0\.00$)(?:0|[1-9]\d{0,6})\.\d{2}$
+          description: Positive value per unit with up to seven integer digits and exactly two decimal places.
+        unitWeightKg:
+          type: number
+          minimum: 0.01
+          maximum: 1000
+          multipleOf: 0.01
+        hsCode:
+          type: string
+          pattern: ^\s*\d{6,12}\s*$
+          description: Six to twelve digits after trimming surrounding whitespace.
+      required:
+      - description
+      - originCountry
+      - unitValue
+      - unitWeightKg
+    ProductCustoms:
+      allOf:
+      - $ref: '#/components/schemas/CustomsItem'
+      type: object
+      properties:
+        currency:
+          type: string
+          pattern: ^\s*[A-Za-z]{3}\s*$
+          description: Three-letter currency code, trimmed and normalized to uppercase.
+      required:
+      - currency
+      unevaluatedProperties: false
     device_src_zodSchema_behaviorBatchSchema_ts_behaviorBatchSchema:
       type: object
       properties:
@@ -93994,6 +94315,18 @@ components:
           - string
           - 'null'
           format: date-time
+    PtagProductMutationView:
+      allOf:
+      - $ref: '#/components/schemas/PtagProductView'
+      type: object
+      properties:
+        customs:
+          description: Product defaults for shipping declarations, or null when none are set.
+          anyOf:
+          - $ref: '#/components/schemas/ProductCustoms'
+          - type: 'null'
+      required:
+      - customs
     PublicOrderView:
       type: object
       properties:
@@ -94356,6 +94689,12 @@ components:
             country:
               type: string
             state:
+              type: string
+            city:
+              type: string
+            district:
+              type: string
+            email:
               type: string
             recipientName:
               type: string
