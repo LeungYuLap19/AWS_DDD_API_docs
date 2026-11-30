@@ -345,6 +345,10 @@ test('physical orders document token boundaries, pagination and refund constrain
   assert.match(draft.description, /issued by the quote endpoint/);
   const list = spec.paths['/commerce/orders'].get;
   assert.match(list['x-permission-rule'], /With userId, that key is excluded/);
+  const search = list.parameters.find((parameter) => parameter.name === 'search');
+  assert.equal(search.in, 'query');
+  assert.equal(search.required, false);
+  assert.deepEqual(search.schema, { type: 'string', maxLength: 254 });
   assert.deepEqual(list.parameters.find((parameter) => parameter.name === 'page').schema, { type: 'integer', minimum: 1, maximum: 10000, default: 1 });
   assert.deepEqual(list.parameters.find((parameter) => parameter.name === 'limit').schema, { type: 'integer', minimum: 1, maximum: 100, default: 30 });
   const payment = spec.paths['/commerce/orders/{orderId}/payments'].post;

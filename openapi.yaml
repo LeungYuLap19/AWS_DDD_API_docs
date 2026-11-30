@@ -9006,8 +9006,8 @@ paths:
       operationId: R185
       description: >-
         Lists physical-order summaries within the permitted user scope or across all users. Supports status,
-        inclusive creation-time bounds and sorting. Without status, returns all order statuses. Unknown query
-        parameters are rejected.
+        inclusive creation-time bounds, contact or PTag search, and sorting. Without status, returns all order
+        statuses. Unknown query parameters are rejected.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -9411,6 +9411,16 @@ paths:
         schema:
           type: string
           pattern: ^[0-9a-fA-F]{24}$
+      - name: search
+        in: query
+        required: false
+        description: >-
+          Case-insensitive literal substring of the saved customer or shipping email or phone, or an exact
+          PTag code linked to the order. The search is trimmed and ignored if blank. URL-encode a literal
+          plus sign as %2B.
+        schema:
+          type: string
+          maxLength: 254
       - name: page
         in: query
         required: false
@@ -92605,6 +92615,9 @@ components:
       type: object
       description: Optional list fields; createdAtFrom must not exceed createdAtTo. Unknown query fields are rejected.
       properties:
+        search:
+          type: string
+          maxLength: 254
         page:
           type: integer
           minimum: 1
