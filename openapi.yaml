@@ -6523,8 +6523,10 @@ paths:
       description: >-
         Creates a guest order from a quote using the matching x-checkout-token issued by the quote endpoint. Copies
         quote-owned printing photos; do not submit asset IDs. Checkout access lasts 30 minutes. Replays return the
-        existing order without changing billing or shipping. For HK pickup, save shipping.pickup.netCode and
-        locationName from the lookup; no SF validation runs here. Supply shipping.phone for a separate recipient
+        existing order without changing billing or shipping. For HK pickup, send shipping.pickup.netCode without
+        an address or locationName. The server resolves the point before consuming the quote and saves its full
+        address in shipping.address and name in shipping.pickup.locationName. Lookup failure leaves the quote
+        unconsumed; no waybill is created. Supply shipping.phone for a separate recipient
         number. When omitted, checkout saves customer.phone as the shipping phone. Collect complete billing before
         drafting for CreditCard; see the billingAddress fields.
       security:
@@ -6569,6 +6571,7 @@ paths:
                     - common.invalidBodyParams
                     - common.invalidQueryParams
                     - common.missingBodyParams
+                    - orders.errors.pickupUnavailable
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -6580,6 +6583,13 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
+                orders_pickupUnavailable:
+                  summary: orders.errors.pickupUnavailable
+                  description: The selected code does not identify an available self-pickup point; the quote remains unconsumed.
+                  value:
+                    success: false
+                    errorKey: orders.errors.pickupUnavailable
+                    error: The selected pickup point is not available for self-pickup.
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
@@ -6749,6 +6759,34 @@ paths:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+        '502':
+          description: SF pickup lookup failed; the quote remains unconsumed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.internalError]
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: SF did not return a usable pickup address. Retry the same draft after the lookup recovers.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -6790,11 +6828,9 @@ paths:
                       postalCode: '00000'
                   shipping:
                     recipientName: Alex Chan
-                    address: SF pickup address from lookup
                     country: HK
                     pickup:
                       netCode: EXAMPLE_PICKUP_CODE
-                      locationName: SF pickup location from lookup
               mainlandChina:
                 summary: Mainland China address with a separate recipient phone
                 value:
@@ -7352,7 +7388,8 @@ paths:
       description: >-
         Returns full order details using the matching, unexpired checkout token. Units include issued PTags, QR
         links and immutable printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
-        access; reread to renew them. No query parameters are accepted.
+        access; reread to renew them. shipping is the saved draft destination; shipment is the booking result,
+        including carrier-returned netCode when available. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -9698,7 +9735,8 @@ paths:
       description: >-
         Returns full physical-order details within the caller's permitted scope, including issued PTags and
         immutable printing photos. Verified images use signed URLs valid for at most 300 seconds; reread to renew
-        them. No query parameters are accepted.
+        them. shipping is the saved draft destination; shipment is the booking result, including carrier-returned
+        netCode when available. No query parameters are accepted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21053,8 +21091,13 @@ paths:
         Shipping supports only Hong Kong (HK), mainland China (CN) and Macau (MO). Other destinations return
         400 logistics.shippingDestinationUnsupported. For HK pickup, omitted netCode uses the order's saved
         pickup code. Supply a string to override it or null for address delivery. With no saved code,
-        omission also selects address delivery. The server sets the SF attribute to Residential.
-        Recipient corrections affect the booking, not the saved order. Use customs to replace saved declaration
+        omission also selects address delivery. Before a new pickup booking, the code must match an SF lookup
+        location that permits self-pickup. The server uses its full pickup address, retains the recipient's name and
+        phone, and sets SF's self-pickup flag. Lookup failure blocks booking. Switching a saved pickup order to
+        address delivery requires recipient.address. Frozen retries reuse their original provider payload.
+        Recipient corrections affect the booking, not the saved shipping snapshot. For pickup, the resolved point
+        address overrides recipient.address. Read order or checkout detail for shipment.netCode; it is not included
+        in this endpoint's response. Use customs to replace saved declaration
         defaults. Retry transport failures with the same body and key. A reconciliation error requires checking
         SF; this endpoint does not resolve it automatically. Change submitted shipping data with a new key only
         after confirmed SF rejection with no waybill.
@@ -21123,6 +21166,7 @@ paths:
                     - common.missingBodyParams
                     - logistics.shippingDetailsIncomplete
                     - logistics.shippingDestinationUnsupported
+                    - logistics.pickupUnavailable
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21176,6 +21220,13 @@ paths:
                     success: false
                     errorKey: logistics.shippingDestinationUnsupported
                     error: Shipping currently supports Hong Kong, Macau and mainland China only
+                logistics_pickupUnavailable:
+                  summary: logistics.pickupUnavailable
+                  description: The pickup lookup found no matching location available for self-pickup. Correct the code before booking.
+                  value:
+                    success: false
+                    errorKey: logistics.pickupUnavailable
+                    error: The pickup code does not identify an available SF pickup location
         '401':
           description: Authentication required.
           content:
@@ -21437,7 +21488,7 @@ paths:
                     errorKey: common.internalError
                     error: Something went wrong. Please try again later.
         '502':
-          description: Upstream outcome unavailable.
+          description: Pickup lookup, SF booking, or waybill processing failed.
           content:
             application/json:
               schema:
@@ -21467,8 +21518,8 @@ paths:
                 common_internalError:
                   summary: common.internalError
                   description: >-
-                    Waybill creation, provider response processing, or PDF generation or delivery failed. Retry
-                    with the original key and input unless SF confirmed rejection with no waybill.
+                    Pickup lookup, waybill creation, provider response processing, or PDF generation or delivery
+                    failed. Retry with the original key and input unless SF confirmed rejection with no waybill.
                   value:
                     success: false
                     errorKey: common.internalError
@@ -21485,14 +21536,21 @@ paths:
           application/json:
             examples:
               standard:
-                summary: Address delivery
+                summary: Use the saved delivery selection
                 value:
                   idempotencyKey: example
               alternative:
-                summary: Pickup using the saved or corrected code
+                summary: Override the pickup code
                 value:
                   idempotencyKey: example
                   netCode: EXAMPLE_PICKUP_CODE
+              addressDelivery:
+                summary: Switch a pickup order to address delivery
+                value:
+                  idempotencyKey: ship-address-example
+                  netCode: null
+                  recipient:
+                    address: 123 Example Road
               mainlandChina:
                 summary: Mainland China delivery with regional address and customs
                 value:
@@ -72588,7 +72646,10 @@ paths:
       description: >-
         Creates or resumes an active user's order using the matching quote token. Can claim a guest draft for that
         user, but cannot move an owned draft to another user. Replays require live checkout access and do not update
-        billing or shipping. Copies quote-owned printing photos. HK pickup is saved without SF validation. Supply
+        billing or shipping. Copies quote-owned printing photos. For HK pickup, send shipping.pickup.netCode without
+        an address or locationName. The server resolves the point before consuming the quote and saves its full
+        address in shipping.address and name in shipping.pickup.locationName. Lookup failure leaves the quote
+        unconsumed; no waybill is created. Supply
         shipping.phone for a separate recipient number. When omitted, checkout saves customer.phone as the shipping
         phone. Collect complete billing before drafting for CreditCard; see the billingAddress fields.
       security:
@@ -72636,6 +72697,7 @@ paths:
                     - common.invalidPathParam
                     - common.invalidQueryParams
                     - common.missingBodyParams
+                    - orders.errors.pickupUnavailable
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -72647,6 +72709,13 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
+                orders_pickupUnavailable:
+                  summary: orders.errors.pickupUnavailable
+                  description: The selected code does not identify an available self-pickup point; the quote remains unconsumed.
+                  value:
+                    success: false
+                    errorKey: orders.errors.pickupUnavailable
+                    error: The selected pickup point is not available for self-pickup.
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
@@ -72894,6 +72963,34 @@ paths:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+        '502':
+          description: SF pickup lookup failed; the quote remains unconsumed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.internalError]
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: SF did not return a usable pickup address. Retry the same draft after the lookup recovers.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
@@ -72941,11 +73038,9 @@ paths:
                       postalCode: '00000'
                   shipping:
                     recipientName: Alex Chan
-                    address: SF pickup address from lookup
                     country: HK
                     pickup:
                       netCode: EXAMPLE_PICKUP_CODE
-                      locationName: SF pickup location from lookup
               mainlandChina:
                 summary: Mainland China address with a separate recipient phone
                 value:
@@ -88053,10 +88148,11 @@ components:
           - billingAddress
           additionalProperties: false
         shipping:
-          description: Address delivery or HK pickup snapshot. Checkout saves shipping.phone when supplied and
+          description: Address delivery or HK pickup selection. Checkout saves shipping.phone when supplied and
             uses customer.phone otherwise. For address delivery, supply state or province, city and any available
             district, postal code and email for fulfillment. Country validation checks only the ISO2 format;
-            acceptance by checkout does not confirm carrier availability.
+            acceptance by checkout does not confirm carrier availability. For HK pickup, omit address and
+            locationName; the server resolves and saves the selected point's full address and name.
           oneOf:
           - type: object
             properties:
@@ -88110,10 +88206,6 @@ components:
               phone:
                 type: string
                 pattern: ^\+[1-9]\d{1,14}$
-              address:
-                type: string
-                minLength: 1
-                maxLength: 500
               country:
                 const: HK
                 type: string
@@ -88125,17 +88217,11 @@ components:
                     minLength: 1
                     maxLength: 64
                     pattern: ^[A-Za-z0-9_-]+$
-                  locationName:
-                    type: string
-                    minLength: 1
-                    maxLength: 255
                 required:
                 - netCode
-                - locationName
                 additionalProperties: false
             required:
             - recipientName
-            - address
             - country
             - pickup
             additionalProperties: false
@@ -88801,7 +88887,7 @@ components:
           maxLength: 128
           pattern: ^[A-Za-z0-9._:-]+$
         netCode:
-          description: Omit to use the order's saved pickup code; a string overrides it, and null selects address delivery. HK pickup only.
+          description: Omit to use the order's saved pickup code; a string overrides it, and null selects address delivery. HK pickup only. Switching a pickup order to address delivery also requires recipient.address.
           type:
           - string
           - 'null'
@@ -88815,7 +88901,8 @@ components:
             only HK, CN and MO; other destinations return 400 logistics.shippingDestinationUnsupported.
             Mainland China requires state (province) and city. The regional SF service allows up to 25
             characters for postalCode when sent. Request validation accepts recipientName up to 255 characters
-            and postalCode up to 32 characters.
+            and postalCode up to 32 characters. For pickup, recipientName and phone corrections still apply,
+            but the lookup supplies the address and its hierarchy. Corrections do not rewrite order.shipping.
           minProperties: 1
           properties:
             recipientName:
@@ -94684,6 +94771,10 @@ components:
               type: string
         shipping:
           type: object
+          description: >-
+            Destination snapshot saved at draft creation, not the final booking recipient. For pickup,
+            address contains the full SF serviceAddr; pickup contains the selected code and resolved location
+            name. Shipment overrides do not change this snapshot.
           required:
           - country
           - recipientName
@@ -94708,8 +94799,10 @@ components:
               type: string
             address:
               type: string
+              description: Saved recipient address, or the full SF serviceAddr resolved when the pickup draft was created.
             pickup:
               type: object
+              description: Saved pickup selection; compare netCode with shipment.netCode for requested versus actual routing.
               required: [netCode, locationName]
               properties:
                 netCode:
@@ -94757,6 +94850,9 @@ components:
               format: date-time
         shipment:
           type: object
+          description: >-
+            Booking result, not a copy of shipping. netCode is read from the matching internal shipment
+            operation's recorded carrier result. Recipient overrides and provider booking payloads are not exposed.
           required:
           - provider
           - trackingNumber
@@ -94772,6 +94868,18 @@ components:
             deliveredAt:
               type: string
               format: date-time
+            netCode:
+              type:
+              - string
+              - 'null'
+              minLength: 1
+              maxLength: 64
+              pattern: ^[A-Za-z0-9_-]+$
+              readOnly: true
+              description: Destination service-point code returned by SF for the matching shipment. Compare with
+                shipping.pickup.netCode for desired versus actual. Null means address delivery; omitted when no
+                carrier routing was recorded. Available after booking even if label processing fails. The requested
+                code is never used as a fallback.
         units:
           type: array
           maxItems: 1980

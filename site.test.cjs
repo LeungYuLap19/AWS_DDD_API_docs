@@ -448,6 +448,28 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.equal(schema.additionalProperties, false);
   assert.match(shipment.description, /omitted netCode uses the order's saved\s+pickup code/);
   assert.match(shipment.description, /null for address delivery/);
+  assert.match(shipment.description, /Lookup failure blocks booking/);
+  assert.match(shipment.description, /full pickup address/);
+  assert.match(shipment.description, /requires recipient.address/);
+  assert.match(shipment.description, /resolved point address overrides recipient.address/);
+  assert.match(shipment.description, /not included in this endpoint's response/);
+  assert.doesNotMatch(shipment.description, /Residential/);
+  const examples = shipment.requestBody.content['application/json'].examples;
+  assert.equal(examples.standard.summary, 'Use the saved delivery selection');
+  assert.deepEqual(examples.standard.value, { idempotencyKey: 'example' });
+  assert.equal(examples.alternative.summary, 'Override the pickup code');
+  assert.equal(examples.addressDelivery.value.netCode, null);
+  assert.equal(examples.addressDelivery.value.recipient.address, '123 Example Road');
+  const pickupError = shipment.responses['400'].content['application/json'];
+  assert.ok(pickupError.schema.properties.errorKey.enum.includes('logistics.pickupUnavailable'));
+  assert.equal(pickupError.examples.logistics_pickupUnavailable.value.error,
+    'The pickup code does not identify an available SF pickup location');
+  const shipmentCode = spec.components.schemas.OwnedOrderView.properties.shipment.properties.netCode;
+  assert.deepEqual(shipmentCode.type, ['string', 'null']);
+  assert.equal(shipmentCode.readOnly, true);
+  assert.equal(shipmentCode.pattern, '^[A-Za-z0-9_-]+$');
+  assert.match(shipmentCode.description, /returned by SF/);
+  assert.match(shipmentCode.description, /never used as a fallback/);
   assert.deepEqual(schema.properties.netCode.type, ['string', 'null']);
   assert.equal(schema.properties.netCode.pattern, '^[A-Za-z0-9_-]+$');
   assert.deepEqual(shipment['x-permission-keys'], ['logistics.shipment.ship_any']);
@@ -461,6 +483,15 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   const draft = spec.components.schemas.commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema;
   const address = draft.properties.shipping.oneOf[0];
   const readShipping = spec.components.schemas.OwnedOrderView.properties.shipping;
+  assert.match(readShipping.description, /Destination snapshot saved at draft creation/);
+  assert.match(readShipping.description, /Shipment overrides do not change this snapshot/);
+  assert.match(readShipping.properties.address.description, /SF serviceAddr/);
+  assert.match(spec.components.schemas.OwnedOrderView.properties.shipment.description,
+    /matching internal shipment operation's recorded carrier result/);
+  assert.match(recipient.description, /Corrections do not rewrite order.shipping/);
+  for (const path of ['/commerce/orders/{orderId}', '/commerce/checkouts/{checkoutId}']) {
+    assert.match(spec.paths[path].get.description, /shipping is the saved draft destination/);
+  }
   for (const field of ['recipientName', 'phone', 'address', 'state', 'city', 'district', 'postalCode', 'email']) {
     assert.ok(recipient.properties[field], field);
     assert.ok(address.properties[field], field);
@@ -479,7 +510,25 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.equal(address.properties.country.enum, undefined);
   assert.equal(address.properties.state.pattern, undefined);
   assert.equal(address.additionalProperties, false);
-  assert.equal(draft.properties.shipping.oneOf[1].properties.country.const, 'HK');
+  const pickup = draft.properties.shipping.oneOf[1];
+  assert.deepEqual(Object.keys(pickup.properties), ['recipientName', 'phone', 'country', 'pickup']);
+  assert.deepEqual(pickup.required, ['recipientName', 'country', 'pickup']);
+  assert.equal(pickup.additionalProperties, false);
+  assert.equal(pickup.properties.country.const, 'HK');
+  assert.deepEqual(Object.keys(pickup.properties.pickup.properties), ['netCode']);
+  assert.deepEqual(pickup.properties.pickup.required, ['netCode']);
+  assert.equal(pickup.properties.pickup.additionalProperties, false);
+  for (const path of ['/commerce/checkouts/drafts', '/users/{userId}/commerce/checkouts/drafts']) {
+    const operation = spec.paths[path].post;
+    assert.match(operation.description, /address in shipping.address and name in shipping.pickup.locationName/);
+    assert.match(operation.description, /no waybill is created/);
+    const unavailable = operation.responses['400'].content['application/json'];
+    assert.ok(unavailable.schema.properties.errorKey.enum.includes('orders.errors.pickupUnavailable'));
+    assert.equal(unavailable.examples.orders_pickupUnavailable.value.error,
+      'The selected pickup point is not available for self-pickup.');
+    assert.deepEqual(operation.responses['502'].content['application/json'].schema.properties.errorKey.enum,
+      ['common.internalError']);
+  }
   assert.match(draft.properties.shipping.description, /does not confirm carrier availability/);
   assert.doesNotMatch(JSON.stringify({ shipment, recipient, draft, readShipping }),
     /IUOP|internationalNotConfigured|SF_INTERNATIONAL_CONFIG|invoice|overseas/);
@@ -528,7 +577,7 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   }
   assert.match(' 392690 ', new RegExp(fields.properties.hsCode.pattern));
   assert.doesNotMatch('39 2690', new RegExp(fields.properties.hsCode.pattern));
-  assert.match(shipment.description, /not the saved order/);
+  assert.match(shipment.description, /not the saved shipping snapshot/);
   assert.match(shipment.description, /does not resolve it automatically/);
   for (const weight of [fields.properties.unitWeightKg, customs.properties.totalWeightKg]) {
     assert.equal(weight.minimum, 0.01);
