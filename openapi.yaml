@@ -6,8 +6,8 @@ info:
   version: 2026-11-30.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
-    permission keys, and response payloads. Use errorKey for client logic. The error message is localized and
-    may fall back to the key when a translation is unavailable.
+    permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
+    may fall back to the key; provider rejection reasons retain the provider's language.
     API Gateway and upstream providers can return different payloads. Public operations require neither an
     account access token nor an API key. Other route-specific checks still apply. Replace sample IDs, tokens,
     codes, and catalog selections with values from your environment before sending a request.
@@ -9093,8 +9093,9 @@ paths:
       operationId: R185
       description: >-
         Lists physical-order summaries within the permitted user scope or across all users. Supports status,
-        inclusive creation-time bounds, contact or PTag search, and sorting. Without status, returns all order
-        statuses. Unknown query parameters are rejected.
+        inclusive creation-time bounds, contact or PTag search, and sorting. Region and delivery method use
+        shipment.delivery when a shipment exists; otherwise they use shipping. Without status, returns all order statuses.
+        Unknown query parameters are rejected.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -9496,6 +9497,25 @@ paths:
         schema:
           type: string
           pattern: ^[0-9a-fA-F]{24}$
+      - name: region
+        in: query
+        required: false
+        description: Destination country from shipment.delivery when a shipment exists, otherwise shipping. Omit for all regions.
+        schema:
+          type: string
+          enum:
+          - HK
+          - MO
+          - CN
+      - name: deliveryMethod
+        in: query
+        required: false
+        description: Pickup or address delivery from shipment.delivery when a shipment exists, otherwise shipping. Missing destinations match neither value.
+        schema:
+          type: string
+          enum:
+          - pickup
+          - address
       - name: search
         in: query
         required: false
@@ -21083,11 +21103,10 @@ paths:
       summary: Ship Order
       operationId: R199
       description: >-
-        Books SF shipping for a paid physical order, emails the waybill PDF internally, and marks the order shipped.
-        Supports HK, CN and MO only. Uses saved delivery details unless overridden; HK pickup is resolved before
-        booking. See netCode, recipient and customs for override rules. Retry failures with the same body and key;
-        change them only after confirmed SF rejection without a waybill. Read order or checkout detail for
-        shipment.netCode; this response omits it.
+        Books SF shipping for a paid HK, CN or MO order, emails the waybill, and marks it shipped.
+        Uses saved delivery unless overridden; resolves HK pickup before booking. See request fields for override rules.
+        Retry with the same body and key; change them only after confirmed SF rejection without a waybill (422).
+        Display error directly; SF reasons retain their original language. Read order detail for shipment.netCode; this response omits it.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21404,6 +21423,39 @@ paths:
                     success: false
                     errorKey: logistics.shippingInProgress
                     error: This shipping operation is already in progress
+        '422':
+          description: SF rejected the booking without creating a waybill. Correct the reported issue and use a new idempotency key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - logistics.shipmentRejected
+                    description: Stable key for a confirmed SF booking rejection.
+                  error:
+                    type: string
+                    maxLength: 371
+                    description: Sanitized SF code and reason in the provider's language, or a localized fallback when none is supplied.
+                  requestId:
+                    type: string
+                additionalProperties: false
+              examples:
+                logistics_shipmentRejected:
+                  summary: logistics.shipmentRejected
+                  description: SF rejected the booking but supplied no reason. When provided, error contains the actual SF code and reason.
+                  value:
+                    success: false
+                    errorKey: logistics.shipmentRejected
+                    error: SF rejected the shipment
         '429':
           description: Rate limit exceeded.
           content:
@@ -21475,7 +21527,7 @@ paths:
                     errorKey: common.internalError
                     error: Something went wrong. Please try again later.
         '502':
-          description: Pickup lookup, SF booking, or waybill processing failed.
+          description: Pickup lookup, SF transport, or waybill processing failed. Retry with the same key and body; a waybill may already exist.
           content:
             application/json:
               schema:

@@ -748,6 +748,32 @@ test('all datetime request fields use the shared UTC contract, including multipa
   }
 });
 
+test('order destination filters document booked-first semantics without changing access keys', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const operation = spec.paths['/commerce/orders'].get;
+  for (const [name, values] of [['region', ['HK', 'MO', 'CN']], ['deliveryMethod', ['pickup', 'address']]]) {
+    const parameter = operation.parameters.find(parameter => parameter.name === name);
+    assert.equal(parameter.in, 'query');
+    assert.equal(parameter.required, false);
+    assert.deepEqual(parameter.schema.enum, values);
+    assert.match(parameter.description, /shipment\.delivery when a shipment exists, otherwise shipping/);
+  }
+  assert.deepEqual(operation['x-permission-keys'], ['commerce.order.list_all', 'commerce.order.list_any', 'commerce.order.list']);
+});
+
+test('shipment errors separate confirmed SF rejections from uncertain upstream failures', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const operation = spec.paths['/logistics/orders/{orderId}/ship'].post;
+  const rejected = operation.responses['422'].content['application/json'];
+  assert.deepEqual(rejected.schema.properties.errorKey.enum, ['logistics.shipmentRejected']);
+  assert.equal(rejected.examples.logistics_shipmentRejected.value.error, 'SF rejected the shipment');
+  assert.match(rejected.schema.properties.error.description, /provider's language/);
+  assert.match(operation.responses['422'].description, /new idempotency key/);
+  assert.deepEqual(operation.responses['502'].content['application/json'].schema.properties.errorKey.enum, ['common.internalError']);
+  assert.match(operation.responses['502'].description, /same key and body/);
+  assert.deepEqual(operation['x-permission-keys'], ['logistics.shipment.ship_any']);
+});
+
 test('all eight signed device routes retain UTC and Unix timestamp alternatives', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const timestamp = spec.components.parameters['x-timestamp'];
