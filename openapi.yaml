@@ -6521,14 +6521,10 @@ paths:
       summary: Create Guest Draft
       operationId: R182
       description: >-
-        Creates a guest order from a quote using the matching x-checkout-token issued by the quote endpoint. Copies
-        quote-owned printing photos; do not submit asset IDs. Checkout access lasts 30 minutes. Replays return the
-        existing order without changing billing or shipping. For HK pickup, send shipping.pickup.netCode without
-        an address or locationName. The server resolves the point before consuming the quote and saves its full
-        address in shipping.address and name in shipping.pickup.locationName. Lookup failure leaves the quote
-        unconsumed; no waybill is created. Supply shipping.phone for a separate recipient
-        number. When omitted, checkout saves customer.phone as the shipping phone. Collect complete billing before
-        drafting for CreditCard; see the billingAddress fields.
+        Creates a guest order using the matching x-checkout-token issued by the quote endpoint and copies its printing photos.
+        Checkout access lasts 30 minutes. Replays return the existing order without changing billing or shipping.
+        For HK pickup, send only recipient contact, country and pickup.netCode; the server saves the point's
+        address. No waybill is created. See request fields for billing and pickup rules.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -7389,7 +7385,7 @@ paths:
         Returns full order details using the matching, unexpired checkout token. Units include issued PTags, QR
         links and immutable printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
         access; reread to renew them. shipping is the saved draft destination; shipment is the booking result,
-        including carrier-returned netCode when available. No query parameters are accepted.
+        including the frozen delivery destination and carrier-returned netCode when available. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -9735,8 +9731,8 @@ paths:
       description: >-
         Returns full physical-order details within the caller's permitted scope, including issued PTags and
         immutable printing photos. Verified images use signed URLs valid for at most 300 seconds; reread to renew
-        them. shipping is the saved draft destination; shipment is the booking result, including carrier-returned
-        netCode when available. No query parameters are accepted.
+        them. shipping is the saved draft destination; shipment includes the frozen delivery destination and
+        carrier-returned netCode when available. No query parameters are accepted.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21088,19 +21084,10 @@ paths:
       operationId: R199
       description: >-
         Books SF shipping for a paid physical order, emails the waybill PDF internally, and marks the order shipped.
-        Shipping supports only Hong Kong (HK), mainland China (CN) and Macau (MO). Other destinations return
-        400 logistics.shippingDestinationUnsupported. For HK pickup, omitted netCode uses the order's saved
-        pickup code. Supply a string to override it or null for address delivery. With no saved code,
-        omission also selects address delivery. Before a new pickup booking, the code must match an SF lookup
-        location that permits self-pickup. The server uses its full pickup address, retains the recipient's name and
-        phone, and sets SF's self-pickup flag. Lookup failure blocks booking. Switching a saved pickup order to
-        address delivery requires recipient.address. Frozen retries reuse their original provider payload.
-        Recipient corrections affect the booking, not the saved shipping snapshot. For pickup, the resolved point
-        address overrides recipient.address. Read order or checkout detail for shipment.netCode; it is not included
-        in this endpoint's response. Use customs to replace saved declaration
-        defaults. Retry transport failures with the same body and key. A reconciliation error requires checking
-        SF; this endpoint does not resolve it automatically. Change submitted shipping data with a new key only
-        after confirmed SF rejection with no waybill.
+        Supports HK, CN and MO only. Uses saved delivery details unless overridden; HK pickup is resolved before
+        booking. See netCode, recipient and customs for override rules. Retry failures with the same body and key;
+        change them only after confirmed SF rejection without a waybill. Read order or checkout detail for
+        shipment.netCode; this response omits it.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -21396,7 +21383,7 @@ paths:
                     error: Only a paid order can be shipped
                 logistics_shipmentNeedsReconciliation:
                   summary: logistics.shipmentNeedsReconciliation
-                  description: SF booking outcome is uncertain. Do not create another shipment until it is reconciled.
+                  description: SF booking outcome is uncertain. Check with SF before another booking; this endpoint does not reconcile it automatically.
                   value:
                     success: false
                     errorKey: logistics.shipmentNeedsReconciliation
@@ -21518,8 +21505,9 @@ paths:
                 common_internalError:
                   summary: common.internalError
                   description: >-
-                    Pickup lookup, waybill creation, provider response processing, or PDF generation or delivery
-                    failed. Retry with the original key and input unless SF confirmed rejection with no waybill.
+                    Pickup lookup, booking, or label processing failed. No booking follows a failed lookup;
+                    later failures may occur after a waybill exists. Retry with the original key and input
+                    unless SF confirmed rejection with no waybill.
                   value:
                     success: false
                     errorKey: common.internalError
@@ -72644,14 +72632,10 @@ paths:
       summary: Create User Draft
       operationId: R181
       description: >-
-        Creates or resumes an active user's order using the matching quote token. Can claim a guest draft for that
-        user, but cannot move an owned draft to another user. Replays require live checkout access and do not update
-        billing or shipping. Copies quote-owned printing photos. For HK pickup, send shipping.pickup.netCode without
-        an address or locationName. The server resolves the point before consuming the quote and saves its full
-        address in shipping.address and name in shipping.pickup.locationName. Lookup failure leaves the quote
-        unconsumed; no waybill is created. Supply
-        shipping.phone for a separate recipient number. When omitted, checkout saves customer.phone as the shipping
-        phone. Collect complete billing before drafting for CreditCard; see the billingAddress fields.
+        Creates or resumes an active user's order using the matching quote token and copies its printing photos.
+        Can claim a guest draft, but cannot transfer an owned draft. Checkout access lasts 30 minutes; replays
+        require unexpired access and preserve billing and shipping. HK pickup resolves the point before saving;
+        no waybill is created. See request fields for billing and pickup rules.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -88079,9 +88063,8 @@ components:
       additionalProperties: false
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema:
       type: object
-      description: Create the draft after collecting customer, billing and shipping details and choosing the payment method
-        in the UI. Payment choice is not a draft input. CreditCard requires complete saved billing details when payment
-        is later requested; state and postalCode remain optional in draft validation for other payment methods.
+      description: Collect customer, billing and delivery details before drafting. Payment choice is not a draft input;
+        CreditCard later requires complete saved billing. Printing photos are copied from the quote; do not submit asset IDs.
       properties:
         quoteId:
           type: string
@@ -88148,11 +88131,8 @@ components:
           - billingAddress
           additionalProperties: false
         shipping:
-          description: Address delivery or HK pickup selection. Checkout saves shipping.phone when supplied and
-            uses customer.phone otherwise. For address delivery, supply state or province, city and any available
-            district, postal code and email for fulfillment. Country validation checks only the ISO2 format;
-            acceptance by checkout does not confirm carrier availability. For HK pickup, omit address and
-            locationName; the server resolves and saves the selected point's full address and name.
+          description: Address delivery or HK pickup. Omitted shipping.phone uses customer.phone. For address delivery,
+            supply the destination address and available regional fields; country validation does not confirm carrier availability.
           oneOf:
           - type: object
             properties:
@@ -88198,6 +88178,9 @@ components:
             - country
             additionalProperties: false
           - type: object
+            description: HK self-pickup without a home address or client locationName. Before consuming the quote,
+              the server resolves a self-pickup point and saves its full address in shipping.address and name in
+              shipping.pickup.locationName. Lookup failure leaves the quote unconsumed; no waybill is created.
             properties:
               recipientName:
                 type: string
@@ -88883,11 +88866,17 @@ components:
       properties:
         idempotencyKey:
           type: string
+          description: Retry failures with the same key and body; frozen retries reuse the original provider payload.
+            Change submitted details with a new key only after confirmed SF rejection without a waybill.
           minLength: 1
           maxLength: 128
           pattern: ^[A-Za-z0-9._:-]+$
         netCode:
-          description: Omit to use the order's saved pickup code; a string overrides it, and null selects address delivery. HK pickup only. Switching a pickup order to address delivery also requires recipient.address.
+          description: >-
+            Omit to use the order's saved pickup code; a string overrides it, and null selects address delivery.
+            Without a saved code, omission also selects address delivery. HK pickup only: the server resolves
+            a self-pickup point and sends its full pickup address with SF's self-pickup flag. Lookup failure
+            blocks booking. Switching a pickup order to address delivery requires recipient.address.
           type:
           - string
           - 'null'
@@ -88897,12 +88886,9 @@ components:
         recipient:
           type: object
           description: >-
-            Supply at least one field to override the saved recipient for this booking. Shipping supports
-            only HK, CN and MO; other destinations return 400 logistics.shippingDestinationUnsupported.
-            Mainland China requires state (province) and city. The regional SF service allows up to 25
-            characters for postalCode when sent. Request validation accepts recipientName up to 255 characters
-            and postalCode up to 32 characters. For pickup, recipientName and phone corrections still apply,
-            but the lookup supplies the address and its hierarchy. Corrections do not rewrite order.shipping.
+            Supply at least one field to override the recipient for this booking. Corrections do not rewrite
+            order.shipping. For pickup, recipientName and phone corrections apply, but the resolved point address
+            overrides recipient.address and its regional fields. Mainland China requires state (province) and city.
           minProperties: 1
           properties:
             recipientName:
@@ -88934,6 +88920,7 @@ components:
               maxLength: 128
             postalCode:
               type: string
+              description: Request validation allows up to 32 characters; the regional SF service allows at most 25 when sent.
               pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
               minLength: 1
               maxLength: 32
@@ -88948,6 +88935,69 @@ components:
       required:
       - idempotencyKey
       additionalProperties: false
+    DeliveryDetails:
+      type: object
+      additionalProperties: false
+      required: [recipientName, phone, address, country]
+      allOf:
+      - if:
+          required: [pickup]
+        then:
+          properties:
+            country:
+              const: HK
+      properties:
+        recipientName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        phone:
+          type: string
+          pattern: ^\+[1-9]\d{1,14}$
+        address:
+          type: string
+          minLength: 1
+          maxLength: 500
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+        state:
+          type: string
+          minLength: 1
+          maxLength: 128
+        city:
+          type: string
+          minLength: 1
+          maxLength: 128
+        district:
+          type: string
+          minLength: 1
+          maxLength: 128
+        postalCode:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          pattern: ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+        pickup:
+          type: object
+          description: Present only for HK self-pickup; absent for address delivery.
+          additionalProperties: false
+          required: [netCode, locationName]
+          properties:
+            netCode:
+              type: string
+              minLength: 1
+              maxLength: 64
+              pattern: ^[A-Za-z0-9_-]+$
+            locationName:
+              type: string
+              minLength: 1
+              maxLength: 255
     ShipmentCustoms:
       type: object
       description: >-
@@ -94770,45 +94820,13 @@ components:
             postalCode:
               type: string
         shipping:
-          type: object
+          anyOf:
+          - $ref: '#/components/schemas/DeliveryDetails'
+          - type: 'null'
           description: >-
             Destination snapshot saved at draft creation, not the final booking recipient. For pickup,
             address contains the full SF serviceAddr; pickup contains the selected code and resolved location
-            name. Shipment overrides do not change this snapshot.
-          required:
-          - country
-          - recipientName
-          - phone
-          - address
-          properties:
-            postalCode:
-              type: string
-            country:
-              type: string
-            state:
-              type: string
-            city:
-              type: string
-            district:
-              type: string
-            email:
-              type: string
-            recipientName:
-              type: string
-            phone:
-              type: string
-            address:
-              type: string
-              description: Saved recipient address, or the full SF serviceAddr resolved when the pickup draft was created.
-            pickup:
-              type: object
-              description: Saved pickup selection; compare netCode with shipment.netCode for requested versus actual routing.
-              required: [netCode, locationName]
-              properties:
-                netCode:
-                  type: string
-                locationName:
-                  type: string
+            name. Shipment overrides do not change this snapshot. Null when no valid snapshot is saved.
         pet:
           type: object
           required:
@@ -94852,7 +94870,8 @@ components:
           type: object
           description: >-
             Booking result, not a copy of shipping. netCode is read from the matching internal shipment
-            operation's recorded carrier result. Recipient overrides and provider booking payloads are not exposed.
+            operation's recorded carrier result. delivery is saved when the waybill is created, before label
+            processing, and includes staff corrections. Internal actors and provider payloads are not exposed.
           required:
           - provider
           - trackingNumber
@@ -94862,6 +94881,12 @@ components:
               const: sf_express
             trackingNumber:
               type: string
+            delivery:
+              $ref: '#/components/schemas/DeliveryDetails'
+              readOnly: true
+              description: >-
+                Frozen booked destination, including the resolved point name and address for pickup.
+                Unchanged by label retries or delivery confirmation. Omitted for bookings without a saved snapshot.
             shippedAt:
               type: string
               format: date-time
@@ -94876,8 +94901,8 @@ components:
               maxLength: 64
               pattern: ^[A-Za-z0-9_-]+$
               readOnly: true
-              description: Destination service-point code returned by SF for the matching shipment. Compare with
-                shipping.pickup.netCode for desired versus actual. Null means address delivery; omitted when no
+              description: Carrier routing code returned by SF for the matching shipment, not a replacement pickup address.
+                shipping.pickup records the checkout choice; delivery.pickup records the booked point after staff overrides. Null means address delivery; omitted when no
                 carrier routing was recorded. Available after booking even if label processing fails. The requested
                 code is never used as a fallback.
         units:
