@@ -10037,7 +10037,7 @@ paths:
         Internal commerce.order_status.update_any approves or completes production. commerce.order_status.update
         only completes ready_for_production orders assigned to the verified acting supplier. Permission
         alternatives are fixed; the caller cannot select a key or supplier scope.
-      x-implementation-status: pending-deployment
+      x-implementation-status: deployed
       parameters:
         - $ref: '#/components/parameters/ActingContext'
         - $ref: '#/components/parameters/ActingOrganization'
@@ -10377,7 +10377,7 @@ paths:
         before a shipment exists. Supply the current revision. JPEG, PNG, GIF or WebP is detected by bytes;
         limits are 4 MiB per file and 4 MiB plus 64 KiB per decoded request. Identical current content is a
         no-op. No query parameters.
-      x-implementation-status: pending-deployment
+      x-implementation-status: deployed
       security:
         - bearerAuth: []
           apiKeyAuth: []
