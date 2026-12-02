@@ -166,7 +166,7 @@ test('audited domains document every declared error and permission rule', () => 
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
-    'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
+    'commerce-catalog': 10, 'commerce-orders': 14, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
     'pet-recovery': 6, ptag: 9, 'reference-catalogs': 12,
@@ -368,7 +368,7 @@ test('physical orders document token boundaries, pagination and refund constrain
   assert.deepEqual(draft.responses['404'].content['application/json'].schema.properties.errorKey.enum, ['orders.errors.quoteNotFound']);
   assert.match(draft.description, /issued by the quote endpoint/);
   const list = spec.paths['/commerce/orders'].get;
-  assert.match(list['x-permission-rule'], /With userId, that key is excluded/);
+  assert.match(list['x-permission-rule'], /With userId: commerce.order.list for self or internal commerce.order.list_any/);
   const search = list.parameters.find((parameter) => parameter.name === 'search');
   assert.equal(search.in, 'query');
   assert.equal(search.required, false);
@@ -813,4 +813,43 @@ test('all eight signed device routes retain UTC and Unix timestamp alternatives'
   }
   assert.equal(routes, 8);
   assert.match(readFileSync('headers.html', 'utf8'), /Offsets and local datetimes are rejected/);
+});
+
+test('production status and printing edits expose exact payloads, keys and scoped supplier views', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const status = spec.paths['/commerce/orders/{orderId}/status'].patch;
+  assert.deepEqual(status['x-permission-keys'], ['commerce.order_status.update_any', 'commerce.order_status.update']);
+  const branches = status.requestBody.content['application/json'].schema.oneOf;
+  assert.deepEqual(branches[0].required, ['status', 'revision', 'supplierOrganizationId']);
+  assert.deepEqual(branches[1].required, ['status', 'revision']);
+  assert.equal(branches[0].properties.status.const, 'ready_for_production');
+  assert.equal(branches[0].properties.supplierOrganizationId.$ref, '#/components/schemas/ObjectIdInput');
+  assert.equal(branches[1].properties.status.const, 'ready_to_ship');
+  assert(branches.every(branch => branch.additionalProperties === false));
+  const photo = spec.paths['/commerce/orders/{orderId}/units/{unitIndex}/photo'].post;
+  assert.deepEqual(photo['x-permission-keys'], ['commerce.order_photo.update_any', 'commerce.order_photo.update']);
+  assert.deepEqual([...photo.requestBody.content['multipart/form-data'].schema.required].sort(), ['petName', 'photo', 'revision']);
+  assert.equal(photo.requestBody.content['multipart/form-data'].schema.properties.revision.$ref, '#/components/schemas/BsonRevision');
+  assert.match(photo.requestBody.content['multipart/form-data'].schema.properties.photo.description, /petName\s+and revision/);
+  for (const operation of [status, photo]) {
+    assert.equal(operation.parameters.find(parameter => parameter.name === 'orderId').schema.$ref,
+      '#/components/schemas/ObjectIdInput');
+  }
+  for (const operation of [status, photo]) {
+    assert(operation.security[0].bearerAuth);
+    for (const code of ['200', '400', '401', '403', '404', '409', '429']) assert(operation.responses[code]);
+  }
+  const list = spec.paths['/commerce/orders'].get;
+  assert(list.responses['200'].content['application/json'].schema.properties.data.items.oneOf[0].required.includes('pricing'));
+  assert.equal(list.responses['200'].content['application/json'].schema.properties.data.items.oneOf[1].$ref,
+    '#/components/schemas/SupplierOrderSummary');
+  const view = spec.components.schemas.SupplierOrderView;
+  assert.equal(view.additionalProperties, false);
+  for (const field of ['customer', 'payment', 'pricing', 'shipping', 'refund', 'purchasedBy']) assert(!view.properties[field]);
+  assert.deepEqual(view.properties.status.enum, ['ready_for_production', 'ready_to_ship']);
+  assert.match(spec.paths['/logistics/orders/{orderId}/ship'].post.description, /ready_to_ship/);
+  const notReady = spec.paths['/logistics/orders/{orderId}/ship'].post.responses['409']
+    .content['application/json'].examples.logistics_orderNotReadyToShip;
+  const translations = JSON.parse(readFileSync('../AWS_DDD_API/functions/logistics/src/locales/en.json', 'utf8'));
+  assert.equal(notReady.value.error, translations.logistics.orderNotReadyToShip);
 });

@@ -9091,27 +9091,27 @@ paths:
   /commerce/orders:
     get:
       tags:
-      - commerce-orders
-      summary: List All Orders
+        - commerce-orders
+      summary: List Orders
       operationId: R185
       description: >-
-        Lists physical-order summaries within the permitted user scope or across all users. Supports status,
-        inclusive creation-time bounds, contact or PTag search, and sorting. Region and delivery method use
-        shipment.delivery when a shipment exists; otherwise they use shipping. Without status, returns all order statuses.
-        Unknown query parameters are rejected.
+        Lists physical orders within purchaser, internal or assigned-supplier scope. Supplier rows contain only
+        manufacturing summaries in ready_for_production or ready_to_ship; filters only narrow that scope.
+        Destination filters use shipment.delivery when booked, otherwise shipping. Unknown query parameters are
+        rejected.
       security:
-      - bearerAuth: []
-        apiKeyAuth: []
+        - bearerAuth: []
+          apiKeyAuth: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
         '200':
-          description: List All Orders succeeded.
+          description: List Orders succeeded.
           content:
             application/json:
               schema:
                 type: object
                 required:
-                - success
+                  - success
                 properties:
                   success:
                     const: true
@@ -9122,188 +9122,198 @@ paths:
                   data:
                     type: array
                     items:
-                      type: object
-                      properties:
-                        orderId:
-                          type: string
-                        orderReference:
-                          type: string
-                        purchaseType:
-                          const: physical_order
-                          type: string
-                        status:
-                          type: string
-                        pricing:
-                          type: object
-                          required:
-                          - itemAmount
-                          - discountAmount
-                          - deliveryAmount
-                          - totalAmount
-                          - currency
+                      oneOf:
+                        - type: object
                           properties:
-                            itemAmount:
+                            orderId:
                               type: string
-                            discountAmount:
+                            orderReference:
                               type: string
-                            deliveryAmount:
+                            purchaseType:
+                              const: physical_order
                               type: string
-                            totalAmount:
+                            status:
                               type: string
-                            currency:
-                              type: string
-                              const: HKD
-                        items:
-                          type: array
-                          items:
-                            type: object
-                            properties:
-                              productId:
-                                type: string
-                                pattern: ^[a-fA-F0-9]{24}$
-                              variantCode:
-                                type: string
-                                minLength: 1
-                                maxLength: 64
-                                pattern: ^[A-Za-z0-9_-]+$
-                              sizeCode:
-                                type: string
-                                minLength: 1
-                                maxLength: 64
-                                pattern: ^[A-Za-z0-9_-]+$
-                              colorCode:
-                                type: string
-                                minLength: 1
-                                maxLength: 64
-                                pattern: ^[A-Za-z0-9_-]+$
-                              quantity:
-                                default: 1
-                                type: integer
-                                minimum: 1
-                                maximum: 99
-                              shopCode:
-                                type: string
-                                minLength: 1
-                                maxLength: 64
-                                pattern: ^[A-Za-z0-9_-]+$
-                              promotionCode:
-                                type: string
-                                minLength: 1
-                                maxLength: 64
-                                pattern: ^[A-Za-z0-9_-]+$
-                              deliveryMethodCode:
-                                type: string
-                                minLength: 1
-                                maxLength: 64
-                                pattern: ^[A-Za-z0-9_-]+$
-                              kind:
-                                type: string
-                                enum:
-                                - ptag_air
-                                - ptag
-                              productName:
-                                type: string
-                                minLength: 1
-                                maxLength: 255
-                              subject:
-                                type: string
-                                minLength: 1
-                                maxLength: 255
-                              pricing:
-                                type: object
-                                properties:
-                                  unitAmount:
-                                    type: string
-                                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
-                                  itemAmount:
-                                    type: string
-                                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
-                                  discountAmount:
-                                    type: string
-                                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
-                                  deliveryAmount:
-                                    type: string
-                                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
-                                  totalAmount:
-                                    type: string
-                                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
-                                  currency:
-                                    type: string
-                                    const: HKD
-                                required:
-                                - unitAmount
+                            pricing:
+                              type: object
+                              required:
                                 - itemAmount
                                 - discountAmount
                                 - deliveryAmount
                                 - totalAmount
                                 - currency
+                              properties:
+                                itemAmount:
+                                  type: string
+                                discountAmount:
+                                  type: string
+                                deliveryAmount:
+                                  type: string
+                                totalAmount:
+                                  type: string
+                                currency:
+                                  type: string
+                                  const: HKD
+                            items:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  productId:
+                                    type: string
+                                    pattern: '^[a-fA-F0-9]{24}$'
+                                  variantCode:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                    pattern: '^[A-Za-z0-9_-]+$'
+                                  sizeCode:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                    pattern: '^[A-Za-z0-9_-]+$'
+                                  colorCode:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                    pattern: '^[A-Za-z0-9_-]+$'
+                                  quantity:
+                                    default: 1
+                                    type: integer
+                                    minimum: 1
+                                    maximum: 99
+                                  shopCode:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                    pattern: '^[A-Za-z0-9_-]+$'
+                                  promotionCode:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                    pattern: '^[A-Za-z0-9_-]+$'
+                                  deliveryMethodCode:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                    pattern: '^[A-Za-z0-9_-]+$'
+                                  kind:
+                                    type: string
+                                    enum:
+                                      - ptag_air
+                                      - ptag
+                                  productName:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 255
+                                  subject:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 255
+                                  pricing:
+                                    type: object
+                                    properties:
+                                      unitAmount:
+                                        type: string
+                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                      itemAmount:
+                                        type: string
+                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                      discountAmount:
+                                        type: string
+                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                      deliveryAmount:
+                                        type: string
+                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                      totalAmount:
+                                        type: string
+                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                      currency:
+                                        type: string
+                                        const: HKD
+                                    required:
+                                      - unitAmount
+                                      - itemAmount
+                                      - discountAmount
+                                      - deliveryAmount
+                                      - totalAmount
+                                      - currency
+                                    additionalProperties: false
+                                required:
+                                  - productId
+                                  - quantity
+                                  - deliveryMethodCode
+                                  - kind
+                                  - productName
+                                  - subject
+                                  - pricing
                                 additionalProperties: false
-                            required:
-                            - productId
-                            - quantity
-                            - deliveryMethodCode
-                            - kind
-                            - productName
-                            - subject
+                            createdAt:
+                              type:
+                                - string
+                                - 'null'
+                              format: date-time
+                            updatedAt:
+                              type:
+                                - string
+                                - 'null'
+                              format: date-time
+                            ptagIds:
+                              type: array
+                              items:
+                                type: string
+                            shipment:
+                              type: object
+                              required:
+                                - provider
+                                - trackingNumber
+                              properties:
+                                provider:
+                                  type: string
+                                  const: sf_express
+                                trackingNumber:
+                                  type: string
+                                shippedAt:
+                                  type: string
+                                  format: date-time
+                                deliveredAt:
+                                  type: string
+                                  format: date-time
+                            payment:
+                              type: object
+                              required:
+                                - merchantReference
+                                - status
+                              properties:
+                                merchantReference:
+                                  type: string
+                                status:
+                                  type: string
+                                requestedNetwork:
+                                  type: string
+                                providerRequestReference:
+                                  type: string
+                                resultAt:
+                                  type: string
+                                  format: date-time
+                            revision:
+                              $ref: '#/components/schemas/BsonRevision'
+                            supplierOrganizationId:
+                              type:
+                                - string
+                                - 'null'
+                              pattern: '^[a-fA-F0-9]{24}$'
+                              description: Assigned supplier organization; null before production approval.
+                          required:
+                            - orderReference
+                            - purchaseType
+                            - status
                             - pricing
-                            additionalProperties: false
-                        createdAt:
-                          type:
-                          - string
-                          - 'null'
-                          format: date-time
-                        updatedAt:
-                          type:
-                          - string
-                          - 'null'
-                          format: date-time
-                        ptagIds:
-                          type: array
-                          items:
-                            type: string
-                        shipment:
-                          type: object
-                          required:
-                          - provider
-                          - trackingNumber
-                          properties:
-                            provider:
-                              type: string
-                              const: sf_express
-                            trackingNumber:
-                              type: string
-                            shippedAt:
-                              type: string
-                              format: date-time
-                            deliveredAt:
-                              type: string
-                              format: date-time
-                        payment:
-                          type: object
-                          required:
-                          - merchantReference
-                          - status
-                          properties:
-                            merchantReference:
-                              type: string
-                            status:
-                              type: string
-                            requestedNetwork:
-                              type: string
-                            providerRequestReference:
-                              type: string
-                            resultAt:
-                              type: string
-                              format: date-time
-                      required:
-                      - orderReference
-                      - purchaseType
-                      - status
-                      - pricing
-                      - items
-                      - createdAt
-                      - updatedAt
-                      - orderId
+                            - items
+                            - createdAt
+                            - updatedAt
+                            - orderId
+                        - $ref: '#/components/schemas/SupplierOrderSummary'
                   pagination:
                     type: object
                     properties:
@@ -9323,16 +9333,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.invalidQueryParams
+                      - common.invalidQueryParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9358,16 +9368,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.unauthorized
+                      - common.unauthorized
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9395,17 +9405,17 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.forbidden
-                    - common.passwordChangeRequired
+                      - common.forbidden
+                      - common.passwordChangeRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9430,7 +9440,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
+                    error: Change your initial password before accessing this service
         '429':
           description: Rate limit exceeded.
           content:
@@ -9438,16 +9448,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.rateLimited
+                      - common.rateLimited
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9471,117 +9481,124 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Without userId, requires commerce.order.list_all. With userId, that key is excluded: requires
-        commerce.order.list_any for any user or commerce.order.list for the caller's own ID. IAM and Reach apply to
-        the selected scope.
+        Without userId: internal commerce.order.list_all, or commerce.order.list with verified assigned-supplier
+        Reach. With userId: commerce.order.list for self or internal commerce.order.list_any; organization
+        context cannot use userId. Supplier scope comes from the acting organization and persisted status, never
+        request filters.
       x-permission-keys:
-      - commerce.order.list_all
-      - commerce.order.list_any
-      - commerce.order.list
+        - commerce.order.list_all
+        - commerce.order.list_any
+        - commerce.order.list
       parameters:
-      - $ref: '#/components/parameters/ActingContext'
-      - $ref: '#/components/parameters/ActingOrganization'
-      - name: createdAtFrom
-        in: query
-        required: false
-        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
-        schema:
-          $ref: '#/components/schemas/UtcDateTimeInput'
-      - name: createdAtTo
-        in: query
-        required: false
-        description: Inclusive upper bound as UTC datetime ending in Z.
-        schema:
-          $ref: '#/components/schemas/UtcDateTimeInput'
-      - name: userId
-        in: query
-        required: false
-        description: Select orders belonging to this user.
-        schema:
-          type: string
-          pattern: ^[0-9a-fA-F]{24}$
-      - name: region
-        in: query
-        required: false
-        description: Destination country from shipment.delivery when a shipment exists, otherwise shipping. Omit for all regions.
-        schema:
-          type: string
-          enum:
-          - HK
-          - MO
-          - CN
-      - name: deliveryMethod
-        in: query
-        required: false
-        description: Pickup or address delivery from shipment.delivery when a shipment exists, otherwise shipping. Missing destinations match neither value.
-        schema:
-          type: string
-          enum:
-          - pickup
-          - address
-      - name: search
-        in: query
-        required: false
-        description: >-
-          Case-insensitive literal substring of the saved customer or shipping email or phone, or an exact
-          PTag code linked to the order. The search is trimmed and ignored if blank. URL-encode a literal
-          plus sign as %2B.
-        schema:
-          type: string
-          maxLength: 254
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 10000
-          default: 1
-      - name: limit
-        in: query
-        required: false
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 100
-          default: 30
-      - name: status
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - awaiting_payment
-          - paid
-          - shipped
-          - delivered
-          - fulfilled
-          - cancel_requested
-          - cancelled
-          - failed
-          - expired
-          - refund_pending
-          - partially_refunded
-          - refunded
-      - name: sortBy
-        in: query
-        required: false
-        schema:
-          default: updatedAt
-          type: string
-          enum:
-          - createdAt
-          - updatedAt
-          - orderStatus
-      - name: sortOrder
-        in: query
-        required: false
-        schema:
-          default: desc
-          type: string
-          enum:
-          - asc
-          - desc
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: createdAtFrom
+          in: query
+          required: false
+          description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: createdAtTo
+          in: query
+          required: false
+          description: Inclusive upper bound as UTC datetime ending in Z.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: userId
+          in: query
+          required: false
+          description: Select orders belonging to this user.
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
+        - name: region
+          in: query
+          required: false
+          description: >-
+            Destination country from shipment.delivery when a shipment exists, otherwise shipping. Omit for all
+            regions. Not accepted in supplier mode.
+          schema:
+            type: string
+            enum:
+              - HK
+              - MO
+              - CN
+        - name: deliveryMethod
+          in: query
+          required: false
+          description: >-
+            Pickup or address delivery from shipment.delivery when a shipment exists, otherwise shipping.
+            Missing destinations match neither value. Not accepted in supplier mode.
+          schema:
+            type: string
+            enum:
+              - pickup
+              - address
+        - name: search
+          in: query
+          required: false
+          description: >-
+            Literal contact email/phone substring, or exact linked PTag code. Supplier mode searches
+            orderReference or exact linked PTag only, never contacts. Trimmed; blank is ignored. Encode + as
+            %2B.
+          schema:
+            type: string
+            maxLength: 254
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - awaiting_payment
+              - paid
+              - ready_for_production
+              - ready_to_ship
+              - shipped
+              - delivered
+              - fulfilled
+              - cancel_requested
+              - cancelled
+              - failed
+              - expired
+              - refund_pending
+              - partially_refunded
+              - refunded
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            default: updatedAt
+            type: string
+            enum:
+              - createdAt
+              - updatedAt
+              - orderStatus
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            default: desc
+            type: string
+            enum:
+              - asc
+              - desc
   /commerce/orders/public/{orderReference}:
     get:
       tags:
@@ -9745,20 +9762,19 @@ paths:
           maxLength: 64
           pattern: '^[A-Za-z0-9_-]+$'
       x-permission-keys: []
-  /commerce/orders/{orderId}:
+  '/commerce/orders/{orderId}':
     get:
       tags:
-      - commerce-orders
+        - commerce-orders
       summary: Read Order
       operationId: R188
       description: >-
-        Returns full physical-order details within the caller's permitted scope, including issued PTags and
-        immutable printing photos. Verified images use signed URLs valid for at most 300 seconds; reread to renew
-        them. shipping is the saved draft destination; shipment includes the frozen delivery destination and
-        carrier-returned netCode when available. No query parameters are accepted.
+        Returns purchaser/internal order details, or manufacturing-only details for the assigned supplier in an
+        eligible production stage. Printing image URLs expire within 300 seconds; reread to renew. shipping is
+        the saved draft destination; shipment.delivery is the booked destination. No query parameters.
       security:
-      - bearerAuth: []
-        apiKeyAuth: []
+        - bearerAuth: []
+          apiKeyAuth: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
         '200':
@@ -9768,7 +9784,7 @@ paths:
               schema:
                 type: object
                 required:
-                - success
+                  - success
                 properties:
                   success:
                     const: true
@@ -9777,7 +9793,9 @@ paths:
                   requestId:
                     type: string
                   data:
-                    $ref: '#/components/schemas/OwnedOrderView'
+                    oneOf:
+                      - $ref: '#/components/schemas/OwnedOrderView'
+                      - $ref: '#/components/schemas/SupplierOrderView'
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -9786,17 +9804,17 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.invalidPathParam
-                    - common.invalidQueryParams
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9831,16 +9849,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.unauthorized
+                      - common.unauthorized
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9868,17 +9886,17 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.forbidden
-                    - common.passwordChangeRequired
+                      - common.forbidden
+                      - common.passwordChangeRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9903,7 +9921,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
+                    error: Change your initial password before accessing this service
         '404':
           description: Resource not found.
           content:
@@ -9911,16 +9929,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - orders.errors.orderNotFound
+                      - orders.errors.orderNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9935,8 +9953,8 @@ paths:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
                   description: >-
-                    No physical order is available for the supplied identifier and, on checkout-token routes, the
-                    supplied capability.
+                    No physical order is available for the supplied identifier and, on checkout-token routes,
+                    the supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
@@ -9948,16 +9966,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.rateLimited
+                      - common.rateLimited
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9981,21 +9999,747 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Requires commerce.order.read_any for any physical order, including guest orders, or commerce.order.read for
-        an order owned by the caller. IAM and Reach apply.
+        Internal commerce.order.read_any reads any physical order. commerce.order.read uses personal-purchaser
+        Reach or verified assigned-supplier Reach. Supplier access ends outside ready_for_production and
+        ready_to_ship; hidden and missing orders both return 404. Supplier detail omits contacts, shipping,
+        billing, payment, refund and pricing.
       x-permission-keys:
-      - commerce.order.read_any
-      - commerce.order.read
+        - commerce.order.read_any
+        - commerce.order.read
       parameters:
-      - $ref: '#/components/parameters/ActingContext'
-      - $ref: '#/components/parameters/ActingOrganization'
-      - name: orderId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: '^[0-9a-fA-F]{24}$'
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-fA-F]{24}$'
       x-printing-photo-implementation-status: deployed
+  '/commerce/orders/{orderId}/status':
+    patch:
+      tags:
+        - commerce-orders
+      summary: Update order production status
+      operationId: updateOrderProductionStatus
+      description: >-
+        Internal approval assigns an active supplier and moves paid to ready_for_production, locking printing
+        edits atomically. The assigned supplier or internal staff moves ready_for_production to ready_to_ship.
+        No other transition or reassignment is accepted. Send the current order revision; no query parameters.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys:
+        - commerce.order_status.update_any
+        - commerce.order_status.update
+      x-permission-rule: >-
+        Internal commerce.order_status.update_any approves or completes production. commerce.order_status.update
+        only completes ready_for_production orders assigned to the verified acting supplier. Permission
+        alternatives are fixed; the caller cannot select a key or supplier scope.
+      x-implementation-status: pending-deployment
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required:
+                    - status
+                    - revision
+                    - supplierOrganizationId
+                  properties:
+                    status:
+                      type: string
+                      const: ready_for_production
+                    revision:
+                      $ref: '#/components/schemas/BsonRevision'
+                    supplierOrganizationId:
+                      $ref: '#/components/schemas/ObjectIdInput'
+                - type: object
+                  additionalProperties: false
+                  required:
+                    - status
+                    - revision
+                  properties:
+                    status:
+                      type: string
+                      const: ready_to_ship
+                    revision:
+                      $ref: '#/components/schemas/BsonRevision'
+            examples:
+              approve:
+                summary: Internal approval and assignment
+                value:
+                  status: ready_for_production
+                  revision: '4'
+                  supplierOrganizationId: 6b0fa3a8fe3722ff06aceac3
+              complete:
+                summary: Assigned supplier completes production
+                value:
+                  status: ready_to_ship
+                  revision: '5'
+      responses:
+        '200':
+          description: Updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - orderId
+                      - status
+                      - supplierOrganizationId
+                      - revision
+                    properties:
+                      orderId:
+                        type: string
+                        pattern: '^[a-fA-F0-9]{24}$'
+                      status:
+                        type: string
+                        enum:
+                          - ready_for_production
+                          - ready_to_ship
+                      supplierOrganizationId:
+                        type: string
+                        pattern: '^[a-fA-F0-9]{24}$'
+                      revision:
+                        $ref: '#/components/schemas/BsonRevision'
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                      - common.invalidBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Supply exactly one valid recipient ID and use only supported filters and pagination values.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: >-
+                    Invalid status/payload, missing supplier on approval, unexpected supplier on completion, or
+                    selected supplier/type is not active.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '404':
+          description: Resource not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - orders.errors.orderNotFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                orders_errors_orderNotFound:
+                  summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes,
+                    the supplied capability.
+                  value:
+                    success: false
+                    errorKey: orders.errors.orderNotFound
+                    error: Order not found.
+        '409':
+          description: State or revision conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: >-
+                    The order revision is stale, source stage is ineligible, or a shipment exists. Reread the
+                    order before retrying.
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+  '/commerce/orders/{orderId}/units/{unitIndex}/photo':
+    post:
+      tags:
+        - commerce-orders
+      summary: Replace order unit printing name and photo
+      operationId: replaceOrderUnitPrinting
+      x-source-router: functions/commerce-orders/src/router.ts
+      description: >-
+        Replaces one purchased unit's petName and photo together while the order is awaiting_payment or paid,
+        before a shipment exists. Supply the current revision. JPEG, PNG, GIF or WebP is detected by bytes;
+        limits are 4 MiB per file and 4 MiB plus 64 KiB per decoded request. Identical current content is a
+        no-op. No query parameters.
+      x-implementation-status: pending-deployment
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+        - name: unitIndex
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1979
+          description: 'Exact zero-based, order-wide unitIndex from order units[].'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - petName
+                - photo
+                - revision
+              properties:
+                petName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: 'Sanitized printing name for this unit, not a pet record ID. Required with the photo.'
+                photo:
+                  type: string
+                  format: binary
+                  description: >-
+                    One JPEG, PNG, GIF or WebP image; maximum 4,194,304 bytes. The text fields are petName
+                    and revision.
+                revision:
+                  $ref: '#/components/schemas/BsonRevision'
+      responses:
+        '200':
+          description: Updated successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - orderId
+                      - unitIndex
+                      - assetId
+                      - revision
+                    properties:
+                      orderId:
+                        type: string
+                        pattern: '^[a-fA-F0-9]{24}$'
+                      unitIndex:
+                        type: integer
+                        minimum: 0
+                        maximum: 1979
+                      assetId:
+                        type: string
+                        pattern: '^[a-fA-F0-9]{24}$'
+                      revision:
+                        $ref: '#/components/schemas/BsonRevision'
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                      - common.invalidBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: The path ID must be a 24-character hexadecimal document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Supply exactly one valid recipient ID and use only supported filters and pagination values.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '404':
+          description: Resource not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - orders.errors.orderNotFound
+                      - common.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                orders_errors_orderNotFound:
+                  summary: orders.errors.orderNotFound
+                  description: >-
+                    No physical order is available for the supplied identifier and, on checkout-token routes,
+                    the supplied capability.
+                  value:
+                    success: false
+                    errorKey: orders.errors.orderNotFound
+                    error: Order not found.
+                common_notFound:
+                  summary: common.notFound
+                  description: unitIndex is outside this order's purchased units.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
+        '409':
+          description: State or revision conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: >-
+                    Printing is locked, a shipment exists, or revision is stale. Reread the order; failed writes
+                    preserve the previous attachment.
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+        '413':
+          description: Request too large.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.requestBodyTooLarge
+                  error:
+                    type: string
+                    description: Localized human-readable error.
+                  requestId:
+                    type: string
+                additionalProperties: true
+              examples:
+                common_requestBodyTooLarge:
+                  summary: common.requestBodyTooLarge
+                  description: 'The image exceeds 4 MiB, or the decoded multipart request exceeds 4 MiB plus 64 KiB.'
+                  value:
+                    success: false
+                    errorKey: common.requestBodyTooLarge
+                    error: Request body is too large
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+      x-permission-keys:
+        - commerce.order_photo.update_any
+        - commerce.order_photo.update
+      x-permission-rule: >-
+        Internal commerce.order_photo.update_any may edit eligible customer or guest orders.
+        commerce.order_photo.update requires the personal purchaser. Suppliers and checkout-token-only callers
+        cannot edit. Production approval locks both fields.
   /commerce/orders/{orderId}/cancel:
     post:
       tags:
@@ -11394,7 +12138,7 @@ paths:
               examples:
                 orders_errors_orderNotRefundable:
                   summary: orders.errors.orderNotRefundable
-                  description: 'The order is not paid, shipped, delivered, fulfilled or partially_refunded, or its state changed.'
+                  description: The order is outside a refundable payment, production or delivery stage, or its state changed.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotRefundable
@@ -21099,20 +21843,22 @@ paths:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: 'Requires logistics.shipment.deliver_any; Reach allows any physical order, including guest orders.'
-  /logistics/orders/{orderId}/ship:
+  '/logistics/orders/{orderId}/ship':
     post:
       tags:
-      - logistics
+        - logistics
       summary: Ship Order
       operationId: R199
       description: >-
-        Books SF shipping for a paid HK, CN or MO order, emails the waybill, and marks it shipped.
-        Uses saved delivery unless overridden; resolves HK pickup before booking. See request fields for override rules.
-        Retry with the same body and key; change them only after confirmed SF rejection without a waybill (422).
-        Display error directly; SF reasons retain their original language. Read order detail for shipment.netCode; this response omits it.
+        Books SF shipping for a ready_to_ship HK, CN or MO order, emails the waybill, and marks it shipped. Uses
+        saved delivery unless overridden; resolves HK pickup before booking. See request fields for override
+        rules. Retry with the same body and key; change them only after confirmed SF rejection without a waybill
+        (422). Display error directly; SF reasons retain their original language. Read order detail for
+        shipment.netCode; this response omits it. Existing booking operations remain retryable; new paid orders
+        must complete production first.
       security:
-      - bearerAuth: []
-        apiKeyAuth: []
+        - bearerAuth: []
+          apiKeyAuth: []
       x-source-router: functions/logistics/src/router.ts
       responses:
         '200':
@@ -21122,8 +21868,8 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - data
+                  - success
+                  - data
                 properties:
                   success:
                     const: true
@@ -21141,8 +21887,8 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - data
+                  - success
+                  - data
                 properties:
                   success:
                     const: true
@@ -21160,22 +21906,22 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.invalidBodyParams
-                    - common.invalidPathParam
-                    - common.invalidQueryParams
-                    - common.missingBodyParams
-                    - logistics.shippingDetailsIncomplete
-                    - logistics.shippingDestinationUnsupported
-                    - logistics.pickupUnavailable
+                      - common.invalidBodyParams
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                      - common.missingBodyParams
+                      - logistics.shippingDetailsIncomplete
+                      - logistics.shippingDestinationUnsupported
+                      - logistics.pickupUnavailable
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21224,14 +21970,16 @@ paths:
                     error: Complete the recipient address and customs declaration for this destination
                 logistics_shippingDestinationUnsupported:
                   summary: logistics.shippingDestinationUnsupported
-                  description: The saved or corrected destination is not HK, CN or MO.
+                  description: 'The saved or corrected destination is not HK, CN or MO.'
                   value:
                     success: false
                     errorKey: logistics.shippingDestinationUnsupported
-                    error: Shipping currently supports Hong Kong, Macau and mainland China only
+                    error: 'Shipping currently supports Hong Kong, Macau and mainland China only'
                 logistics_pickupUnavailable:
                   summary: logistics.pickupUnavailable
-                  description: The pickup lookup found no matching location available for self-pickup. Correct the code before booking.
+                  description: >-
+                    The pickup lookup found no matching location available for self-pickup. Correct the code
+                    before booking.
                   value:
                     success: false
                     errorKey: logistics.pickupUnavailable
@@ -21243,16 +21991,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.unauthorized
+                      - common.unauthorized
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21278,17 +22026,17 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.forbidden
-                    - common.passwordChangeRequired
+                      - common.forbidden
+                      - common.passwordChangeRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21313,7 +22061,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
+                    error: Change your initial password before accessing this service
         '404':
           description: Not found.
           content:
@@ -21321,16 +22069,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - logistics.orderNotFound
+                      - logistics.orderNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21356,21 +22104,21 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - logistics.invalidShipmentState
-                    - logistics.orderAlreadyShipped
-                    - logistics.orderNotReadyToShip
-                    - logistics.shipmentNeedsReconciliation
-                    - logistics.shippingIdempotencyConflict
-                    - logistics.shippingInProgress
+                      - logistics.invalidShipmentState
+                      - logistics.orderAlreadyShipped
+                      - logistics.orderNotReadyToShip
+                      - logistics.shipmentNeedsReconciliation
+                      - logistics.shippingIdempotencyConflict
+                      - logistics.shippingInProgress
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21398,14 +22146,16 @@ paths:
                     error: This order already has a different shipping operation
                 logistics_orderNotReadyToShip:
                   summary: logistics.orderNotReadyToShip
-                  description: The order is not in the paid state.
+                  description: A new shipment requires ready_to_ship. Retries of an existing booking retain its recorded operation.
                   value:
                     success: false
                     errorKey: logistics.orderNotReadyToShip
-                    error: Only a paid order can be shipped
+                    error: The order must be ready to ship
                 logistics_shipmentNeedsReconciliation:
                   summary: logistics.shipmentNeedsReconciliation
-                  description: SF booking outcome is uncertain. Check with SF before another booking; this endpoint does not reconcile it automatically.
+                  description: >-
+                    SF booking outcome is uncertain. Check with SF before another booking; this endpoint does
+                    not reconcile it automatically.
                   value:
                     success: false
                     errorKey: logistics.shipmentNeedsReconciliation
@@ -21427,34 +22177,40 @@ paths:
                     errorKey: logistics.shippingInProgress
                     error: This shipping operation is already in progress
         '422':
-          description: SF rejected the booking without creating a waybill. Correct the reported issue and use a new idempotency key.
+          description: >-
+            SF rejected the booking without creating a waybill. Correct the reported issue and use a new
+            idempotency key.
           content:
             application/json:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - logistics.shipmentRejected
+                      - logistics.shipmentRejected
                     description: Stable key for a confirmed SF booking rejection.
                   error:
                     type: string
                     maxLength: 371
-                    description: Sanitized SF code and reason in the provider's language, or a localized fallback when none is supplied.
+                    description: >-
+                      Sanitized SF code and reason in the provider's language, or a localized fallback when none
+                      is supplied.
                   requestId:
                     type: string
                 additionalProperties: false
               examples:
                 logistics_shipmentRejected:
                   summary: logistics.shipmentRejected
-                  description: SF rejected the booking but supplied no reason. When provided, error contains the actual SF code and reason.
+                  description: >-
+                    SF rejected the booking but supplied no reason. When provided, error contains the actual SF
+                    code and reason.
                   value:
                     success: false
                     errorKey: logistics.shipmentRejected
@@ -21466,16 +22222,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.rateLimited
+                      - common.rateLimited
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21501,16 +22257,16 @@ paths:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.internalError
+                      - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21530,22 +22286,24 @@ paths:
                     errorKey: common.internalError
                     error: Something went wrong. Please try again later.
         '502':
-          description: Pickup lookup, SF transport, or waybill processing failed. Retry with the same key and body; a waybill may already exist.
+          description: >-
+            Pickup lookup, SF transport, or waybill processing failed. Retry with the same key and body; a
+            waybill may already exist.
           content:
             application/json:
               schema:
                 type: object
                 required:
-                - success
-                - errorKey
-                - error
+                  - success
+                  - errorKey
+                  - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                    - common.internalError
+                      - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -21572,7 +22330,7 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
-      - logistics.shipment.ship_any
+        - logistics.shipment.ship_any
       requestBody:
         required: true
         content:
@@ -21608,12 +22366,12 @@ paths:
                   customs:
                     currency: HKD
                     items:
-                    - itemIndex: 0
-                      description: Pet identification tag
-                      originCountry: CN
-                      unitValue: '50.00'
-                      unitWeightKg: 0.05
-                      hsCode: '392690'
+                      - itemIndex: 0
+                        description: Pet identification tag
+                        originCountry: CN
+                        unitValue: '50.00'
+                        unitWeightKg: 0.05
+                        hsCode: '392690'
               macau:
                 summary: Macau delivery with recipient corrections and customs
                 value:
@@ -21639,14 +22397,14 @@ paths:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_shipOrderSchema'
       x-request-schema-source: functions/logistics/src/zodSchema/logisticsSchema.ts#shipOrderSchema
       parameters:
-      - name: orderId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: '^[a-fA-F0-9]{24}$'
-      - $ref: '#/components/parameters/ActingContext'
-      - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^[a-fA-F0-9]{24}$'
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: 'Requires logistics.shipment.ship_any; Reach allows any physical order, including guest orders.'
   /logistics/tokens:
     post:
@@ -60939,7 +61697,7 @@ paths:
         Requires commerce.ptag.update_any or commerce.ptag.update. For an assigned tag, the scoped key requires
         current ownership of its pet and any destination pet. First assignment requires personal context,
         ownership of the linked order, and current ownership of the destination pet. The order must be paid,
-        shipped, delivered, fulfilled, partially_refunded, or refunded.
+        ready_for_production, ready_to_ship, shipped, delivered, fulfilled, partially_refunded, or refunded.
   /ptags/{ptagId}/retire:
     post:
       tags:
@@ -94131,6 +94889,8 @@ components:
           enum:
             - awaiting_payment
             - paid
+            - ready_for_production
+            - ready_to_ship
             - shipped
             - delivered
             - fulfilled
@@ -95757,8 +96517,8 @@ components:
         access:
           type: string
           enum:
-          - owner
-          - checkout
+            - owner
+            - checkout
         orderId:
           type: string
         checkoutId:
@@ -95775,11 +96535,11 @@ components:
         pricing:
           type: object
           required:
-          - itemAmount
-          - discountAmount
-          - deliveryAmount
-          - totalAmount
-          - currency
+            - itemAmount
+            - discountAmount
+            - deliveryAmount
+            - totalAmount
+            - currency
           properties:
             itemAmount:
               type: string
@@ -95799,22 +96559,22 @@ components:
             properties:
               productId:
                 type: string
-                pattern: ^[a-fA-F0-9]{24}$
+                pattern: '^[a-fA-F0-9]{24}$'
               variantCode:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               sizeCode:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               colorCode:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               quantity:
                 default: 1
                 type: integer
@@ -95824,22 +96584,22 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               promotionCode:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               deliveryMethodCode:
                 type: string
                 minLength: 1
                 maxLength: 64
-                pattern: ^[A-Za-z0-9_-]+$
+                pattern: '^[A-Za-z0-9_-]+$'
               kind:
                 type: string
                 enum:
-                - ptag_air
-                - ptag
+                  - ptag_air
+                  - ptag
               productName:
                 type: string
                 minLength: 1
@@ -95853,60 +96613,60 @@ components:
                 properties:
                   unitAmount:
                     type: string
-                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+                    pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
                   itemAmount:
                     type: string
-                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+                    pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
                   discountAmount:
                     type: string
-                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+                    pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
                   deliveryAmount:
                     type: string
-                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+                    pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
                   totalAmount:
                     type: string
-                    pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+                    pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
                   currency:
                     type: string
                     const: HKD
                 required:
-                - unitAmount
-                - itemAmount
-                - discountAmount
-                - deliveryAmount
-                - totalAmount
-                - currency
+                  - unitAmount
+                  - itemAmount
+                  - discountAmount
+                  - deliveryAmount
+                  - totalAmount
+                  - currency
                 additionalProperties: false
             required:
-            - productId
-            - quantity
-            - deliveryMethodCode
-            - kind
-            - productName
-            - subject
-            - pricing
+              - productId
+              - quantity
+              - deliveryMethodCode
+              - kind
+              - productName
+              - subject
+              - pricing
             additionalProperties: false
         createdAt:
           type:
-          - string
-          - 'null'
+            - string
+            - 'null'
           format: date-time
         updatedAt:
           type:
-          - string
-          - 'null'
+            - string
+            - 'null'
           format: date-time
         customer:
           type: object
           required:
-          - firstName
-          - lastName
-          - email
-          - phone
-          - billingAddress
-          - state
-          - country
-          - postalCode
+            - firstName
+            - lastName
+            - email
+            - phone
+            - billingAddress
+            - state
+            - country
+            - postalCode
           properties:
             firstName:
               type: string
@@ -95928,8 +96688,8 @@ components:
                 address:
                   type: string
               required:
-              - country
-              - address
+                - country
+                - address
             state:
               type: string
             country:
@@ -95938,43 +96698,45 @@ components:
               type: string
         shipping:
           anyOf:
-          - $ref: '#/components/schemas/DeliveryDetails'
-          - type: 'null'
+            - $ref: '#/components/schemas/DeliveryDetails'
+            - type: 'null'
           description: >-
-            Destination snapshot saved at draft creation, not the final booking recipient. For pickup,
-            address contains the full SF serviceAddr; pickup contains the selected code and resolved location
-            name. Shipment overrides do not change this snapshot. Null when no valid snapshot is saved.
+            Destination snapshot saved at draft creation, not the final booking recipient. For pickup, address
+            contains the full SF serviceAddr; pickup contains the selected code and resolved location name.
+            Shipment overrides do not change this snapshot. Null when no valid snapshot is saved.
         purchasedBy:
           type:
-          - object
-          - 'null'
+            - object
+            - 'null'
           additionalProperties: false
-          description: Server-recorded purchaser. Null for a guest; organization purchasing is not enabled by this response field.
+          description: >-
+            Server-recorded purchaser. Null for a guest; organization purchasing is not enabled by this response
+            field.
           required:
-          - userId
-          - accountClass
-          - organizationId
+            - userId
+            - accountClass
+            - organizationId
           properties:
             userId:
               type: string
-              pattern: ^[a-fA-F0-9]{24}$
+              pattern: '^[a-fA-F0-9]{24}$'
             accountClass:
               type: string
               enum:
-              - personal
-              - organization_staff
-              - internal_staff
+                - personal
+                - organization_staff
+                - internal_staff
             organizationId:
               type:
-              - string
-              - 'null'
-              pattern: ^[a-fA-F0-9]{24}$
+                - string
+                - 'null'
+              pattern: '^[a-fA-F0-9]{24}$'
         ptags:
           type: array
           items:
             type: object
             required:
-            - tagId
+              - tagId
             properties:
               tagId:
                 type: string
@@ -95985,8 +96747,8 @@ components:
         payment:
           type: object
           required:
-          - merchantReference
-          - status
+            - merchantReference
+            - status
           properties:
             merchantReference:
               type: string
@@ -96006,8 +96768,8 @@ components:
             operation's recorded carrier result. delivery is saved when the waybill is created, before label
             processing, and includes staff corrections. Internal actors and provider payloads are not exposed.
           required:
-          - provider
-          - trackingNumber
+            - provider
+            - trackingNumber
           properties:
             provider:
               type: string
@@ -96018,8 +96780,8 @@ components:
               $ref: '#/components/schemas/DeliveryDetails'
               readOnly: true
               description: >-
-                Frozen booked destination, including the resolved point name and address for pickup.
-                Unchanged by label retries or delivery confirmation. Omitted for bookings without a saved snapshot.
+                Frozen booked destination, including the resolved point name and address for pickup. Unchanged by
+                label retries or delivery confirmation. Omitted for bookings without a saved snapshot.
             shippedAt:
               type: string
               format: date-time
@@ -96028,41 +96790,53 @@ components:
               format: date-time
             netCode:
               type:
-              - string
-              - 'null'
+                - string
+                - 'null'
               minLength: 1
               maxLength: 64
-              pattern: ^[A-Za-z0-9_-]+$
+              pattern: '^[A-Za-z0-9_-]+$'
               readOnly: true
-              description: Carrier routing code returned by SF for the matching shipment, not a replacement pickup address.
-                shipping.pickup records the checkout choice; delivery.pickup records the booked point after staff overrides. Null means address delivery; omitted when no
-                carrier routing was recorded. Available after booking even if label processing fails. The requested
-                code is never used as a fallback.
+              description: >-
+                Carrier routing code returned by SF for the matching shipment, not a replacement pickup address.
+                shipping.pickup records the checkout choice; delivery.pickup records the booked point after staff
+                overrides. Null means address delivery; omitted when no carrier routing was recorded. Available
+                after booking even if label processing fails. The requested code is never used as a fallback.
         units:
           type: array
           maxItems: 1980
           readOnly: true
-          description: Exact product-unit, tag and printing-photo correspondence. Legacy orders return a unit
-            only when the saved data provides a reliable mapping.
+          description: >-
+            Purchased units with current printing names/photos and issued PTags. Printing edits are allowed only
+            before production approval.
           x-implementation-status: deployed
           items:
             $ref: '#/components/schemas/OrderPrintingUnit'
+        revision:
+          $ref: '#/components/schemas/BsonRevision'
+        supplierOrganizationId:
+          type:
+            - string
+            - 'null'
+          pattern: '^[a-fA-F0-9]{24}$'
+          description: Assigned supplier organization; null before production approval.
       required:
-      - access
-      - customer
-      - shipping
-      - purchasedBy
-      - orderReference
-      - purchaseType
-      - status
-      - pricing
-      - items
-      - createdAt
-      - updatedAt
-      - orderId
-      - checkoutId
-      - quoteId
-      - units
+        - access
+        - customer
+        - shipping
+        - purchasedBy
+        - orderReference
+        - purchaseType
+        - status
+        - pricing
+        - items
+        - createdAt
+        - updatedAt
+        - orderId
+        - checkoutId
+        - quoteId
+        - units
+        - revision
+        - supplierOrganizationId
     PedigreeReadNode:
       type: object
       properties:
@@ -96327,6 +97101,131 @@ components:
       - placeOfBirth
       - father
       - mother
+    SupplierOrderSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - orderId
+        - orderReference
+        - status
+        - revision
+        - supplierOrganizationId
+        - unitCount
+        - createdAt
+        - updatedAt
+      properties:
+        orderId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        orderReference:
+          type: string
+        status:
+          type: string
+          enum:
+            - ready_for_production
+            - ready_to_ship
+        revision:
+          $ref: '#/components/schemas/BsonRevision'
+        supplierOrganizationId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        unitCount:
+          type: integer
+          minimum: 0
+          maximum: 1980
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SupplierOrderView:
+      type: object
+      additionalProperties: false
+      required:
+        - orderId
+        - orderReference
+        - status
+        - revision
+        - supplierOrganizationId
+        - unitCount
+        - createdAt
+        - updatedAt
+        - access
+        - items
+        - units
+      properties:
+        orderId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        orderReference:
+          type: string
+        status:
+          type: string
+          enum:
+            - ready_for_production
+            - ready_to_ship
+        revision:
+          $ref: '#/components/schemas/BsonRevision'
+        supplierOrganizationId:
+          type: string
+          pattern: '^[a-fA-F0-9]{24}$'
+        unitCount:
+          type: integer
+          minimum: 0
+          maximum: 1980
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        access:
+          type: string
+          const: supplier
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              productId:
+                type: string
+                pattern: '^[a-fA-F0-9]{24}$'
+              productName:
+                type: string
+                minLength: 1
+                maxLength: 255
+              kind:
+                type: string
+                enum:
+                  - ptag_air
+                  - ptag
+              variantCode:
+                type: string
+                minLength: 1
+                maxLength: 64
+                pattern: '^[A-Za-z0-9_-]+$'
+              sizeCode:
+                type: string
+                minLength: 1
+                maxLength: 64
+                pattern: '^[A-Za-z0-9_-]+$'
+              colorCode:
+                type: string
+                minLength: 1
+                maxLength: 64
+                pattern: '^[A-Za-z0-9_-]+$'
+              quantity:
+                default: 1
+                type: integer
+                minimum: 1
+                maximum: 99
+        units:
+          type: array
+          maxItems: 1980
+          items:
+            $ref: '#/components/schemas/OrderPrintingUnit'
     OrderPrintingPhoto:
       type: object
       additionalProperties: false
