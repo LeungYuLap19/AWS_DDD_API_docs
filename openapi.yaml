@@ -2705,10 +2705,7 @@ paths:
                               type: string
                             organizationType:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                             roleCode:
                               type: string
                           additionalProperties: true
@@ -22349,6 +22346,1103 @@ paths:
         notification.system_inbox.mark_read. The scoped key reaches the authenticated user or the organization
         selected by X-Acting-Context and X-Acting-Organization. The _any key reaches any target in this route's
         recipient scope.
+  /organizations/types:
+    get:
+      tags:
+        - iam-organization
+      summary: List Organization Types
+      operationId: R287
+      description: >-
+        Lists the internal organization-type catalog. Status defaults to active; search matches literal key, display name or
+        description.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/iam-organization/src/router.ts
+      x-permission-keys:
+        - iam.organization_type.list_all
+      x-permission-rule: >-
+        Requires the listed key and X-Acting-Context: internal. Personal and organization contexts are denied, including supplier
+        organizations.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: search
+          in: query
+          required: false
+          description: 'Case-insensitive literal substring of key, display name or description; trimmed empty text is ignored.'
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - active
+              - deprecated
+            default: active
+        - name: sortBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - key
+              - displayName
+              - createdAt
+              - updatedAt
+            default: key
+        - name: sortOrder
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: List Organization Types succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - organizationTypes
+                      - pagination
+                    properties:
+                      organizationTypes:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OrganizationType'
+                      pagination:
+                        type: object
+                        properties:
+                          page:
+                            type: number
+                          limit:
+                            type: number
+                          total:
+                            type: number
+                          totalPages:
+                            type: number
+                        required:
+                          - page
+                          - limit
+                          - total
+                          - totalPages
+                    additionalProperties: false
+                additionalProperties: true
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidQueryParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: 'Unknown query fields, invalid pagination, status or sort values.'
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, permission key, or target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff account password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-IP limit for this action was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+        - iam-organization
+      summary: Create Organization Type
+      operationId: R288
+      description: 'Creates an active type. Adding a type does not create roles, memberships or permission grants.'
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/iam-organization/src/router.ts
+      x-permission-keys:
+        - iam.organization_type.create
+      x-permission-rule: >-
+        Requires the listed key and X-Acting-Context: internal. Personal and organization contexts are denied, including supplier
+        organizations.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+      responses:
+        '201':
+          description: Create Organization Type succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - organizationType
+                    properties:
+                      organizationType:
+                        $ref: '#/components/schemas/OrganizationType'
+                    additionalProperties: false
+                additionalProperties: true
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidBodyParams
+                      - common.missingBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Invalid or unknown fields; key and displayName are required.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: The required JSON body is missing.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, permission key, or target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff account password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '409':
+          description: Organization type conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - iam.organizationType.conflict
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                iam_organizationType_conflict:
+                  summary: iam.organizationType.conflict
+                  description: The immutable key already exists.
+                  value:
+                    success: false
+                    errorKey: iam.organizationType.conflict
+                    error: Organization type already exists or changed during this request
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-IP limit for this action was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - key
+                - displayName
+              properties:
+                key:
+                  type: string
+                  pattern: '^\s*[a-z][a-z0-9_]{0,63}\s*$'
+                  description: Immutable organization_types.key; surrounding whitespace is trimmed.
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 160
+                  description: Shared text sanitization and trimming apply.
+                description:
+                  type:
+                    - string
+                    - 'null'
+                  minLength: 1
+                  maxLength: 1000
+                  description: 'Sanitized, trimmed text; null clears the description.'
+            example:
+              key: supplier
+              displayName: Supplier
+  '/organizations/types/{typeId}':
+    get:
+      tags:
+        - iam-organization
+      summary: Read Organization Type
+      operationId: R289
+      description: 'Reads one catalog entry by document ID, including deprecated entries.'
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/iam-organization/src/router.ts
+      x-permission-keys:
+        - iam.organization_type.read
+      x-permission-rule: >-
+        Requires the listed key and X-Acting-Context: internal. Personal and organization contexts are denied, including supplier
+        organizations.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - name: typeId
+          in: path
+          required: true
+          description: 'Organization-type catalog document ID, not its business key.'
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+      responses:
+        '200':
+          description: Read Organization Type succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - organizationType
+                    properties:
+                      organizationType:
+                        $ref: '#/components/schemas/OrganizationType'
+                    additionalProperties: false
+                additionalProperties: true
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: The typeId must be a valid ObjectId.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, permission key, or target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff account password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '404':
+          description: Organization type not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - iam.organizationType.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                iam_organizationType_notFound:
+                  summary: iam.organizationType.notFound
+                  description: No catalog entry has this document ID.
+                  value:
+                    success: false
+                    errorKey: iam.organizationType.notFound
+                    error: Organization type not found
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-IP limit for this action was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+    patch:
+      tags:
+        - iam-organization
+      summary: Update Organization Type
+      operationId: R290
+      description: >-
+        Updates metadata or status using expectedRevision. Deprecated types retain existing access but reject new assignments. An
+        unchanged update does not increment revision.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/iam-organization/src/router.ts
+      x-permission-keys:
+        - iam.organization_type.update
+      x-permission-rule: >-
+        Requires the listed key and X-Acting-Context: internal. Personal and organization contexts are denied, including supplier
+        organizations.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - name: typeId
+          in: path
+          required: true
+          description: 'Organization-type catalog document ID, not its business key.'
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+      responses:
+        '200':
+          description: Update Organization Type succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                      - organizationType
+                    properties:
+                      organizationType:
+                        $ref: '#/components/schemas/OrganizationType'
+                    additionalProperties: false
+                additionalProperties: true
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                      - common.invalidBodyParams
+                      - common.missingBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: The typeId must be a valid ObjectId.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'Invalid fields, unknown fields or an empty update.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: The required JSON body is missing.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing or invalid, or the selected staff context requires a live password session.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The acting context, permission key, or target reach check denies this request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff account password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '404':
+          description: Organization type not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - iam.organizationType.notFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                iam_organizationType_notFound:
+                  summary: iam.organizationType.notFound
+                  description: No catalog entry has this document ID.
+                  value:
+                    success: false
+                    errorKey: iam.organizationType.notFound
+                    error: Organization type not found
+        '409':
+          description: Organization type conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - iam.organizationType.conflict
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized message or the error key if no translation is available.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                iam_organizationType_conflict:
+                  summary: iam.organizationType.conflict
+                  description: expectedRevision does not match the current revision.
+                  value:
+                    success: false
+                    errorKey: iam.organizationType.conflict
+                    error: Organization type already exists or changed during this request
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The per-IP limit for this action was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - expectedRevision
+              minProperties: 2
+              properties:
+                expectedRevision:
+                  $ref: '#/components/schemas/BsonRevision'
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 160
+                  description: Shared text sanitization and trimming apply.
+                description:
+                  type:
+                    - string
+                    - 'null'
+                  minLength: 1
+                  maxLength: 1000
+                  description: 'Sanitized, trimmed text; null clears the description.'
+                status:
+                  type: string
+                  enum:
+                    - active
+                    - deprecated
+            example:
+              expectedRevision: '0'
+              displayName: Supplier
+              status: active
   /organizations:
     get:
       tags:
@@ -22388,10 +23482,7 @@ paths:
                               type: string
                             type:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                             displayName:
                               type: string
                             shortName:
@@ -22691,10 +23782,7 @@ paths:
         required: false
         schema: &id087
           type: string
-          enum:
-          - ngo
-          - hotel
-          - clinic
+          pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
       - name: status
         in: query
         required: false
@@ -25111,10 +26199,7 @@ paths:
                             type: string
                           type:
                             type: string
-                            enum:
-                            - ngo
-                            - hotel
-                            - clinic
+                            pattern: ^[a-z][a-z0-9_]{0,63}$
                           displayName:
                             type: string
                           shortName:
@@ -25449,10 +26534,7 @@ paths:
                             type: string
                           type:
                             type: string
-                            enum:
-                            - ngo
-                            - hotel
-                            - clinic
+                            pattern: ^[a-z][a-z0-9_]{0,63}$
                           displayName:
                             type: string
                           shortName:
@@ -36821,10 +37903,7 @@ paths:
                             type: string
                           profileTypeKey:
                             type: string
-                            enum:
-                            - ngo
-                            - hotel
-                            - clinic
+                            pattern: ^[a-z][a-z0-9_]{0,63}$
                           description:
                             type:
                             - string
@@ -37173,10 +38252,7 @@ paths:
                             type: string
                           profileTypeKey:
                             type: string
-                            enum:
-                            - ngo
-                            - hotel
-                            - clinic
+                            pattern: ^[a-z][a-z0-9_]{0,63}$
                           description:
                             type:
                             - string
@@ -39036,10 +40112,7 @@ paths:
                               type: array
                               items:
                                 type: string
-                                enum:
-                                - ngo
-                                - hotel
-                                - clinic
+                                pattern: ^[a-z][a-z0-9_]{0,63}$
                             _id:
                               type: string
                               description: MongoDB ObjectId.
@@ -39350,10 +40423,7 @@ paths:
         required: false
         schema: &id109
           type: string
-          enum:
-          - ngo
-          - hotel
-          - clinic
+          pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
       - name: status
         in: query
         required: false
@@ -39420,10 +40490,7 @@ paths:
                             type: array
                             items:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                           _id:
                             type: string
                             description: MongoDB ObjectId.
@@ -39820,10 +40887,7 @@ paths:
                             type: array
                             items:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                           _id:
                             type: string
                             description: MongoDB ObjectId.
@@ -40169,10 +41233,7 @@ paths:
                             type: array
                             items:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                           _id:
                             type: string
                             description: MongoDB ObjectId.
@@ -40639,12 +41700,8 @@ paths:
                               type: array
                               items:
                                 type: string
-                                enum:
-                                - ngo
-                                - hotel
-                                - clinic
+                                pattern: ^[a-z][a-z0-9_]{0,63}$
                               uniqueItems: true
-                              maxItems: 3
                               description: Nonempty for organization roles; empty for personal/internal. Eligibility is matched against the
                                 target organization type.
                             scope:
@@ -41020,10 +42077,7 @@ paths:
           scope.
         schema:
           type: string
-          enum:
-          - ngo
-          - hotel
-          - clinic
+          pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
     post:
       tags:
       - iam-policy
@@ -41060,12 +42114,8 @@ paths:
                             type: array
                             items:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                             uniqueItems: true
-                            maxItems: 3
                             description: Nonempty for organization roles; empty for personal/internal. Eligibility is matched against the
                               target organization type.
                           scope:
@@ -41488,12 +42538,8 @@ paths:
                             type: array
                             items:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                             uniqueItems: true
-                            maxItems: 3
                             description: Nonempty for organization roles; empty for personal/internal. Eligibility is matched against the
                               target organization type.
                           scope:
@@ -41863,12 +42909,8 @@ paths:
                             type: array
                             items:
                               type: string
-                              enum:
-                              - ngo
-                              - hotel
-                              - clinic
+                              pattern: ^[a-z][a-z0-9_]{0,63}$
                             uniqueItems: true
-                            maxItems: 3
                             description: Nonempty for organization roles; empty for personal/internal. Eligibility is matched against the
                               target organization type.
                           scope:
@@ -86928,6 +87970,58 @@ components:
       schema:
         type: string
   schemas:
+    OrganizationType:
+      type: object
+      additionalProperties: false
+      required:
+        - _id
+        - key
+        - displayName
+        - description
+        - status
+        - statusChangedAt
+        - revision
+        - createdAt
+        - updatedAt
+        - schemaVersion
+      properties:
+        _id:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+        key:
+          type: string
+          pattern: '^[a-z][a-z0-9_]{0,63}$'
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: Shared text sanitization and trimming apply.
+        description:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 1000
+          description: 'Sanitized, trimmed text; null clears the description.'
+        status:
+          type: string
+          enum:
+            - active
+            - deprecated
+        statusChangedAt:
+          type: string
+          format: date-time
+        revision:
+          $ref: '#/components/schemas/BsonRevision'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        schemaVersion:
+          type: integer
+          const: 1
     UtcDateTimeInput:
       type: string
       maxLength: 64
@@ -87805,10 +88899,7 @@ components:
       properties:
         type:
           type: string
-          enum:
-          - ngo
-          - hotel
-          - clinic
+          pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
         displayName:
           type: string
           minLength: 1
@@ -89608,14 +90699,10 @@ components:
         organizationTypeKeys:
           uniqueItems: true
           minItems: 1
-          maxItems: 3
           type: array
           items:
             type: string
-            enum:
-            - ngo
-            - hotel
-            - clinic
+            pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
         permissionKeys:
           uniqueItems: true
           maxItems: 200
@@ -89664,14 +90751,10 @@ components:
         organizationTypeKeys:
           uniqueItems: true
           minItems: 1
-          maxItems: 3
           type: array
           items:
             type: string
-            enum:
-            - ngo
-            - hotel
-            - clinic
+            pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
         permissionKeys:
           uniqueItems: true
           maxItems: 200
@@ -89716,14 +90799,10 @@ components:
       type: object
       properties:
         organizationTypeKeys:
-          maxItems: 3
           type: array
           items:
             type: string
-            enum:
-            - ngo
-            - hotel
-            - clinic
+            pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
           description: Unique supported organization types. Organization roles require at least one; personal/internal
             require []. PATCH validates against the immutable stored scope.
           uniqueItems: true
@@ -89802,14 +90881,10 @@ components:
       type: object
       properties:
         organizationTypeKeys:
-          maxItems: 3
           type: array
           items:
             type: string
-            enum:
-            - ngo
-            - hotel
-            - clinic
+            pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
           description: Unique supported organization types. Organization roles require at least one; personal/internal require
             []. PATCH validates against the immutable stored scope.
           uniqueItems: true
@@ -92712,10 +93787,7 @@ components:
       properties:
         organizationType:
           type: string
-          enum:
-          - ngo
-          - hotel
-          - clinic
+          pattern: ^\s*[a-z][a-z0-9_]{0,63}\s*$
         page: *id099
         limit: *id100
         search: *id101
