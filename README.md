@@ -33,8 +33,9 @@ Attachments are write-once from first acceptance, with no replacement/removal en
 `expiresAt` describes temporary download-URL validity, not photo retention. Authenticated PTag
 photo reads additionally require linked-order read authority; lists/public lookups gain no photos.
 Upload each photo with its required per-unit `petName` after creating the quote and before calling the existing JSON draft endpoint.
-The 2026-12-02 purchaser/customization amendment corresponds to API commit `efdb5f7738063f05dc846647d62b79b89a20c665`;
-see its [preview deployment status](https://github.com/LeungYuLap19/AWS_DDD_API/actions/runs/46829695415).
+The 2026-12-02 purchaser/customization amendment includes API commit `efdb5f7738063f05dc846647d62b79b89a20c665`
+and transform/replay follow-up `5d82258e1a5076189246f673487f9471a4874cd7`;
+see the [latest preview deployment status](https://github.com/LeungYuLap19/AWS_DDD_API/actions/runs/46831701249).
 Drafts no longer accept an order-level `pet`; names and photos are copied together from the quote.
 Private order detail returns server-recorded `purchasedBy`, or null for a guest. `ptagIds` remains the public-code array;
 the unused stored first-code `tagId` is removed. Existing routes and permission keys are unchanged.
