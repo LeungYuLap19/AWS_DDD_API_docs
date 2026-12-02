@@ -2,7 +2,7 @@
 
 Run `python -m http.server 8000` in this directory and open `http://localhost:8000`, or use the [published GitHub Pages site](https://leungyulap19.github.io/AWS_DDD_API_docs/). Read the [request-header guide](headers.html) for credential, context, and signature headers. Open [openapi.yaml](openapi.yaml) to save the contract for LLM tools and code generators. Choose an endpoint, fill its request fields on the left, and use **Send request** on the right. The preview follows those inputs and offers HTTP, Shell, Node, Ruby, and PHP examples. Success and error response structures are listed below the form. The specification uses OpenAPI 3.1 and YAML 1.2.
 
-The reference describes 255 implemented operations across 182 paths. Printing-photo upload and response additions are preview-deployed; paid guest/user photo reads passed live verification. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
+The reference describes 259 implemented operations across 184 paths. Printing-photo upload and response additions are preview-deployed; paid guest/user photo reads passed live verification. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
 Every JSON request body includes examples checked against current Lambda input validators. Replace sample IDs, tokens, codes and catalog selections with values from your environment before sending requests. Run `node --test site.test.cjs` to check the reference UI's request rendering.
 
@@ -32,7 +32,12 @@ OpenAPI 2026-11-24.7 marks the upload and response additions
 Attachments are write-once from first acceptance, with no replacement/removal endpoint.
 `expiresAt` describes temporary download-URL validity, not photo retention. Authenticated PTag
 photo reads additionally require linked-order read authority; lists/public lookups gain no photos.
-Upload each photo after creating the quote and before calling the existing JSON draft endpoint.
+Upload each photo with its required per-unit `petName` after creating the quote and before calling the existing JSON draft endpoint.
+The 2026-12-02 purchaser/customization amendment corresponds to API commit `efdb5f7738063f05dc846647d62b79b89a20c665`;
+see its [preview deployment status](https://github.com/LeungYuLap19/AWS_DDD_API/actions/runs/46829695415).
+Drafts no longer accept an order-level `pet`; names and photos are copied together from the quote.
+Private order detail returns server-recorded `purchasedBy`, or null for a guest. `ptagIds` remains the public-code array;
+the unused stored first-code `tagId` is removed. Existing routes and permission keys are unchanged.
 The upload uses the exact quote's `x-checkout-token`. It does not extend quote expiry or change
 pricing, payment commands, callbacks or refunds. Proven single-unit legacy orders may have null
 item/quantity indexes and unknown options; canonical quote units always have integer indexes.

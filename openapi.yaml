@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-11-30.1
+  version: 2026-12-02.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -7037,13 +7037,13 @@ paths:
     post:
       tags:
       - commerce-orders
-      summary: Attach immutable printing photo to checkout unit
+      summary: Attach printing name and photo to checkout unit
       operationId: uploadCheckoutUnitPhoto
       x-source-router: functions/commerce-orders/src/router.ts
       description: >-
-        Uploads one photo for a unit returned by the quote. Requires the matching checkout token and an unexpired,
+        Uploads a petName and photo together for a unit returned by the quote. Requires the matching checkout token and an unexpired,
         unconsumed quote. JPEG, PNG, GIF or WebP is detected by bytes; limits are 4 MiB per file and 4 MiB plus 64
-        KiB per decoded request. The first photo is immutable. Identical retries return 200; a new attachment
+        KiB per decoded request. The name and photo are immutable. Identical name-and-photo retries return 200; a new attachment
         returns 201. Draft creation copies the attachment. No query parameters are accepted.
       x-implementation-status: deployed
       security:
@@ -7074,12 +7074,18 @@ paths:
               type: object
               additionalProperties: false
               required:
+              - petName
               - photo
               properties:
+                petName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Sanitized printing name for this unit, not a pet record ID. Required with the photo.
                 photo:
                   type: string
                   format: binary
-                  description: One JPEG, PNG, GIF or WebP image; maximum 4,194,304 bytes. No other file or text fields.
+                  description: One JPEG, PNG, GIF or WebP image; maximum 4,194,304 bytes. Only petName is accepted as a text field.
       responses:
         '200':
           description: Identical retry on the same active quote unit; existing immutable asset returned.
@@ -7252,7 +7258,7 @@ paths:
               examples:
                 common_conflict:
                   summary: common.conflict
-                  description: 'The unit already has different photo bytes, or concurrent updates exhausted retries.'
+                  description: 'The unit already has a different printing name or photo, or concurrent updates exhausted retries.'
                   value:
                     success: false
                     errorKey: common.conflict
@@ -89207,7 +89213,8 @@ components:
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema:
       type: object
       description: Collect customer, billing and delivery details before drafting. Payment choice is not a draft input;
-        CreditCard later requires complete saved billing. Printing photos are copied from the quote; do not submit asset IDs.
+        CreditCard later requires complete saved billing. Per-unit printing names and photos are copied from the quote;
+        do not submit pet, itemCustomizations, asset IDs or purchasedBy. Purchaser identity is server-owned; guest purchases have none.
       properties:
         quoteId:
           type: string
@@ -89351,20 +89358,6 @@ components:
             - country
             - pickup
             additionalProperties: false
-        pet:
-          type: object
-          properties:
-            name:
-              type: string
-              minLength: 1
-              maxLength: 100
-            contact:
-              type: string
-              minLength: 1
-              maxLength: 100
-          required:
-          - name
-          additionalProperties: false
         locale:
           default: en
           type: string
@@ -95951,15 +95944,31 @@ components:
             Destination snapshot saved at draft creation, not the final booking recipient. For pickup,
             address contains the full SF serviceAddr; pickup contains the selected code and resolved location
             name. Shipment overrides do not change this snapshot. Null when no valid snapshot is saved.
-        pet:
-          type: object
+        purchasedBy:
+          type:
+          - object
+          - 'null'
+          additionalProperties: false
+          description: Server-recorded purchaser. Null for a guest; organization purchasing is not enabled by this response field.
           required:
-          - name
+          - userId
+          - accountClass
+          - organizationId
           properties:
-            name:
+            userId:
               type: string
-            contact:
+              pattern: ^[a-fA-F0-9]{24}$
+            accountClass:
               type: string
+              enum:
+              - personal
+              - organization_staff
+              - internal_staff
+            organizationId:
+              type:
+              - string
+              - 'null'
+              pattern: ^[a-fA-F0-9]{24}$
         ptags:
           type: array
           items:
@@ -96042,6 +96051,7 @@ components:
       - access
       - customer
       - shipping
+      - purchasedBy
       - orderReference
       - purchaseType
       - status
@@ -96383,7 +96393,7 @@ components:
     OrderPrintingUnit:
       type: object
       additionalProperties: false
-      description: Purchased unit joined to its issued PTag and immutable printing photo by exact orderId + unitIndex.
+      description: Purchased unit joined to its printing name, issued PTag and immutable printing photo by exact orderId + unitIndex.
         Legacy units require an exact migrated order/PTag pair; unknown item indexes and variant options are null.
         Returned units use the stored order and PTag data.
       x-implementation-status: deployed
@@ -96421,6 +96431,13 @@ components:
           type:
           - string
           - 'null'
+        petName:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 100
+          description: Saved per-unit printing name; null when this unit has no customization.
         ptag:
           type:
           - object
@@ -96450,6 +96467,7 @@ components:
       - variantCode
       - sizeCode
       - colorCode
+      - petName
       - ptag
       - photo
     CheckoutUnitPhotoUploadResult:

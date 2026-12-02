@@ -165,7 +165,7 @@ test('audited domains document every declared error and permission rule', () => 
   const translations = new Map();
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
-    'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 9, 'iam-policy': 15, 'iam-user': 13,
+    'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 12, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
@@ -543,7 +543,8 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.match(pickup.description, /address in shipping.address and name in shipping.pickup.locationName/);
   assert.match(pickup.description, /Lookup failure leaves the quote unconsumed/);
   assert.match(pickup.description, /no waybill is created/);
-  assert.match(draft.description, /Printing photos are copied from the quote; do not submit asset IDs/);
+  assert.match(draft.description, /printing names and photos are copied from the quote/);
+  assert.match(draft.description, /do not submit pet, itemCustomizations, asset IDs or purchasedBy/);
   assert.match(draft.description, /CreditCard later requires complete saved billing/);
   assert.match(draft.properties.shipping.description, /Omitted shipping.phone uses customer.phone/);
   assert.deepEqual(Object.keys(pickup.properties), ['recipientName', 'phone', 'country', 'pickup']);
@@ -626,6 +627,29 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.deepEqual(shipment.responses['502'].content['application/json'].schema.properties.errorKey.enum, ['common.internalError']);
   const delivery = spec.paths['/logistics/orders/{orderId}/deliver'].post;
   assert.match(delivery.description, /no more than five minutes ahead/);
+});
+
+test('order purchaser and per-unit printing names match the checkout contract', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const draft = spec.components.schemas.commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema;
+  for (const field of ['pet', 'purchasedBy', 'itemCustomizations']) {
+    assert.equal(draft.properties[field], undefined);
+  }
+  assert.equal(draft.additionalProperties, false);
+  const purchaser = spec.components.schemas.OwnedOrderView.properties.purchasedBy;
+  assert.deepEqual(purchaser.type, ['object', 'null']);
+  assert.deepEqual(purchaser.required, ['userId', 'accountClass', 'organizationId']);
+  assert.deepEqual(purchaser.properties.accountClass.enum, ['personal', 'organization_staff', 'internal_staff']);
+  assert.equal(spec.components.schemas.OwnedOrderView.properties.pet, undefined);
+  assert.ok(spec.components.schemas.OwnedOrderView.required.includes('purchasedBy'));
+  const upload = spec.paths['/commerce/checkouts/quotes/{quoteId}/units/{unitIndex}/photo'].post;
+  const multipart = upload.requestBody.content['multipart/form-data'].schema;
+  assert.deepEqual(multipart.required, ['petName', 'photo']);
+  assert.equal(multipart.properties.petName.maxLength, 100);
+  assert.equal(multipart.additionalProperties, false);
+  const unit = spec.components.schemas.OrderPrintingUnit;
+  assert.ok(unit.required.includes('petName'));
+  assert.deepEqual(unit.properties.petName.type, ['string', 'null']);
 });
 
 test('monitoring settings expose camera selections and unlimited organization caps', () => {
