@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-02.2
+  version: 2026-12-04.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -75307,7 +75307,7 @@ paths:
         organization ceiling must permit it. The quote token never replaces IAM. No create_any alternative.
       x-permission-keys:
       - commerce.checkout.create
-      x-implementation-status: implemented-not-deployed
+      x-implementation-status: deployed
       requestBody:
         required: true
         content:

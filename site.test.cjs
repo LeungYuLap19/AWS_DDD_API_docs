@@ -390,6 +390,7 @@ test('organization purchase contracts keep scoped keys and independent PTag assi
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const draft = spec.paths['/organizations/{organizationId}/commerce/checkouts/drafts'].post;
   const personal = spec.paths['/users/{userId}/commerce/checkouts/drafts'].post;
+  assert.equal(draft['x-implementation-status'], 'deployed');
   assert.deepEqual(draft['x-permission-keys'], ['commerce.checkout.create']);
   assert.deepEqual(draft.requestBody, personal.requestBody);
   assert.deepEqual(draft.security, personal.security);
