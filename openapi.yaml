@@ -12379,7 +12379,7 @@ paths:
       summary: Request Order Refund
       operationId: R191
       description: >-
-        Records the ordering user's refund request without moving money. Omitted amount requests the unrefunded
+        Records the purchasing account's refund request without moving money. Omitted amount requests the unrefunded
         balance. Repeating identical key, reason and amount is idempotent; another pending request conflicts. No
         query parameters are accepted.
       security:
@@ -12675,8 +12675,9 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Requires commerce.refund.request and ownership by the authenticated user. The checkout token does not
-        authorize this route.
+        Requires commerce.refund.request and the purchasing personal or selected organization account. Current
+        authorized organization members may request; guests, suppliers and internal actors may not. The checkout
+        token does not authorize this route. Refund approval remains internal-only.
       x-permission-keys:
       - commerce.refund.request
       requestBody:

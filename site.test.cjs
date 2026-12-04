@@ -381,6 +381,10 @@ test('physical orders document token boundaries, pagination and refund constrain
   assert.ok(payment.responses['403'].content['application/json'].schema.properties.errorKey.enum.includes('payments.errors.returnUrlNotAllowed'));
   assert.ok(payment.responses['409'].content['application/json'].schema.properties.errorKey.enum.includes('payments.errors.idempotencyConflict'));
   const refund = spec.components.schemas.commerce_orders_src_zodSchema_orderCommandContractSchema_ts_approveOrderRefundSchema;
+  const refundRequest = spec.paths['/commerce/orders/{orderId}/refund/request'].post;
+  assert.deepEqual(refundRequest['x-permission-keys'], ['commerce.refund.request']);
+  assert.match(refundRequest['x-permission-rule'], /purchasing personal or selected organization account/);
+  assert.match(refundRequest['x-permission-rule'], /Refund approval remains internal-only/);
   assert.deepEqual(refund.properties.amount.not, { const: '0.00' });
   assert.deepEqual(refund.anyOf, [{ not: { required: ['amount'] } }, { required: ['reason'] }]);
   assert.match(readFileSync('headers.html', 'utf8'), /They are not HTTP headers/);
