@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-04.2
+  version: 2026-12-04.3
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -6899,8 +6899,9 @@ paths:
       x-public: true
       description: >-
         Calculates prices for 1-20 PTag or PTag Air selections and returns a quote valid for 15 minutes, its
-        checkout token, and explicit units for photo upload. An optional shopCode sets the per-unit price for either
-        family; promotionCode is unsupported. One configured delivery fee applies to the whole quote, independent of
+        checkout token, and explicit units for photo upload. An optional shopCode sets the fixed per-unit price for
+        PTag Air only; standard PTag rejects it. Mixed carts may apply codes to Air lines. promotionCode is unsupported.
+        One configured delivery fee applies to the whole quote, independent of
         destination. Use returned pricing, not client calculations. No query parameters are accepted.
       security: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -6946,6 +6947,7 @@ paths:
                     - orders.errors.invalidProductSelection
                     - orders.errors.invalidPromotionCode
                     - orders.errors.invalidShopCode
+                    - orders.errors.shopCodeRequiresPtagAir
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -6999,6 +7001,13 @@ paths:
                     success: false
                     errorKey: orders.errors.invalidShopCode
                     error: Invalid shop code.
+                orders_errors_shopCodeRequiresPtagAir:
+                  summary: orders.errors.shopCodeRequiresPtagAir
+                  description: A shop code was supplied on a standard PTag line.
+                  value:
+                    success: false
+                    errorKey: orders.errors.shopCodeRequiresPtagAir
+                    error: Shop codes apply only to PTag Air.
         '429':
           description: Rate limit exceeded.
           content:
@@ -46189,7 +46198,7 @@ paths:
               examples:
                 common_notFound:
                   summary: common.notFound
-                  description: The code has no active assigned tag with a non-deleted pet.
+                  description: The code has no active tag, or the tag's linked pet no longer exists or is deleted.
                   value:
                     success: false
                     errorKey: common.notFound
@@ -46823,13 +46832,13 @@ paths:
       operationId: R171
       x-public: true
       description: >-
-        Resolves an active public code to its assigned pet’s public profile. Contacts come from the active
-        personal owner’s public contacts or the active organization’s public phone and email.
+        Resolves an active public code to the PTag ID and revision, its assigned pet's public profile, and public
+        owner contacts. An unlinked tag returns a null pet and no contacts. No order or private contact data is returned.
       security: []
       x-source-router: functions/ptag/src/router.ts
       responses:
         '200':
-          description: Public pet fields and owner contacts.
+          description: Linkage identifiers and public pet fields and owner contacts, if linked.
           content:
             application/json:
               schema:
@@ -46849,8 +46858,15 @@ paths:
                     properties:
                       tagCode:
                         type: string
+                      ptagId:
+                        $ref: '#/components/schemas/ObjectIdInput'
+                      revision:
+                        type: string
+                        pattern: '^(0|[1-9]\d{0,18})$'
                       pet:
-                        type: object
+                        type:
+                        - object
+                        - 'null'
                         properties:
                           petId:
                             type: string
@@ -46900,6 +46916,8 @@ paths:
                     additionalProperties: true
                     required:
                     - tagCode
+                    - ptagId
+                    - revision
                     - pet
                     - contacts
                 additionalProperties: true
@@ -61079,9 +61097,9 @@ paths:
       summary: List All Ptags
       operationId: R169
       description: >-
-        Lists inventory or purchases belonging to the selected owner, including unassigned tags. Only guest or
-        unbound tags follow current pet ownership. Filter by kind or status. Pet transfers never transfer a
-        purchase. Private foreign pet names remain hidden. An empty scope returns an empty page.
+        Lists tags linked to pets currently owned by the selected account. Unlinked tags appear only in global
+        inventory. Filter by kind or status. Pet transfers change PTag access, never order access. An empty scope
+        returns an empty page.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -61119,6 +61137,10 @@ paths:
                               type:
                               - string
                               - 'null'
+                            firstLinkedAt:
+                              $ref: '#/components/schemas/PtagFirstLinkedAt'
+                            relinkCount:
+                              $ref: '#/components/schemas/PtagRelinkCount'
                             kind:
                               type: string
                               enum:
@@ -61190,6 +61212,8 @@ paths:
                           - ptagId
                           - tagCode
                           - petId
+                          - firstLinkedAt
+                          - relinkCount
                           - kind
                           - status
                           - publicLookup
@@ -61497,6 +61521,10 @@ paths:
                             type:
                             - string
                             - 'null'
+                          firstLinkedAt:
+                            $ref: '#/components/schemas/PtagFirstLinkedAt'
+                          relinkCount:
+                            $ref: '#/components/schemas/PtagRelinkCount'
                           kind:
                             type: string
                             enum:
@@ -61559,6 +61587,8 @@ paths:
                         - ptagId
                         - tagCode
                         - petId
+                        - firstLinkedAt
+                        - relinkCount
                         - kind
                         - status
                         - publicLookup
@@ -61792,17 +61822,18 @@ paths:
       - commerce.order.read_any
       - commerce.order.read
       x-permission-rule: >-
-        Requires commerce.ptag.read_any or purchaser-scoped commerce.ptag.read. Only guest or unbound tags use
-        the assigned pet's current owner. Printing photos additionally require commerce.order.read_any or
-        commerce.order.read in the linked purchaser account. Buying a tag grants no private pet-profile access.
+        Requires commerce.ptag.read_any or commerce.ptag.read for the linked pet's current owner. Unlinked tags
+        require read_any. The order purchaser grants no PTag access. Printing photos additionally require
+        commerce.order.read_any or commerce.order.read in the linked purchaser account.
     patch:
       tags:
       - ptag
       summary: Assign Ptag
       operationId: R172
       description: >-
-        Assigns, moves, or clears an active or suspended PTag using its current revision. Send petId null to clear
-        an assignment.
+        Links an active unlinked PTag without purchase proof. Allows three different-pet corrections strictly
+        within 15 minutes of first linkage; suspended tags may be corrected. Use the current revision. No unlink
+        or timer reset. Missing first-link metadata locks existing links.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -61838,6 +61869,10 @@ paths:
                             type:
                             - string
                             - 'null'
+                          firstLinkedAt:
+                            $ref: '#/components/schemas/PtagFirstLinkedAt'
+                          relinkCount:
+                            $ref: '#/components/schemas/PtagRelinkCount'
                           kind:
                             type: string
                             enum:
@@ -61891,6 +61926,8 @@ paths:
                         - ptagId
                         - tagCode
                         - petId
+                        - firstLinkedAt
+                        - relinkCount
                         - kind
                         - status
                         - publicLookup
@@ -62030,8 +62067,8 @@ paths:
                 common_forbidden:
                   summary: common.forbidden
                   description: >-
-                    The acting context lacks write reach, or first assignment fails the linked-order buyer or
-                    destination ownership check.
+                    The caller is not an authorized personal/organization account, or does not own the required
+                    current and destination pets. Broad update permission does not bypass ownership.
                   value:
                     success: false
                     errorKey: common.forbidden
@@ -62109,8 +62146,8 @@ paths:
                 common_conflict:
                   summary: common.conflict
                   description: >-
-                    The revision or status prevents the change, the assignment is unchanged, or the destination
-                    already has an active tag and this tag is active.
+                    The revision or status prevents the change, the assignment is unchanged or locked, or the
+                    destination already has an active tag and this tag is active.
                   value:
                     success: false
                     errorKey: common.conflict
@@ -62183,11 +62220,10 @@ paths:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: >-
-        Requires commerce.ptag.update_any or purchaser-scoped commerce.ptag.update. Only guest or unbound tags
-        use the current pet owner. Check the destination pet separately: ordinary updates require current
-        ownership; update_any may cross owners for existing assignments. First assignment requires the personal
-        or organization purchaser and its own active pet. The order must be paid, ready_for_production,
-        ready_to_ship, shipped, delivered, fulfilled, partially_refunded, or refunded.
+        Requires commerce.ptag.update or commerce.ptag.update_any and an authenticated personal/organization
+        account owning the active destination pet. Corrections also require current linked-pet ownership.
+        Neither key bypasses the 15-minute/three-correction limit, ownership, revision or lifecycle checks.
+        No order purchaser, payment status or checkout token is used as linkage authority.
   /ptags/{ptagId}/retire:
     post:
       tags:
@@ -62230,6 +62266,10 @@ paths:
                             type:
                             - string
                             - 'null'
+                          firstLinkedAt:
+                            $ref: '#/components/schemas/PtagFirstLinkedAt'
+                          relinkCount:
+                            $ref: '#/components/schemas/PtagRelinkCount'
                           kind:
                             type: string
                             enum:
@@ -62283,6 +62323,8 @@ paths:
                         - ptagId
                         - tagCode
                         - petId
+                        - firstLinkedAt
+                        - relinkCount
                         - kind
                         - status
                         - publicLookup
@@ -62611,6 +62653,10 @@ paths:
                             type:
                             - string
                             - 'null'
+                          firstLinkedAt:
+                            $ref: '#/components/schemas/PtagFirstLinkedAt'
+                          relinkCount:
+                            $ref: '#/components/schemas/PtagRelinkCount'
                           kind:
                             type: string
                             enum:
@@ -62664,6 +62710,8 @@ paths:
                         - ptagId
                         - tagCode
                         - petId
+                        - firstLinkedAt
+                        - relinkCount
                         - kind
                         - status
                         - publicLookup
@@ -93311,6 +93359,7 @@ components:
                 minLength: 1
                 maxLength: 64
                 pattern: ^[A-Za-z0-9_-]+$
+                description: Fixed unit-price code for PTag Air only; rejected for standard PTag.
               promotionCode:
                 type: string
                 minLength: 1
@@ -95314,6 +95363,19 @@ components:
           - type: 'null'
       additionalProperties: false
       minProperties: 1
+    PtagFirstLinkedAt:
+      type:
+      - string
+      - 'null'
+      format: date-time
+      readOnly: true
+      description: First successful link time; null for unlinked tags or older links without recorded metadata.
+    PtagRelinkCount:
+      type: integer
+      minimum: 0
+      maximum: 3
+      readOnly: true
+      description: Number of successful different-pet corrections since first linkage.
     ptag_src_zodSchema_ptagSchemas_ts_assignPtagBodySchema:
       type: object
       properties:
@@ -95322,11 +95384,8 @@ components:
           pattern: '^(0|[1-9]\d{0,18})$'
           description: Current revision as a decimal string from 0 through 9223372036854775807.
         petId:
-          anyOf:
-          - type: string
-            pattern: '^[0-9a-fA-F]{24}$'
-          - type: 'null'
-          description: 'Destination pet ID, or null to clear the current assignment.'
+          $ref: '#/components/schemas/ObjectIdInput'
+          description: Owned active destination pet ID. Null/unlink is not accepted.
       required:
       - expectedRevision
       - petId
@@ -99893,8 +99952,8 @@ components:
           - 'null'
           additionalProperties: false
           description: >-
-            Server-recorded purchaser. Null for a guest; organization purchasing is not enabled by this
-            response field.
+            Server-recorded purchaser. Null for a guest. Organization purchases retain the organization ID
+            and original purchasing staff actor; current authorized members use organization-scoped order access.
           required:
           - userId
           - accountClass

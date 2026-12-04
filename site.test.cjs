@@ -409,11 +409,32 @@ test('organization purchase contracts keep scoped keys and independent PTag assi
   assert.deepEqual(list.parameters.find(item => item.name === 'organizationId').schema,
     { $ref: '#/components/schemas/ObjectIdInput' });
   const tags = spec.paths['/ptags'].get;
-  assert.match(tags.description, /including unassigned tags/);
-  assert.match(tags.description, /Pet transfers never transfer a purchase/);
+  assert.match(tags.description, /Unlinked tags appear only in global/);
+  assert.match(tags.description, /Pet transfers change PTag access, never order access/);
   const assign = spec.paths['/ptags/{ptagId}'].patch;
-  assert.match(assign['x-permission-rule'], /Check the destination pet separately/);
-  assert.match(assign['x-permission-rule'], /personal or organization purchaser/);
+  assert.match(assign['x-permission-rule'], /owning the active destination pet/);
+  assert.match(assign['x-permission-rule'], /No order purchaser/);
+});
+
+test('PTag first-link responses and Air-only quote errors match the contract', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const successData = (path, method) => spec.paths[path][method].responses['200']
+    .content['application/json'].schema.properties.data;
+  const scan = successData('/pets/ptags/{tagCode}', 'get');
+  assert.deepEqual(scan.required.sort(), ['contacts', 'pet', 'ptagId', 'revision', 'tagCode']);
+  assert.deepEqual(scan.properties.pet.type, ['object', 'null']);
+  const endpoints = [['/ptags/{ptagId}', 'get'], ['/ptags/{ptagId}', 'patch'],
+    ['/ptags/{ptagId}/retire', 'post'], ['/ptags/{ptagId}/suspend', 'post']];
+  const views = [successData('/ptags', 'get').properties.ptags.items,
+    ...endpoints.map(([path, method]) => successData(path, method).properties.ptag)];
+  for (const view of views) {
+    assert.ok(view.required.includes('firstLinkedAt'));
+    assert.ok(view.required.includes('relinkCount'));
+  }
+  const quote = spec.paths['/commerce/checkouts/quotes'].post.responses['400'].content['application/json'];
+  const key = 'orders.errors.shopCodeRequiresPtagAir';
+  assert.ok(quote.schema.properties.errorKey.enum.includes(key));
+  assert.equal(quote.examples.orders_errors_shopCodeRequiresPtagAir.value.errorKey, key);
 });
 
 test('payment returns do not expose swallowed errors or claim payment success', () => {
