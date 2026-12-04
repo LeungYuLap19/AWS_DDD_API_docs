@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-02.1
+  version: 2026-12-02.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -9481,10 +9481,10 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Without userId: internal commerce.order.list_all, or commerce.order.list with verified assigned-supplier
-        Reach. With userId: commerce.order.list for self or internal commerce.order.list_any; organization
-        context cannot use userId. Supplier scope comes from the acting organization and persisted status, never
-        request filters.
+        Without an owner selector: internal commerce.order.list_all or assigned-supplier commerce.order.list.
+        userId selects personal purchases; organizationId selects organization purchases. They are mutually
+        exclusive. commerce.order.list requires the matching acting owner; internal list_any may select another
+        owner. Supplier scope remains separate and cannot use owner selectors.
       x-permission-keys:
         - commerce.order.list_all
         - commerce.order.list_any
@@ -9507,10 +9507,16 @@ paths:
         - name: userId
           in: query
           required: false
-          description: Select orders belonging to this user.
+          description: Select personal purchases for this user; mutually exclusive with organizationId.
           schema:
             type: string
             pattern: '^[0-9a-fA-F]{24}$'
+        - name: organizationId
+          in: query
+          required: false
+          description: Select this organization's purchases, irrespective of purchasing staff. Mutually exclusive with userId.
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
         - name: region
           in: query
           required: false
@@ -9999,7 +10005,7 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Internal commerce.order.read_any reads any physical order. commerce.order.read uses personal-purchaser
+        Internal commerce.order.read_any reads any physical order. commerce.order.read uses purchaser-account
         Reach or verified assigned-supplier Reach. Supplier access ends outside ready_for_production and
         ready_to_ship; hidden and missing orders both return 404. Supplier detail omits contacts, shipping,
         billing, payment, refund and pricing.
@@ -10738,7 +10744,7 @@ paths:
         - commerce.order_photo.update
       x-permission-rule: >-
         Internal commerce.order_photo.update_any may edit eligible customer or guest orders.
-        commerce.order_photo.update requires the personal purchaser. Suppliers and checkout-token-only callers
+        commerce.order_photo.update requires the personal or organization purchaser. Suppliers and checkout-token-only callers
         cannot edit. Production approval locks both fields.
   /commerce/orders/{orderId}/cancel:
     post:
@@ -60591,8 +60597,9 @@ paths:
       summary: List All Ptags
       operationId: R169
       description: >-
-        Lists inventory or tags assigned to pets currently owned by the selected owner. Filter by kind or status.
-        A reachable owner with no matching tags returns an empty page.
+        Lists inventory or purchases belonging to the selected owner, including unassigned tags. Only guest or
+        unbound tags follow current pet ownership. Filter by kind or status. Pet transfers never transfer a
+        purchase. Private foreign pet names remain hidden. An empty scope returns an empty page.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -61303,9 +61310,9 @@ paths:
       - commerce.order.read_any
       - commerce.order.read
       x-permission-rule: >-
-        Requires commerce.ptag.read_any, or commerce.ptag.read with current ownership of the assigned pet. For a
-        linked printing photo, also requires commerce.order.read_any, or commerce.order.read with the linked
-        order’s buyer identity.
+        Requires commerce.ptag.read_any or purchaser-scoped commerce.ptag.read. Only guest or unbound tags use
+        the assigned pet's current owner. Printing photos additionally require commerce.order.read_any or
+        commerce.order.read in the linked purchaser account. Buying a tag grants no private pet-profile access.
     patch:
       tags:
       - ptag
@@ -61694,10 +61701,11 @@ paths:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: >-
-        Requires commerce.ptag.update_any or commerce.ptag.update. For an assigned tag, the scoped key requires
-        current ownership of its pet and any destination pet. First assignment requires personal context,
-        ownership of the linked order, and current ownership of the destination pet. The order must be paid,
-        ready_for_production, ready_to_ship, shipped, delivered, fulfilled, partially_refunded, or refunded.
+        Requires commerce.ptag.update_any or purchaser-scoped commerce.ptag.update. Only guest or unbound tags
+        use the current pet owner. Check the destination pet separately: ordinary updates require current
+        ownership; update_any may cross owners for existing assignments. First assignment requires the personal
+        or organization purchaser and its own active pet. The order must be paid, ready_for_production,
+        ready_to_ship, shipped, delivered, fulfilled, partially_refunded, or refunded.
   /ptags/{ptagId}/retire:
     post:
       tags:
@@ -74938,6 +74946,462 @@ paths:
         schema:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
+      x-printing-photo-implementation-status: deployed
+  /organizations/{organizationId}/commerce/checkouts/drafts:
+    post:
+      tags:
+      - commerce-orders
+      summary: Create Organization Draft
+      operationId: createOrganizationCheckoutDraft
+      description: >-
+        Creates or resumes a draft for the selected active organization using the matching quote token.
+        Stores the organization and purchasing staff in purchasedBy. Another authorized member can retry
+        without replacing the original staff actor. Guest claims require the checkout token; owned orders
+        cannot transfer. Checkout access lasts 30 minutes. HK pickup resolves before saving.
+        No payment or waybill is created.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+        checkoutToken: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      responses:
+        '201':
+          description: Create Organization Draft succeeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Response_checkoutDraftSchema'
+                additionalProperties: true
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidBodyParams
+                    - common.invalidPathParam
+                    - common.invalidQueryParams
+                    - common.missingBodyParams
+                    - orders.errors.pickupUnavailable
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                orders_pickupUnavailable:
+                  summary: orders.errors.pickupUnavailable
+                  description: The selected code does not identify an available self-pickup point; the quote remains unconsumed.
+                  value:
+                    success: false
+                    errorKey: orders.errors.pickupUnavailable
+                    error: The selected pickup point is not available for self-pickup.
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: 'The JSON or multipart body, field format, or cross-field constraint is invalid.'
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: >-
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
+                    documented format.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: >-
+                    Authentication is missing or invalid, or the selected staff context requires a live password
+                    session.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    - orders.errors.checkoutAccessDenied
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'IAM permission, acting context, or owner Reach denies the request.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the staff password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
+                orders_errors_checkoutAccessDenied:
+                  summary: orders.errors.checkoutAccessDenied
+                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.checkoutAccessDenied
+                    error: This checkout link is invalid or no longer available.
+        '404':
+          description: Resource not found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.notFound
+                    - orders.errors.quoteNotFound
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_notFound:
+                  summary: common.notFound
+                  description: The target organization is no longer active or no longer exists.
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
+                orders_errors_quoteNotFound:
+                  summary: orders.errors.quoteNotFound
+                  description: No quote matches the supplied quoteId and checkout token.
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteNotFound
+                    error: Checkout quote not found.
+        '409':
+          description: State conflict.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.conflict
+                    - orders.errors.quoteConsumed
+                    - orders.errors.quoteExpired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: The guest-order claim changed concurrently; reread before retrying.
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+                orders_errors_quoteConsumed:
+                  summary: orders.errors.quoteConsumed
+                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteConsumed
+                    error: The checkout quote has already been used.
+                orders_errors_quoteExpired:
+                  summary: orders.errors.quoteExpired
+                  description: The quote has expired or no longer contains usable selections.
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteExpired
+                    error: The checkout quote has expired.
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The applicable request limit was exceeded; retry after the retry-after interval.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        '502':
+          description: SF pickup lookup failed; the quote remains unconsumed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.internalError]
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: SF did not return a usable pickup address. Retry the same draft after the lookup recovers.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+      x-permission-rule: >-
+        Requires commerce.checkout.create in the matching organization context. Current membership, role and
+        organization ceiling must permit it. The quote token never replaces IAM. No create_any alternative.
+      x-permission-keys:
+      - commerce.checkout.create
+      x-implementation-status: implemented-not-deployed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              standard:
+                summary: Standard request
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: example
+                    address: example
+                    country: HK
+              alternative:
+                summary: SF pickup selected from lookup
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Alex Chan
+                    country: HK
+                    pickup:
+                      netCode: EXAMPLE_PICKUP_CODE
+              mainlandChina:
+                summary: Mainland China address with a separate recipient phone
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: Alex
+                    lastName: Chan
+                    phone: '+85291234567'
+                    billingAddress:
+                      address: 123 Example Road
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Jane Chen
+                    phone: '+8613812345678'
+                    address: 123 Example Road
+                    country: CN
+                    state: Guangdong
+                    city: Shenzhen
+                    district: Nanshan
+                    postalCode: '518000'
+              macau:
+                summary: Macau address with a separate recipient phone
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: Alex
+                    lastName: Chan
+                    phone: '+85291234567'
+                    billingAddress:
+                      address: 123 Example Road
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: Alex Chan
+                    phone: '+85366123456'
+                    address: 123 Example Road
+                    country: MO
+                    city: Macau
+                    district: Taipa
+                    email: recipient@example.com
+            schema:
+              $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
+      x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectIdInput'
       x-printing-photo-implementation-status: deployed
   /users/{userId}/notifications/contact:
     delete:

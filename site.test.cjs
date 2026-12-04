@@ -166,7 +166,7 @@ test('audited domains document every declared error and permission rule', () => 
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
-    'commerce-catalog': 10, 'commerce-orders': 14, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
+    'commerce-catalog': 10, 'commerce-orders': 15, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
     'pet-recovery': 6, ptag: 9, 'reference-catalogs': 12,
@@ -368,7 +368,8 @@ test('physical orders document token boundaries, pagination and refund constrain
   assert.deepEqual(draft.responses['404'].content['application/json'].schema.properties.errorKey.enum, ['orders.errors.quoteNotFound']);
   assert.match(draft.description, /issued by the quote endpoint/);
   const list = spec.paths['/commerce/orders'].get;
-  assert.match(list['x-permission-rule'], /With userId: commerce.order.list for self or internal commerce.order.list_any/);
+  assert.match(list['x-permission-rule'], /commerce.order.list requires the matching acting owner/);
+  assert.match(list['x-permission-rule'], /internal list_any may select another owner/);
   const search = list.parameters.find((parameter) => parameter.name === 'search');
   assert.equal(search.in, 'query');
   assert.equal(search.required, false);
@@ -383,6 +384,28 @@ test('physical orders document token boundaries, pagination and refund constrain
   assert.deepEqual(refund.properties.amount.not, { const: '0.00' });
   assert.deepEqual(refund.anyOf, [{ not: { required: ['amount'] } }, { required: ['reason'] }]);
   assert.match(readFileSync('headers.html', 'utf8'), /They are not HTTP headers/);
+});
+
+test('organization purchase contracts keep scoped keys and independent PTag assignment boundaries', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const draft = spec.paths['/organizations/{organizationId}/commerce/checkouts/drafts'].post;
+  const personal = spec.paths['/users/{userId}/commerce/checkouts/drafts'].post;
+  assert.deepEqual(draft['x-permission-keys'], ['commerce.checkout.create']);
+  assert.deepEqual(draft.requestBody, personal.requestBody);
+  assert.deepEqual(draft.security, personal.security);
+  assert.equal(draft.parameters.filter(item => item.in === 'path')[0].name, 'organizationId');
+  assert.match(draft.description, /without replacing the original staff actor/);
+  assert.match(draft['x-permission-rule'], /matching organization context/);
+  const list = spec.paths['/commerce/orders'].get;
+  assert.match(list['x-permission-rule'], /mutually exclusive/);
+  assert.deepEqual(list.parameters.find(item => item.name === 'organizationId').schema,
+    { $ref: '#/components/schemas/ObjectIdInput' });
+  const tags = spec.paths['/ptags'].get;
+  assert.match(tags.description, /including unassigned tags/);
+  assert.match(tags.description, /Pet transfers never transfer a purchase/);
+  const assign = spec.paths['/ptags/{ptagId}'].patch;
+  assert.match(assign['x-permission-rule'], /Check the destination pet separately/);
+  assert.match(assign['x-permission-rule'], /personal or organization purchaser/);
 });
 
 test('payment returns do not expose swallowed errors or claim payment success', () => {

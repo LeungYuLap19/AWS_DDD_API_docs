@@ -2,7 +2,7 @@
 
 Run `python -m http.server 8000` in this directory and open `http://localhost:8000`, or use the [published GitHub Pages site](https://leungyulap19.github.io/AWS_DDD_API_docs/). Read the [request-header guide](headers.html) for credential, context, and signature headers. Open [openapi.yaml](openapi.yaml) to save the contract for LLM tools and code generators. Choose an endpoint, fill its request fields on the left, and use **Send request** on the right. The preview follows those inputs and offers HTTP, Shell, Node, Ruby, and PHP examples. Success and error response structures are listed below the form. The specification uses OpenAPI 3.1 and YAML 1.2.
 
-The reference describes 261 implemented operations across 186 paths. Supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
+The reference describes 262 implemented operations across 187 paths. Organization drafts and purchaser-based PTag access are implemented but not yet deployed. Supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
 Every JSON request body includes examples checked against current Lambda input validators. Replace sample IDs, tokens, codes and catalog selections with values from your environment before sending requests. Run `node --test site.test.cjs` to check the reference UI's request rendering.
 
@@ -23,13 +23,13 @@ hard-deleted references return null labels while preserving stored IDs and paren
 These labels do not grant related detail/contact access. Existing detail and mutation
 responses receive no new reference-name fields.
 
-## Immutable order printing photos
+## Order printing photos
 
 The approved per-unit printing-photo contract is documented directly in [openapi.yaml](openapi.yaml).
 OpenAPI 2026-11-24.7 marks the upload and response additions
 `x-implementation-status: deployed`. Preview deployment succeeded in
 [action 45356580799](https://github.com/LeungYuLap19/AWS_DDD_API/actions/runs/45356580799); paid guest/user order and private PTag photo reads passed live verification.
-Attachments are write-once from first acceptance, with no replacement/removal endpoint.
+Quote attachments are write-once. Authorized purchasers or internal editors can replace an order unit's photo and printing name together before production approval, using the current revision. No removal endpoint is provided.
 `expiresAt` describes temporary download-URL validity, not photo retention. Authenticated PTag
 photo reads additionally require linked-order read authority; lists/public lookups gain no photos.
 Upload each photo with its required per-unit `petName` after creating the quote and before calling the existing JSON draft endpoint.
