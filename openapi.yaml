@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-04.1
+  version: 2026-12-04.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -6518,10 +6518,12 @@ paths:
       summary: Create Guest Draft
       operationId: R182
       description: >-
-        Creates a guest order using the matching x-checkout-token issued by the quote endpoint and copies its printing photos.
-        Checkout access lasts 30 minutes. Replays return the existing order without changing billing or shipping.
-        For HK pickup, send only recipient contact, country and pickup.netCode; the server saves the point's
-        address. No waybill is created. See request fields for billing and pickup rules.
+        Creates a guest order using the matching x-checkout-token issued by the quote endpoint and
+        copies its printing photos. Checkout access lasts 30 minutes. Replays return the existing
+        order without changing billing or shipping. For HK pickup, send only recipient contact,
+        country and pickup.netCode; the server saves the point's address. No waybill is created. See
+        request fields for billing and pickup rules. paymentMode selects gateway (default) or manual;
+        manual orders stay unpaid until staff confirmation or cancellation.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -6578,7 +6580,9 @@ paths:
               examples:
                 orders_pickupUnavailable:
                   summary: orders.errors.pickupUnavailable
-                  description: The selected code does not identify an available self-pickup point; the quote remains unconsumed.
+                  description: >-
+                    The selected code does not identify an available self-pickup point; the quote
+                    remains unconsumed.
                   value:
                     success: false
                     errorKey: orders.errors.pickupUnavailable
@@ -6592,7 +6596,9 @@ paths:
                     error: Invalid request body parameters
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  description: >-
+                    A query field or range is invalid, or this operation does not accept query
+                    parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -6634,7 +6640,9 @@ paths:
               examples:
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
-                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
+                  description: >-
+                    The checkout token is missing, malformed, mismatched, or no longer valid for this
+                    operation.
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
@@ -6705,7 +6713,9 @@ paths:
               examples:
                 orders_errors_quoteConsumed:
                   summary: orders.errors.quoteConsumed
-                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
+                  description: >-
+                    The quote was consumed and cannot accept this operation, or its consumed order is
+                    unavailable.
                   value:
                     success: false
                     errorKey: orders.errors.quoteConsumed
@@ -6758,13 +6768,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, errorKey, error]
+                required:
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
-                    enum: [common.internalError]
+                    enum:
+                    - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -6775,7 +6789,9 @@ paths:
               examples:
                 common_internalError:
                   summary: common.internalError
-                  description: SF did not return a usable pickup address. Retry the same draft after the lookup recovers.
+                  description: >-
+                    SF did not return a usable pickup address. Retry the same draft after the lookup
+                    recovers.
                   value:
                     success: false
                     errorKey: common.internalError
@@ -6868,8 +6884,10 @@ paths:
                     district: Taipa
                     email: recipient@example.com
             schema:
-              $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
-      x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
+              $ref: >-
+                #/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema
+      x-request-schema-source: >-
+        functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
       x-printing-photo-implementation-status: deployed
       x-permission-keys: []
   /commerce/checkouts/quotes:
@@ -9091,17 +9109,17 @@ paths:
   /commerce/orders:
     get:
       tags:
-        - commerce-orders
+      - commerce-orders
       summary: List Orders
       operationId: R185
       description: >-
-        Lists physical orders within purchaser, internal or assigned-supplier scope. Supplier rows contain only
-        manufacturing summaries in ready_for_production or ready_to_ship; filters only narrow that scope.
-        Destination filters use shipment.delivery when booked, otherwise shipping. Unknown query parameters are
-        rejected.
+        Lists physical orders within purchaser, internal or assigned-supplier scope. Supplier rows
+        contain only manufacturing summaries in ready_for_production or ready_to_ship; filters only
+        narrow that scope. Destination filters use shipment.delivery when booked, otherwise shipping.
+        Unknown query parameters are rejected.
       security:
-        - bearerAuth: []
-          apiKeyAuth: []
+      - bearerAuth: []
+        apiKeyAuth: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
         '200':
@@ -9111,7 +9129,7 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
+                - success
                 properties:
                   success:
                     const: true
@@ -9123,167 +9141,169 @@ paths:
                     type: array
                     items:
                       oneOf:
-                        - type: object
-                          properties:
-                            orderId:
-                              type: string
-                            orderReference:
-                              type: string
-                            purchaseType:
-                              const: physical_order
-                              type: string
-                            status:
-                              type: string
-                            pricing:
-                              type: object
-                              required:
-                                - itemAmount
-                                - discountAmount
-                                - deliveryAmount
-                                - totalAmount
-                                - currency
-                              properties:
-                                itemAmount:
-                                  type: string
-                                discountAmount:
-                                  type: string
-                                deliveryAmount:
-                                  type: string
-                                totalAmount:
-                                  type: string
-                                currency:
-                                  type: string
-                                  const: HKD
-                            items:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  productId:
-                                    type: string
-                                    pattern: '^[a-fA-F0-9]{24}$'
-                                  variantCode:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 64
-                                    pattern: '^[A-Za-z0-9_-]+$'
-                                  sizeCode:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 64
-                                    pattern: '^[A-Za-z0-9_-]+$'
-                                  colorCode:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 64
-                                    pattern: '^[A-Za-z0-9_-]+$'
-                                  quantity:
-                                    default: 1
-                                    type: integer
-                                    minimum: 1
-                                    maximum: 99
-                                  shopCode:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 64
-                                    pattern: '^[A-Za-z0-9_-]+$'
-                                  promotionCode:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 64
-                                    pattern: '^[A-Za-z0-9_-]+$'
-                                  deliveryMethodCode:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 64
-                                    pattern: '^[A-Za-z0-9_-]+$'
-                                  kind:
-                                    type: string
-                                    enum:
-                                      - ptag_air
-                                      - ptag
-                                  productName:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 255
-                                  subject:
-                                    type: string
-                                    minLength: 1
-                                    maxLength: 255
-                                  pricing:
-                                    type: object
-                                    properties:
-                                      unitAmount:
-                                        type: string
-                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
-                                      itemAmount:
-                                        type: string
-                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
-                                      discountAmount:
-                                        type: string
-                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
-                                      deliveryAmount:
-                                        type: string
-                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
-                                      totalAmount:
-                                        type: string
-                                        pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
-                                      currency:
-                                        type: string
-                                        const: HKD
-                                    required:
-                                      - unitAmount
-                                      - itemAmount
-                                      - discountAmount
-                                      - deliveryAmount
-                                      - totalAmount
-                                      - currency
-                                    additionalProperties: false
-                                required:
-                                  - productId
-                                  - quantity
-                                  - deliveryMethodCode
-                                  - kind
-                                  - productName
-                                  - subject
-                                  - pricing
-                                additionalProperties: false
-                            createdAt:
-                              type:
-                                - string
-                                - 'null'
-                              format: date-time
-                            updatedAt:
-                              type:
-                                - string
-                                - 'null'
-                              format: date-time
-                            ptagIds:
-                              type: array
-                              items:
+                      - type: object
+                        properties:
+                          orderId:
+                            type: string
+                          orderReference:
+                            type: string
+                          purchaseType:
+                            const: physical_order
+                            type: string
+                          status:
+                            type: string
+                          pricing:
+                            type: object
+                            required:
+                            - itemAmount
+                            - discountAmount
+                            - deliveryAmount
+                            - totalAmount
+                            - currency
+                            properties:
+                              itemAmount:
                                 type: string
-                            shipment:
+                              discountAmount:
+                                type: string
+                              deliveryAmount:
+                                type: string
+                              totalAmount:
+                                type: string
+                              currency:
+                                type: string
+                                const: HKD
+                          items:
+                            type: array
+                            items:
                               type: object
-                              required:
-                                - provider
-                                - trackingNumber
                               properties:
-                                provider:
+                                productId:
                                   type: string
-                                  const: sf_express
-                                trackingNumber:
+                                  pattern: '^[a-fA-F0-9]{24}$'
+                                variantCode:
                                   type: string
-                                shippedAt:
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_-]+$'
+                                sizeCode:
                                   type: string
-                                  format: date-time
-                                deliveredAt:
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_-]+$'
+                                colorCode:
                                   type: string
-                                  format: date-time
-                            payment:
-                              type: object
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_-]+$'
+                                quantity:
+                                  default: 1
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 99
+                                shopCode:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_-]+$'
+                                promotionCode:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_-]+$'
+                                deliveryMethodCode:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+                                  pattern: '^[A-Za-z0-9_-]+$'
+                                kind:
+                                  type: string
+                                  enum:
+                                  - ptag_air
+                                  - ptag
+                                productName:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 255
+                                subject:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 255
+                                pricing:
+                                  type: object
+                                  properties:
+                                    unitAmount:
+                                      type: string
+                                      pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                    itemAmount:
+                                      type: string
+                                      pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                    discountAmount:
+                                      type: string
+                                      pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                    deliveryAmount:
+                                      type: string
+                                      pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                    totalAmount:
+                                      type: string
+                                      pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                                    currency:
+                                      type: string
+                                      const: HKD
+                                  required:
+                                  - unitAmount
+                                  - itemAmount
+                                  - discountAmount
+                                  - deliveryAmount
+                                  - totalAmount
+                                  - currency
+                                  additionalProperties: false
                               required:
-                                - merchantReference
-                                - status
+                              - productId
+                              - quantity
+                              - deliveryMethodCode
+                              - kind
+                              - productName
+                              - subject
+                              - pricing
+                              additionalProperties: false
+                          createdAt:
+                            type:
+                            - string
+                            - 'null'
+                            format: date-time
+                          updatedAt:
+                            type:
+                            - string
+                            - 'null'
+                            format: date-time
+                          ptagIds:
+                            type: array
+                            items:
+                              type: string
+                          shipment:
+                            type: object
+                            required:
+                            - provider
+                            - trackingNumber
+                            properties:
+                              provider:
+                                type: string
+                                const: sf_express
+                              trackingNumber:
+                                type: string
+                              shippedAt:
+                                type: string
+                                format: date-time
+                              deliveredAt:
+                                type: string
+                                format: date-time
+                          payment:
+                            oneOf:
+                            - type: object
+                              required:
+                              - merchantReference
+                              - status
+                              - source
                               properties:
                                 merchantReference:
                                   type: string
@@ -9296,24 +9316,46 @@ paths:
                                 resultAt:
                                   type: string
                                   format: date-time
-                            revision:
-                              $ref: '#/components/schemas/BsonRevision'
-                            supplierOrganizationId:
-                              type:
-                                - string
-                                - 'null'
-                              pattern: '^[a-fA-F0-9]{24}$'
-                              description: Assigned supplier organization; null before production approval.
-                          required:
-                            - orderReference
-                            - purchaseType
-                            - status
-                            - pricing
-                            - items
-                            - createdAt
-                            - updatedAt
-                            - orderId
-                        - $ref: '#/components/schemas/SupplierOrderSummary'
+                                source:
+                                  const: gateway
+                            - type: object
+                              required:
+                              - source
+                              - status
+                              additionalProperties: false
+                              properties:
+                                source:
+                                  const: manual
+                                status:
+                                  type: string
+                                  enum:
+                                  - pending
+                                  - succeeded
+                                  - cancelled
+                                  - refund_pending
+                                  - partially_refunded
+                                  - refunded
+                                resultAt:
+                                  type: string
+                                  format: date-time
+                          revision:
+                            $ref: '#/components/schemas/BsonRevision'
+                          supplierOrganizationId:
+                            type:
+                            - string
+                            - 'null'
+                            pattern: '^[a-fA-F0-9]{24}$'
+                            description: Assigned supplier organization; null before production approval.
+                        required:
+                        - orderReference
+                        - purchaseType
+                        - status
+                        - pricing
+                        - items
+                        - createdAt
+                        - updatedAt
+                        - orderId
+                      - $ref: '#/components/schemas/SupplierOrderSummary'
                   pagination:
                     type: object
                     properties:
@@ -9333,16 +9375,16 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
-                  - errorKey
-                  - error
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                      - common.invalidQueryParams
+                    - common.invalidQueryParams
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9356,7 +9398,9 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  description: >-
+                    A query field or range is invalid, or this operation does not accept query
+                    parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -9368,16 +9412,16 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
-                  - errorKey
-                  - error
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                      - common.unauthorized
+                    - common.unauthorized
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9392,8 +9436,8 @@ paths:
                 common_unauthorized:
                   summary: common.unauthorized
                   description: >-
-                    Authentication is missing or invalid, or the selected staff context requires a live password
-                    session.
+                    Authentication is missing or invalid, or the selected staff context requires a
+                    live password session.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -9405,17 +9449,17 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
-                  - errorKey
-                  - error
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                      - common.forbidden
-                      - common.passwordChangeRequired
+                    - common.forbidden
+                    - common.passwordChangeRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9448,16 +9492,16 @@ paths:
               schema:
                 type: object
                 required:
-                  - success
-                  - errorKey
-                  - error
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
                     enum:
-                      - common.rateLimited
+                    - common.rateLimited
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -9481,130 +9525,548 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Without an owner selector: internal commerce.order.list_all or assigned-supplier commerce.order.list.
-        userId selects personal purchases; organizationId selects organization purchases. They are mutually
-        exclusive. commerce.order.list requires the matching acting owner; internal list_any may select another
-        owner. Supplier scope remains separate and cannot use owner selectors.
+        Without an owner selector: internal commerce.order.list_all or assigned-supplier
+        commerce.order.list. userId selects personal purchases; organizationId selects organization
+        purchases. They are mutually exclusive. commerce.order.list requires the matching acting
+        owner; internal list_any may select another owner. Supplier scope remains separate and cannot
+        use owner selectors.
       x-permission-keys:
-        - commerce.order.list_all
-        - commerce.order.list_any
-        - commerce.order.list
+      - commerce.order.list_all
+      - commerce.order.list_any
+      - commerce.order.list
+      parameters:
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: userId
+        in: query
+        required: false
+        description: Select personal purchases for this user; mutually exclusive with organizationId.
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: organizationId
+        in: query
+        required: false
+        description: >-
+          Select this organization's purchases, irrespective of purchasing staff. Mutually exclusive
+          with userId.
+        schema:
+          $ref: '#/components/schemas/ObjectIdInput'
+      - name: region
+        in: query
+        required: false
+        description: >-
+          Destination country from shipment.delivery when a shipment exists, otherwise shipping. Omit
+          for all regions. Not accepted in supplier mode.
+        schema:
+          type: string
+          enum:
+          - HK
+          - MO
+          - CN
+      - name: deliveryMethod
+        in: query
+        required: false
+        description: >-
+          Pickup or address delivery from shipment.delivery when a shipment exists, otherwise
+          shipping. Missing destinations match neither value. Not accepted in supplier mode.
+        schema:
+          type: string
+          enum:
+          - pickup
+          - address
+      - name: search
+        in: query
+        required: false
+        description: >-
+          Literal contact email/phone substring, or exact linked PTag code. Supplier mode searches
+          orderReference or exact linked PTag only, never contacts. Trimmed; blank is ignored. Encode
+          + as %2B.
+        schema:
+          type: string
+          maxLength: 254
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - awaiting_payment
+          - paid
+          - ready_for_production
+          - ready_to_ship
+          - shipped
+          - delivered
+          - fulfilled
+          - cancel_requested
+          - cancelled
+          - failed
+          - expired
+          - refund_pending
+          - partially_refunded
+          - refunded
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          default: updatedAt
+          type: string
+          enum:
+          - createdAt
+          - updatedAt
+          - orderStatus
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          default: desc
+          type: string
+          enum:
+          - asc
+          - desc
+    post:
+      tags:
+        - commerce-orders
+      summary: Create unpaid customer order
+      operationId: Createunpaidcustomerorder
+      description: >-
+        Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
+        customer, not the staff operator. Reuses quote consumption, pricing, photos and delivery
+        resolution. Shared audit records the staff actor. Only unpaid orders replay; purchaser and
+        creation input must match. No paid receipt is sent.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+          checkoutToken: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys:
+        - commerce.order.create_any
+      x-permission-rule: >-
+        Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
+        customer, not the staff operator. Reuses quote consumption, pricing, photos and delivery
+        resolution. Shared audit records the staff actor. Only unpaid orders replay; purchaser and
+        creation input must match. No paid receipt is sent.
       parameters:
         - $ref: '#/components/parameters/ActingContext'
         - $ref: '#/components/parameters/ActingOrganization'
-        - name: createdAtFrom
-          in: query
-          required: false
-          description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
-          schema:
-            $ref: '#/components/schemas/UtcDateTimeInput'
-        - name: createdAtTo
-          in: query
-          required: false
-          description: Inclusive upper bound as UTC datetime ending in Z.
-          schema:
-            $ref: '#/components/schemas/UtcDateTimeInput'
-        - name: userId
-          in: query
-          required: false
-          description: Select personal purchases for this user; mutually exclusive with organizationId.
-          schema:
-            type: string
-            pattern: '^[0-9a-fA-F]{24}$'
-        - name: organizationId
-          in: query
-          required: false
-          description: Select this organization's purchases, irrespective of purchasing staff. Mutually exclusive with userId.
-          schema:
-            $ref: '#/components/schemas/ObjectIdInput'
-        - name: region
-          in: query
-          required: false
-          description: >-
-            Destination country from shipment.delivery when a shipment exists, otherwise shipping. Omit for all
-            regions. Not accepted in supplier mode.
-          schema:
-            type: string
-            enum:
-              - HK
-              - MO
-              - CN
-        - name: deliveryMethod
-          in: query
-          required: false
-          description: >-
-            Pickup or address delivery from shipment.delivery when a shipment exists, otherwise shipping.
-            Missing destinations match neither value. Not accepted in supplier mode.
-          schema:
-            type: string
-            enum:
-              - pickup
-              - address
-        - name: search
-          in: query
-          required: false
-          description: >-
-            Literal contact email/phone substring, or exact linked PTag code. Supplier mode searches
-            orderReference or exact linked PTag only, never contacts. Trimmed; blank is ignored. Encode + as
-            %2B.
-          schema:
-            type: string
-            maxLength: 254
-        - name: page
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 10000
-            default: 1
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 30
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-            enum:
-              - awaiting_payment
-              - paid
-              - ready_for_production
-              - ready_to_ship
-              - shipped
-              - delivered
-              - fulfilled
-              - cancel_requested
-              - cancelled
-              - failed
-              - expired
-              - refund_pending
-              - partially_refunded
-              - refunded
-        - name: sortBy
-          in: query
-          required: false
-          schema:
-            default: updatedAt
-            type: string
-            enum:
-              - createdAt
-              - updatedAt
-              - orderStatus
-        - name: sortOrder
-          in: query
-          required: false
-          schema:
-            default: desc
-            type: string
-            enum:
-              - asc
-              - desc
+      responses:
+        '201':
+          description: Successful request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Response_checkoutDraftSchema'
+                additionalProperties: true
+        '400':
+          description: 'Invalid body, path, query or field combination.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidBodyParams
+                      - common.invalidQueryParams
+                      - common.missingBodyParams
+                      - orders.errors.pickupUnavailable
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Invalid body or unknown field.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Invalid or unsupported query.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
+                orders_errors_pickupUnavailable:
+                  summary: orders.errors.pickupUnavailable
+                  description: Selected SF point does not allow pickup.
+                  value:
+                    success: false
+                    errorKey: orders.errors.pickupUnavailable
+                    error: The selected pickup point is not available for self-pickup.
+        '401':
+          description: 'Missing, invalid or expired account credentials.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Account authentication is missing, invalid or expired.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'Permission, acting owner or guest capability denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                      - orders.errors.checkoutAccessDenied
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'Permission, standing or purchaser scope is insufficient.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Complete the required password change before acting.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+                orders_errors_checkoutAccessDenied:
+                  summary: orders.errors.checkoutAccessDenied
+                  description: 'Checkout capability is missing, wrong, expired or used on an owned order.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.checkoutAccessDenied
+                    error: This checkout link is invalid or no longer available.
+        '404':
+          description: Order or manual record not found in scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - orders.errors.quoteNotFound
+                      - common.notFound
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                orders_errors_quoteNotFound:
+                  summary: orders.errors.quoteNotFound
+                  description: Quote does not match the supplied token.
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteNotFound
+                    error: Checkout quote not found.
+                common_notFound:
+                  summary: common.notFound
+                  description: 'The selected customer, organization, membership or manual-payment record is missing.'
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
+        '409':
+          description: 'Stale revision/version, changed replay, wrong source or incompatible state/amount.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                      - orders.errors.quoteExpired
+                      - orders.errors.quoteConsumed
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: 'Wrong payment source, stale revision/version, incompatible state or changed replay.'
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+                orders_errors_quoteExpired:
+                  summary: orders.errors.quoteExpired
+                  description: Quote expired or contains no purchasable units.
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteExpired
+                    error: The checkout quote has expired.
+                orders_errors_quoteConsumed:
+                  summary: orders.errors.quoteConsumed
+                  description: Quote was consumed and cannot create another order.
+                  value:
+                    success: false
+                    errorKey: orders.errors.quoteConsumed
+                    error: The checkout quote has already been used.
+        '429':
+          description: Request limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Request limit exceeded.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds before retrying.
+              schema:
+                type: integer
+                minimum: 1
+        '500':
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.internalError
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: Unexpected server or upstream lookup failure.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+        '502':
+          description: SF pickup lookup failed. Retry the same creation input.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.internalError
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: Unexpected server or upstream lookup failure.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffCreateUnpaidOrder'
+            examples:
+              manualGuest:
+                summary: Unpaid manual guest order
+                value:
+                  quoteId: 507f1f77bcf86cd799439011
+                  customer:
+                    firstName: example
+                    lastName: example
+                    phone: '+85212345678'
+                    billingAddress:
+                      address: example
+                      state: HK
+                      country: HK
+                      postalCode: '00000'
+                  shipping:
+                    recipientName: example
+                    address: example
+                    country: HK
+                  paymentMode: manual
+                  purchaser:
+                    type: guest
+      x-request-schema-source: functions/commerce-orders/src/zodSchema/manualPaymentSchema.ts#staffCreateOrderSchema
   /commerce/orders/public/{orderReference}:
     get:
       tags:
@@ -11021,60 +11483,21 @@ paths:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
       x-permission-keys: []
-  /commerce/orders/{orderId}/payments:
+  '/commerce/orders/{orderId}/payments':
     post:
       tags:
       - commerce-orders
       summary: Create Order Payment
       operationId: R189
       description: >-
-        Returns a PA-SYS hosted form for the order using its matching checkout token. Submit the returned fields
-        unchanged to action using method. Only requestedNetwork, returnContext and idempotencyKey are accepted;
-        saved billing cannot be edited here. CreditCard requires nonempty saved address, state, country and
-        postalCode; missing values return 422 before reserving an attempt. Other networks skip that completeness
-        check. Retry unchanged terms with the same key; a failed attempt requires a new key. Active attempts block
-        different keys. No query parameters are accepted.
+        Starts or resumes PA-SYS payment for an unpaid gateway order using its checkout capability.
+        CreditCard requires complete saved billing. Reuse the idempotencyKey for the same attempt; a
+        failed attempt needs a new key. Manual orders return 409 and cannot switch source. No query
+        parameters.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
-        '502':
-          description: Downstream failure.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.internalError
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_internalError:
-                  summary: common.internalError
-                  description: >-
-                    An internal or downstream failure prevented completion; do not assume a payment or refund can be
-                    safely repeated with a new key.
-                  value:
-                    success: false
-                    errorKey: common.internalError
-                    error: 'Something went wrong. Please try again later.'
         '201':
           description: Create Order Payment succeeded.
           content:
@@ -11135,15 +11558,17 @@ paths:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
                   description: >-
-                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
-                    documented format.
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must
+                    match the documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  description: >-
+                    A query field or range is invalid, or this operation does not accept query
+                    parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -11186,14 +11611,18 @@ paths:
               examples:
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
-                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
+                  description: >-
+                    The checkout token is missing, malformed, mismatched, or no longer valid for this
+                    operation.
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
                     error: This checkout link is invalid or no longer available.
                 payments_errors_returnUrlNotAllowed:
                   summary: payments.errors.returnUrlNotAllowed
-                  description: clientOrigin has no configured return URL. The new payment reservation is rolled back.
+                  description: >-
+                    clientOrigin has no configured return URL. The new payment reservation is rolled
+                    back.
                   value:
                     success: false
                     errorKey: payments.errors.returnUrlNotAllowed
@@ -11230,8 +11659,8 @@ paths:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
                   description: >-
-                    No physical order is available for the supplied identifier and, on checkout-token routes, the
-                    supplied capability.
+                    No physical order is available for the supplied identifier and, on checkout-token
+                    routes, the supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
@@ -11283,7 +11712,9 @@ paths:
               examples:
                 orders_errors_checkoutExpired:
                   summary: orders.errors.checkoutExpired
-                  description: The order payment deadline passed; the order is marked expired if still awaiting payment.
+                  description: >-
+                    The order payment deadline passed; the order is marked expired if still awaiting
+                    payment.
                   value:
                     success: false
                     errorKey: orders.errors.checkoutExpired
@@ -11298,8 +11729,8 @@ paths:
                 orders_errors_paymentAttemptActive:
                   summary: orders.errors.paymentAttemptActive
                   description: >-
-                    An active payment attempt prevents this action. A newly reserved attempt cannot be reopened during
-                    its first 30 seconds.
+                    An active payment attempt prevents this action. A newly reserved attempt cannot be
+                    reopened during its first 30 seconds.
                   value:
                     success: false
                     errorKey: orders.errors.paymentAttemptActive
@@ -11320,7 +11751,9 @@ paths:
                     error: Use a new idempotency key for a payment retry.
                 payments_errors_purchaseMismatch:
                   summary: payments.errors.purchaseMismatch
-                  description: The payment snapshot does not match this physical order or its one-time billing mode.
+                  description: >-
+                    The payment snapshot does not match this physical order or its one-time billing
+                    mode.
                   value:
                     success: false
                     errorKey: payments.errors.purchaseMismatch
@@ -11392,8 +11825,9 @@ paths:
                 orders_errors_creditCardBillingIncomplete:
                   summary: orders.errors.creditCardBillingIncomplete
                   description: >-
-                    Saved customer.billingAddress lacks a nonempty address, state, country or postalCode. No
-                    field-specific details are returned; the payment endpoint cannot repair billing.
+                    Saved customer.billingAddress lacks a nonempty address, state, country or
+                    postalCode. No field-specific details are returned; the payment endpoint cannot
+                    repair billing.
                   value:
                     success: false
                     errorKey: orders.errors.creditCardBillingIncomplete
@@ -11440,81 +11874,6 @@ paths:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
-        4XX:
-          $ref: '#/components/responses/ClientError'
-        5XX:
-          $ref: '#/components/responses/ServerError'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            example:
-              requestedNetwork: Alipay
-              returnContext:
-                clientOrigin: https://example.com
-              idempotencyKey: example
-            schema:
-              $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createOrderPaymentRequestSchema'
-      x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createOrderPaymentRequestSchema
-      parameters:
-      - name: orderId
-        in: path
-        required: true
-        schema:
-          type: string
-          pattern: '^[0-9a-fA-F]{24}$'
-      x-permission-keys: []
-  /commerce/orders/{orderId}/refund/approve:
-    post:
-      tags:
-      - commerce-orders
-      summary: Approve Order Refund
-      operationId: R192
-      description: >-
-        Approves a recorded refund using its idempotencyKey, or submits a direct refund with reason and optional
-        amount, including for guest orders. Amount requires reason. Writes a human audit event before invoking the
-        payment service. A 200 response reports refund_pending, not confirmed settlement. No query parameters are
-        accepted.
-      security:
-      - bearerAuth: []
-        apiKeyAuth: []
-      x-source-router: functions/commerce-orders/src/router.ts
-      responses:
-        '503':
-          description: Service unavailable.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.serviceUnavailable
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_serviceUnavailable:
-                  summary: common.serviceUnavailable
-                  description: The downstream service is unavailable or refund endpoints are not configured.
-                  value:
-                    success: false
-                    errorKey: common.serviceUnavailable
-                    error: 'Service temporarily unavailable. Please try again later.'
         '502':
           description: Downstream failure.
           content:
@@ -11546,12 +11905,54 @@ paths:
                 common_internalError:
                   summary: common.internalError
                   description: >-
-                    An internal or downstream failure prevented completion; do not assume a payment or refund can be
-                    safely repeated with a new key.
+                    An internal or downstream failure prevented completion; do not assume a payment or
+                    refund can be safely repeated with a new key.
                   value:
                     success: false
                     errorKey: common.internalError
-                    error: 'Something went wrong. Please try again later.'
+                    error: Something went wrong. Please try again later.
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              requestedNetwork: Alipay
+              returnContext:
+                clientOrigin: 'https://example.com'
+              idempotencyKey: example
+            schema:
+              $ref: >-
+                #/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createOrderPaymentRequestSchema
+      x-request-schema-source: >-
+        functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createOrderPaymentRequestSchema
+      parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      x-permission-keys: []
+  '/commerce/orders/{orderId}/refund/approve':
+    post:
+      tags:
+      - commerce-orders
+      summary: Approve Order Refund
+      operationId: R192
+      description: >-
+        Gateway orders execute PA-SYS refunds and return refund_pending. Manual orders require
+        manualRefund to record completed offline repayment atomically with revision, audit and receipt
+        guards. Latest identical replay is safe; older replay conflicts after a later refund. Amount
+        requires reason. No query parameters.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      responses:
         '200':
           description: Approve Order Refund succeeded.
           content:
@@ -11612,15 +12013,17 @@ paths:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
                   description: >-
-                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
-                    documented format.
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must
+                    match the documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  description: >-
+                    A query field or range is invalid, or this operation does not accept query
+                    parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -11663,8 +12066,8 @@ paths:
                 common_unauthorized:
                   summary: common.unauthorized
                   description: >-
-                    Authentication is missing or invalid, or the selected staff context requires a live password
-                    session.
+                    Authentication is missing or invalid, or the selected staff context requires a
+                    live password session.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -11711,7 +12114,7 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
+                    error: Change your initial password before accessing this service
         '404':
           description: Resource not found.
           content:
@@ -11744,8 +12147,8 @@ paths:
                 orders_errors_orderNotFound:
                   summary: orders.errors.orderNotFound
                   description: >-
-                    No physical order is available for the supplied identifier and, on checkout-token routes, the
-                    supplied capability.
+                    No physical order is available for the supplied identifier and, on checkout-token
+                    routes, the supplied capability.
                   value:
                     success: false
                     errorKey: orders.errors.orderNotFound
@@ -11827,7 +12230,9 @@ paths:
                     error: payments.errors.refundRequestMismatch
                 payments_errors_refundStateConflict:
                   summary: payments.errors.refundStateConflict
-                  description: 'The order, captured payment, provider environment or currency does not match the refund state.'
+                  description: >-
+                    The order, captured payment, provider environment or currency does not match the
+                    refund state.
                   value:
                     success: false
                     errorKey: payments.errors.refundStateConflict
@@ -11867,13 +12272,85 @@ paths:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+        '502':
+          description: Downstream failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.internalError
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: >-
+                    An internal or downstream failure prevented completion; do not assume a payment or
+                    refund can be safely repeated with a new key.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+        '503':
+          description: Service unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.serviceUnavailable
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_serviceUnavailable:
+                  summary: common.serviceUnavailable
+                  description: The downstream service is unavailable or refund endpoints are not configured.
+                  value:
+                    success: false
+                    errorKey: common.serviceUnavailable
+                    error: Service temporarily unavailable. Please try again later.
         4XX:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Requires commerce.refund.approve_any. This authorizes any physical order, including guest orders; IAM still
-        validates the acting context.
+        Requires commerce.refund.approve_any. This authorizes any physical order, including guest
+        orders; IAM still validates the acting context.
       x-permission-keys:
       - commerce.refund.approve_any
       requestBody:
@@ -11883,7 +12360,8 @@ paths:
             example:
               idempotencyKey: example
             schema:
-              $ref: '#/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_approveOrderRefundSchema'
+              $ref: >-
+                #/components/schemas/commerce_orders_src_zodSchema_orderCommandContractSchema_ts_approveOrderRefundSchema
       x-request-schema-source: functions/commerce-orders/src/zodSchema/orderCommandContractSchema.ts#approveOrderRefundSchema
       parameters:
       - $ref: '#/components/parameters/ActingContext'
@@ -74494,17 +74972,19 @@ paths:
               type: object
               additionalProperties: false
             example: {}
-  /users/{userId}/commerce/checkouts/drafts:
+  '/users/{userId}/commerce/checkouts/drafts':
     post:
       tags:
       - commerce-orders
       summary: Create User Draft
       operationId: R181
       description: >-
-        Creates or resumes an active user's order using the matching quote token and copies its printing photos.
-        Can claim a guest draft, but cannot transfer an owned draft. Checkout access lasts 30 minutes; replays
-        require unexpired access and preserve billing and shipping. HK pickup resolves the point before saving;
-        no waybill is created. See request fields for billing and pickup rules.
+        Creates or resumes an active user's order using the matching quote token and copies its
+        printing photos. Can claim a guest draft, but cannot transfer an owned draft. Checkout access
+        lasts 30 minutes; replays require unexpired access and preserve billing and shipping. HK
+        pickup resolves the point before saving; no waybill is created. See request fields for billing
+        and pickup rules. paymentMode selects gateway (default) or manual; manual orders stay unpaid
+        until staff confirmation or cancellation.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -74564,7 +75044,9 @@ paths:
               examples:
                 orders_pickupUnavailable:
                   summary: orders.errors.pickupUnavailable
-                  description: The selected code does not identify an available self-pickup point; the quote remains unconsumed.
+                  description: >-
+                    The selected code does not identify an available self-pickup point; the quote
+                    remains unconsumed.
                   value:
                     success: false
                     errorKey: orders.errors.pickupUnavailable
@@ -74579,15 +75061,17 @@ paths:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
                   description: >-
-                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
-                    documented format.
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must
+                    match the documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  description: >-
+                    A query field or range is invalid, or this operation does not accept query
+                    parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -74630,8 +75114,8 @@ paths:
                 common_unauthorized:
                   summary: common.unauthorized
                   description: >-
-                    Authentication is missing or invalid, or the selected staff context requires a live password
-                    session.
+                    Authentication is missing or invalid, or the selected staff context requires a
+                    live password session.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -74679,10 +75163,12 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
+                    error: Change your initial password before accessing this service
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
-                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
+                  description: >-
+                    The checkout token is missing, malformed, mismatched, or no longer valid for this
+                    operation.
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
@@ -74769,7 +75255,9 @@ paths:
                     error: Conflict
                 orders_errors_quoteConsumed:
                   summary: orders.errors.quoteConsumed
-                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
+                  description: >-
+                    The quote was consumed and cannot accept this operation, or its consumed order is
+                    unavailable.
                   value:
                     success: false
                     errorKey: orders.errors.quoteConsumed
@@ -74822,13 +75310,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, errorKey, error]
+                required:
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
-                    enum: [common.internalError]
+                    enum:
+                    - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -74839,7 +75331,9 @@ paths:
               examples:
                 common_internalError:
                   summary: common.internalError
-                  description: SF did not return a usable pickup address. Retry the same draft after the lookup recovers.
+                  description: >-
+                    SF did not return a usable pickup address. Retry the same draft after the lookup
+                    recovers.
                   value:
                     success: false
                     errorKey: common.internalError
@@ -74849,10 +75343,9 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Requires commerce.checkout.create_any for any active target user, or commerce.checkout.create for the
-        caller's own user ID. The matching quote token is required in both cases; it never replaces IAM checks.
+        commerce.checkout.create in personal context for the signed-in user only, plus the matching
+        quote token. Staff-assisted creation uses POST /commerce/orders.
       x-permission-keys:
-      - commerce.checkout.create_any
       - commerce.checkout.create
       requestBody:
         required: true
@@ -74938,8 +75431,10 @@ paths:
                     district: Taipa
                     email: recipient@example.com
             schema:
-              $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
-      x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
+              $ref: >-
+                #/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema
+      x-request-schema-source: >-
+        functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -74950,18 +75445,19 @@ paths:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
       x-printing-photo-implementation-status: deployed
-  /organizations/{organizationId}/commerce/checkouts/drafts:
+  '/organizations/{organizationId}/commerce/checkouts/drafts':
     post:
       tags:
       - commerce-orders
       summary: Create Organization Draft
       operationId: createOrganizationCheckoutDraft
       description: >-
-        Creates or resumes a draft for the selected active organization using the matching quote token.
-        Stores the organization and purchasing staff in purchasedBy. Another authorized member can retry
-        without replacing the original staff actor. Guest claims require the checkout token; owned orders
-        cannot transfer. Checkout access lasts 30 minutes. HK pickup resolves before saving.
-        No payment or waybill is created.
+        Creates or resumes a draft for the selected active organization using the matching quote
+        token. Stores the organization and purchasing staff in purchasedBy. Another authorized member
+        can retry without replacing the original staff actor. Guest claims require the checkout token;
+        owned orders cannot transfer. Checkout access lasts 30 minutes. HK pickup resolves before
+        saving. No payment or waybill is created. paymentMode selects gateway (default) or manual;
+        manual orders stay unpaid until staff confirmation or cancellation.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -75021,7 +75517,9 @@ paths:
               examples:
                 orders_pickupUnavailable:
                   summary: orders.errors.pickupUnavailable
-                  description: The selected code does not identify an available self-pickup point; the quote remains unconsumed.
+                  description: >-
+                    The selected code does not identify an available self-pickup point; the quote
+                    remains unconsumed.
                   value:
                     success: false
                     errorKey: orders.errors.pickupUnavailable
@@ -75036,15 +75534,17 @@ paths:
                 common_invalidPathParam:
                   summary: common.invalidPathParam
                   description: >-
-                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must match the
-                    documented format.
+                    A document ID must be 24 hexadecimal characters; checkout and reference IDs must
+                    match the documented format.
                   value:
                     success: false
                     errorKey: common.invalidPathParam
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A query field or range is invalid, or this operation does not accept query parameters.'
+                  description: >-
+                    A query field or range is invalid, or this operation does not accept query
+                    parameters.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -75087,8 +75587,8 @@ paths:
                 common_unauthorized:
                   summary: common.unauthorized
                   description: >-
-                    Authentication is missing or invalid, or the selected staff context requires a live password
-                    session.
+                    Authentication is missing or invalid, or the selected staff context requires a
+                    live password session.
                   value:
                     success: false
                     errorKey: common.unauthorized
@@ -75136,10 +75636,12 @@ paths:
                   value:
                     success: false
                     errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
+                    error: Change your initial password before accessing this service
                 orders_errors_checkoutAccessDenied:
                   summary: orders.errors.checkoutAccessDenied
-                  description: 'The checkout token is missing, malformed, mismatched, or no longer valid for this operation.'
+                  description: >-
+                    The checkout token is missing, malformed, mismatched, or no longer valid for this
+                    operation.
                   value:
                     success: false
                     errorKey: orders.errors.checkoutAccessDenied
@@ -75226,7 +75728,9 @@ paths:
                     error: Conflict
                 orders_errors_quoteConsumed:
                   summary: orders.errors.quoteConsumed
-                  description: 'The quote was consumed and cannot accept this operation, or its consumed order is unavailable.'
+                  description: >-
+                    The quote was consumed and cannot accept this operation, or its consumed order is
+                    unavailable.
                   value:
                     success: false
                     errorKey: orders.errors.quoteConsumed
@@ -75279,13 +75783,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [success, errorKey, error]
+                required:
+                - success
+                - errorKey
+                - error
                 properties:
                   success:
                     const: false
                   errorKey:
                     type: string
-                    enum: [common.internalError]
+                    enum:
+                    - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -75296,7 +75804,9 @@ paths:
               examples:
                 common_internalError:
                   summary: common.internalError
-                  description: SF did not return a usable pickup address. Retry the same draft after the lookup recovers.
+                  description: >-
+                    SF did not return a usable pickup address. Retry the same draft after the lookup
+                    recovers.
                   value:
                     success: false
                     errorKey: common.internalError
@@ -75306,8 +75816,9 @@ paths:
         5XX:
           $ref: '#/components/responses/ServerError'
       x-permission-rule: >-
-        Requires commerce.checkout.create in the matching organization context. Current membership, role and
-        organization ceiling must permit it. The quote token never replaces IAM. No create_any alternative.
+        Requires commerce.checkout.create in the matching organization context. Current membership,
+        role and organization ceiling must permit it. The quote token never replaces IAM. No
+        create_any alternative.
       x-permission-keys:
       - commerce.checkout.create
       x-implementation-status: deployed
@@ -75395,8 +75906,10 @@ paths:
                     district: Taipa
                     email: recipient@example.com
             schema:
-              $ref: '#/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema'
-      x-request-schema-source: functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
+              $ref: >-
+                #/components/schemas/commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema
+      x-request-schema-source: >-
+        functions/commerce-orders/src/zodSchema/checkoutContractSchema.ts#createCheckoutDraftRequestSchema
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -89127,6 +89640,1556 @@ paths:
         IAM selects the first granted key, notification.system_inbox.list_any or notification.system_inbox.list.
         The scoped key reaches the authenticated user or the organization selected by X-Acting-Context and
         X-Acting-Organization. The _any key reaches any target in this route's recipient scope.
+  '/commerce/orders/{orderId}/manual-payment':
+    get:
+      tags:
+        - commerce-orders
+      summary: Read manual payment
+      operationId: Readmanualpayment
+      description: >-
+        Purchaser read permission plus matching Reach, or internal read_any. Guests need the exact
+        unexpired capability on a guest order. Internal notes require internal read_any. Invalid account
+        authentication never falls back to a guest token. Gateway orders return 409. No query
+        parameters.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+        - checkoutToken: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys:
+        - commerce.manual_payment.read_any
+        - commerce.manual_payment.read
+      x-permission-rule: >-
+        Purchaser read permission plus matching Reach, or internal read_any. Guests need the exact
+        unexpired capability on a guest order. Internal notes require internal read_any. Invalid account
+        authentication never falls back to a guest token. Gateway orders return 409. No query
+        parameters.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+      responses:
+        '200':
+          description: Successful request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/ManualPaymentView'
+                      - $ref: '#/components/schemas/InternalManualPaymentView'
+                additionalProperties: true
+        '400':
+          description: 'Invalid body, path, query or field combination.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Invalid order document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Invalid or unsupported query.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+        '401':
+          description: 'Missing, invalid or expired account credentials.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Account authentication is missing, invalid or expired.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'Permission, acting owner or guest capability denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                      - orders.errors.checkoutAccessDenied
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'Permission, standing or purchaser scope is insufficient.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Complete the required password change before acting.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+                orders_errors_checkoutAccessDenied:
+                  summary: orders.errors.checkoutAccessDenied
+                  description: 'Checkout capability is missing, wrong, expired or used on an owned order.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.checkoutAccessDenied
+                    error: This checkout link is invalid or no longer available.
+        '404':
+          description: Order or manual record not found in scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - orders.errors.orderNotFound
+                      - common.notFound
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                orders_errors_orderNotFound:
+                  summary: orders.errors.orderNotFound
+                  description: No physical order matches the current access scope.
+                  value:
+                    success: false
+                    errorKey: orders.errors.orderNotFound
+                    error: Order not found.
+                common_notFound:
+                  summary: common.notFound
+                  description: 'The selected customer, organization, membership or manual-payment record is missing.'
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
+        '409':
+          description: 'Stale revision/version, changed replay, wrong source or incompatible state/amount.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: 'Wrong payment source, stale revision/version, incompatible state or changed replay.'
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+        '429':
+          description: Request limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Request limit exceeded.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds before retrying.
+              schema:
+                type: integer
+                minimum: 1
+        '500':
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.internalError
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: Unexpected server or upstream lookup failure.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+    put:
+      tags:
+        - commerce-orders
+      summary: Submit manual payment
+      operationId: Submitmanualpayment
+      description: >-
+        Purchaser create permission plus matching Reach, internal create_any, or guest-order capability.
+        Submit from awaiting_submission or rejected; never marks paid. Use current revision and a new
+        key for resubmission. Latest identical replay is safe. No files or query parameters.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+        - checkoutToken: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys:
+        - commerce.manual_payment.create_any
+        - commerce.manual_payment.create
+      x-permission-rule: >-
+        Purchaser create permission plus matching Reach, internal create_any, or guest-order capability.
+        Submit from awaiting_submission or rejected; never marks paid. Use current revision and a new
+        key for resubmission. Latest identical replay is safe. No files or query parameters.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+      responses:
+        '200':
+          description: Successful request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/ManualPaymentView'
+                      - $ref: '#/components/schemas/InternalManualPaymentView'
+                additionalProperties: true
+        '400':
+          description: 'Invalid body, path, query or field combination.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidBodyParams
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                      - common.missingBodyParams
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Invalid body or unknown field.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Invalid order document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Invalid or unsupported query.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
+        '401':
+          description: 'Missing, invalid or expired account credentials.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Account authentication is missing, invalid or expired.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'Permission, acting owner or guest capability denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                      - orders.errors.checkoutAccessDenied
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'Permission, standing or purchaser scope is insufficient.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Complete the required password change before acting.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+                orders_errors_checkoutAccessDenied:
+                  summary: orders.errors.checkoutAccessDenied
+                  description: 'Checkout capability is missing, wrong, expired or used on an owned order.'
+                  value:
+                    success: false
+                    errorKey: orders.errors.checkoutAccessDenied
+                    error: This checkout link is invalid or no longer available.
+        '404':
+          description: Order or manual record not found in scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - orders.errors.orderNotFound
+                      - common.notFound
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                orders_errors_orderNotFound:
+                  summary: orders.errors.orderNotFound
+                  description: No physical order matches the current access scope.
+                  value:
+                    success: false
+                    errorKey: orders.errors.orderNotFound
+                    error: Order not found.
+                common_notFound:
+                  summary: common.notFound
+                  description: 'The selected customer, organization, membership or manual-payment record is missing.'
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
+        '409':
+          description: 'Stale revision/version, changed replay, wrong source or incompatible state/amount.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: 'Wrong payment source, stale revision/version, incompatible state or changed replay.'
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+        '429':
+          description: Request limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Request limit exceeded.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds before retrying.
+              schema:
+                type: integer
+                minimum: 1
+        '500':
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.internalError
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: Unexpected server or upstream lookup failure.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualPaymentSubmission'
+            examples:
+              fps:
+                summary: FPS without uploaded proof
+                value:
+                  method: fps_transfer
+                  expectedRevision: '0'
+                  idempotencyKey: manual-submit-1
+      x-request-schema-source: functions/commerce-orders/src/zodSchema/manualPaymentSchema.ts#manualPaymentSubmissionSchema
+    patch:
+      tags:
+        - commerce-orders
+      summary: Decide manual payment
+      operationId: Decidemanualpayment
+      description: >-
+        Internal update_any only. Confirm independently verified money or reject the current submission.
+        Confirmation atomically marks paid, audits and queues the existing receipt/provisioning flow.
+        Cancelled orders cannot settle. Latest identical replay is safe; changed terms conflict. No
+        query parameters.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys:
+        - commerce.manual_payment.update_any
+      x-permission-rule: >-
+        Internal update_any only. Confirm independently verified money or reject the current submission.
+        Confirmation atomically marks paid, audits and queues the existing receipt/provisioning flow.
+        Cancelled orders cannot settle. Latest identical replay is safe; changed terms conflict. No
+        query parameters.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+      responses:
+        '200':
+          description: Successful request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/InternalManualPaymentView'
+                additionalProperties: true
+        '400':
+          description: 'Invalid body, path, query or field combination.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidBodyParams
+                      - common.invalidPathParam
+                      - common.invalidQueryParams
+                      - common.missingBodyParams
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Invalid body or unknown field.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Invalid order document ID.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Invalid or unsupported query.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_missingBodyParams:
+                  summary: common.missingBodyParams
+                  description: A nonempty JSON body is required.
+                  value:
+                    success: false
+                    errorKey: common.missingBodyParams
+                    error: Missing required request body parameters
+        '401':
+          description: 'Missing, invalid or expired account credentials.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Account authentication is missing, invalid or expired.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'Permission, acting owner or guest capability denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'Permission, standing or purchaser scope is insufficient.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Complete the required password change before acting.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '404':
+          description: Order or manual record not found in scope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - orders.errors.orderNotFound
+                      - common.notFound
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                orders_errors_orderNotFound:
+                  summary: orders.errors.orderNotFound
+                  description: No physical order matches the current access scope.
+                  value:
+                    success: false
+                    errorKey: orders.errors.orderNotFound
+                    error: Order not found.
+                common_notFound:
+                  summary: common.notFound
+                  description: 'The selected customer, organization, membership or manual-payment record is missing.'
+                  value:
+                    success: false
+                    errorKey: common.notFound
+                    error: The requested resource was not found
+        '409':
+          description: 'Stale revision/version, changed replay, wrong source or incompatible state/amount.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.conflict
+                      - orders.errors.paymentAmountMismatch
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_conflict:
+                  summary: common.conflict
+                  description: 'Wrong payment source, stale revision/version, incompatible state or changed replay.'
+                  value:
+                    success: false
+                    errorKey: common.conflict
+                    error: Conflict
+                orders_errors_paymentAmountMismatch:
+                  summary: orders.errors.paymentAmountMismatch
+                  description: Received amount or currency differs from the fixed order total.
+                  value:
+                    success: false
+                    errorKey: orders.errors.paymentAmountMismatch
+                    error: The payment result amount does not match the order.
+        '429':
+          description: Request limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Request limit exceeded.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds before retrying.
+              schema:
+                type: integer
+                minimum: 1
+        '500':
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.internalError
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: Unexpected server or upstream lookup failure.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualPaymentDecision'
+            examples:
+              confirm:
+                summary: Money actually received
+                value:
+                  decision: confirm
+                  expectedRevision: '1'
+                  expectedSubmissionVersion: 1
+                  idempotencyKey: manual-confirm-1
+                  receivedAmount: '100.00'
+                  currency: HKD
+                  receivedAt: '2026-12-01T01:00:00.000Z'
+              reject:
+                summary: No matching money
+                value:
+                  decision: reject
+                  expectedRevision: '1'
+                  expectedSubmissionVersion: 1
+                  idempotencyKey: manual-reject-1
+                  reason: No matching transfer
+      x-request-schema-source: functions/commerce-orders/src/zodSchema/manualPaymentSchema.ts#manualPaymentDecisionSchema
+  /commerce/manual-payments:
+    get:
+      tags:
+        - commerce-orders
+      summary: List manual payments
+      operationId: Listmanualpayments
+      description: >-
+        Internal list_all only. Filter before count/page. Default updatedAt desc with _id tie-break in
+        the same direction; null submittedAt sorts last in either direction. Unknown parameters and
+        exact record/order-ID filters are rejected.
+      security:
+        - bearerAuth: []
+          apiKeyAuth: []
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys:
+        - commerce.manual_payment.list_all
+      x-permission-rule: >-
+        Internal list_all only. Filter before count/page. Default updatedAt desc with _id tie-break in
+        the same direction; null submittedAt sorts last in either direction. Unknown parameters and
+        exact record/order-ID filters are rejected.
+      parameters:
+        - $ref: '#/components/parameters/ActingContext'
+        - $ref: '#/components/parameters/ActingOrganization'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - awaiting_submission
+              - submitted
+              - rejected
+              - confirmed
+              - cancelled
+        - name: method
+          in: query
+          schema:
+            type: string
+            enum:
+              - fps_transfer
+              - cash
+              - kpay
+              - other
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - updatedAt
+              - submittedAt
+            default: updatedAt
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+        - name: organizationId
+          in: query
+          description: Purchasing organization.
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
+        - name: search
+          in: query
+          description: 'Literal order reference, customer email or phone substring; never staff notes.'
+          schema:
+            type: string
+            maxLength: 254
+        - name: createdAtFrom
+          in: query
+          description: >-
+            Inclusive UTC bound. Lower must not exceed upper. Null submission dates fail submission
+            ranges.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: createdAtTo
+          in: query
+          description: >-
+            Inclusive UTC bound. Lower must not exceed upper. Null submission dates fail submission
+            ranges.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: submittedAtFrom
+          in: query
+          description: >-
+            Inclusive UTC bound. Lower must not exceed upper. Null submission dates fail submission
+            ranges.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: submittedAtTo
+          in: query
+          description: >-
+            Inclusive UTC bound. Lower must not exceed upper. Null submission dates fail submission
+            ranges.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+      responses:
+        '200':
+          description: Successful request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - orderId
+                        - status
+                        - statusChangedAt
+                        - method
+                        - otherMethodName
+                        - amount
+                        - currency
+                        - submissionVersion
+                        - revision
+                        - submittedAt
+                        - receivedAt
+                        - confirmedAt
+                        - rejectedAt
+                        - rejectionReason
+                        - createdAt
+                        - updatedAt
+                        - submittedBy
+                        - confirmedBy
+                        - rejectedBy
+                        - staffNote
+                        - orderReference
+                      properties:
+                        id:
+                          $ref: '#/components/schemas/ObjectIdInput'
+                        orderId:
+                          $ref: '#/components/schemas/ObjectIdInput'
+                        status:
+                          type: string
+                          enum:
+                            - awaiting_submission
+                            - submitted
+                            - rejected
+                            - confirmed
+                            - cancelled
+                        statusChangedAt:
+                          type: string
+                          format: date-time
+                        method:
+                          type:
+                            - string
+                            - 'null'
+                          enum:
+                            - fps_transfer
+                            - cash
+                            - kpay
+                            - other
+                            - null
+                        otherMethodName:
+                          type:
+                            - string
+                            - 'null'
+                        amount:
+                          type: string
+                          pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+                        currency:
+                          const: HKD
+                        submissionVersion:
+                          type: integer
+                          minimum: 0
+                          maximum: 2147483647
+                        revision:
+                          $ref: '#/components/schemas/BsonRevision'
+                        submittedAt:
+                          type:
+                            - string
+                            - 'null'
+                          format: date-time
+                        receivedAt:
+                          type:
+                            - string
+                            - 'null'
+                          format: date-time
+                        confirmedAt:
+                          type:
+                            - string
+                            - 'null'
+                          format: date-time
+                        rejectedAt:
+                          type:
+                            - string
+                            - 'null'
+                          format: date-time
+                        rejectionReason:
+                          type:
+                            - string
+                            - 'null'
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        submittedBy:
+                          oneOf:
+                            - type: object
+                              additionalProperties: false
+                              required:
+                                - userId
+                                - accountClass
+                                - organizationId
+                              properties:
+                                userId:
+                                  $ref: '#/components/schemas/ObjectIdInput'
+                                accountClass:
+                                  type: string
+                                  enum:
+                                    - personal
+                                    - organization_staff
+                                    - internal_staff
+                                organizationId:
+                                  oneOf:
+                                    - $ref: '#/components/schemas/ObjectIdInput'
+                                    - type: 'null'
+                            - type: 'null'
+                        confirmedBy:
+                          oneOf:
+                            - type: object
+                              additionalProperties: false
+                              required:
+                                - userId
+                                - accountClass
+                                - organizationId
+                              properties:
+                                userId:
+                                  $ref: '#/components/schemas/ObjectIdInput'
+                                accountClass:
+                                  type: string
+                                  enum:
+                                    - personal
+                                    - organization_staff
+                                    - internal_staff
+                                organizationId:
+                                  oneOf:
+                                    - $ref: '#/components/schemas/ObjectIdInput'
+                                    - type: 'null'
+                            - type: 'null'
+                        rejectedBy:
+                          oneOf:
+                            - type: object
+                              additionalProperties: false
+                              required:
+                                - userId
+                                - accountClass
+                                - organizationId
+                              properties:
+                                userId:
+                                  $ref: '#/components/schemas/ObjectIdInput'
+                                accountClass:
+                                  type: string
+                                  enum:
+                                    - personal
+                                    - organization_staff
+                                    - internal_staff
+                                organizationId:
+                                  oneOf:
+                                    - $ref: '#/components/schemas/ObjectIdInput'
+                                    - type: 'null'
+                            - type: 'null'
+                        staffNote:
+                          type:
+                            - string
+                            - 'null'
+                        orderReference:
+                          type: string
+                      additionalProperties: false
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+                      totalPages:
+                        type: integer
+                additionalProperties: true
+        '400':
+          description: 'Invalid body, path, query or field combination.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.invalidQueryParams
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: Invalid or unsupported query.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+        '401':
+          description: 'Missing, invalid or expired account credentials.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.unauthorized
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Account authentication is missing, invalid or expired.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'Permission, acting owner or guest capability denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.forbidden
+                      - common.passwordChangeRequired
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'Permission, standing or purchaser scope is insufficient.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Complete the required password change before acting.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: Change your initial password before accessing this service
+        '429':
+          description: Request limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.rateLimited
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Request limit exceeded.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds before retrying.
+              schema:
+                type: integer
+                minimum: 1
+        '500':
+          description: Unexpected server failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - errorKey
+                  - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                      - common.internalError
+                  error:
+                    type: string
+                    description: Localized message; handle errorKey.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: Unexpected server or upstream lookup failure.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: Something went wrong. Please try again later.
 components:
   securitySchemes:
     bearerAuth:
@@ -89201,6 +91264,595 @@ components:
       schema:
         type: string
   schemas:
+    ManualPaymentView:
+      type: object
+      required:
+      - id
+      - orderId
+      - status
+      - statusChangedAt
+      - method
+      - otherMethodName
+      - amount
+      - currency
+      - submissionVersion
+      - revision
+      - submittedAt
+      - receivedAt
+      - confirmedAt
+      - rejectedAt
+      - rejectionReason
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectIdInput'
+        orderId:
+          $ref: '#/components/schemas/ObjectIdInput'
+        status:
+          type: string
+          enum:
+          - awaiting_submission
+          - submitted
+          - rejected
+          - confirmed
+          - cancelled
+        statusChangedAt:
+          type: string
+          format: date-time
+        method:
+          type:
+          - string
+          - 'null'
+          enum:
+          - fps_transfer
+          - cash
+          - kpay
+          - other
+          - null
+        otherMethodName:
+          type:
+          - string
+          - 'null'
+        amount:
+          type: string
+          pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+        currency:
+          const: HKD
+        submissionVersion:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        revision:
+          $ref: '#/components/schemas/BsonRevision'
+        submittedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        receivedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        confirmedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rejectedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rejectionReason:
+          type:
+          - string
+          - 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    InternalManualPaymentView:
+      type: object
+      required:
+      - id
+      - orderId
+      - status
+      - statusChangedAt
+      - method
+      - otherMethodName
+      - amount
+      - currency
+      - submissionVersion
+      - revision
+      - submittedAt
+      - receivedAt
+      - confirmedAt
+      - rejectedAt
+      - rejectionReason
+      - createdAt
+      - updatedAt
+      - submittedBy
+      - confirmedBy
+      - rejectedBy
+      - staffNote
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectIdInput'
+        orderId:
+          $ref: '#/components/schemas/ObjectIdInput'
+        status:
+          type: string
+          enum:
+          - awaiting_submission
+          - submitted
+          - rejected
+          - confirmed
+          - cancelled
+        statusChangedAt:
+          type: string
+          format: date-time
+        method:
+          type:
+          - string
+          - 'null'
+          enum:
+          - fps_transfer
+          - cash
+          - kpay
+          - other
+          - null
+        otherMethodName:
+          type:
+          - string
+          - 'null'
+        amount:
+          type: string
+          pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+        currency:
+          const: HKD
+        submissionVersion:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+        revision:
+          $ref: '#/components/schemas/BsonRevision'
+        submittedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        receivedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        confirmedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rejectedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        rejectionReason:
+          type:
+          - string
+          - 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        submittedBy:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - userId
+            - accountClass
+            - organizationId
+            properties:
+              userId:
+                $ref: '#/components/schemas/ObjectIdInput'
+              accountClass:
+                type: string
+                enum:
+                - personal
+                - organization_staff
+                - internal_staff
+              organizationId:
+                oneOf:
+                - $ref: '#/components/schemas/ObjectIdInput'
+                - type: 'null'
+          - type: 'null'
+        confirmedBy:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - userId
+            - accountClass
+            - organizationId
+            properties:
+              userId:
+                $ref: '#/components/schemas/ObjectIdInput'
+              accountClass:
+                type: string
+                enum:
+                - personal
+                - organization_staff
+                - internal_staff
+              organizationId:
+                oneOf:
+                - $ref: '#/components/schemas/ObjectIdInput'
+                - type: 'null'
+          - type: 'null'
+        rejectedBy:
+          oneOf:
+          - type: object
+            additionalProperties: false
+            required:
+            - userId
+            - accountClass
+            - organizationId
+            properties:
+              userId:
+                $ref: '#/components/schemas/ObjectIdInput'
+              accountClass:
+                type: string
+                enum:
+                - personal
+                - organization_staff
+                - internal_staff
+              organizationId:
+                oneOf:
+                - $ref: '#/components/schemas/ObjectIdInput'
+                - type: 'null'
+          - type: 'null'
+        staffNote:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    ManualPaymentSubmission:
+      type: object
+      properties:
+        method:
+          type: string
+          enum:
+            - fps_transfer
+            - cash
+            - kpay
+            - other
+        otherMethodName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        expectedRevision:
+          $ref: '#/components/schemas/BsonRevision'
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: '^[A-Za-z0-9._:-]+$'
+      required:
+        - method
+        - expectedRevision
+        - idempotencyKey
+      additionalProperties: false
+      allOf:
+        - if:
+            properties:
+              method:
+                const: other
+          then:
+            required:
+              - otherMethodName
+          else:
+            not:
+              required:
+                - otherMethodName
+      description: >-
+        Select the actual offline method. otherMethodName only for other. expectedRevision is the
+        manual-payment revision. No proof uploads.
+    ManualPaymentDecision:
+      oneOf:
+        - type: object
+          properties:
+            decision:
+              type: string
+              const: confirm
+            expectedRevision:
+              $ref: '#/components/schemas/BsonRevision'
+            expectedSubmissionVersion:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            idempotencyKey:
+              type: string
+              minLength: 1
+              maxLength: 128
+              pattern: '^[A-Za-z0-9._:-]+$'
+            receivedAmount:
+              type: string
+              pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+            currency:
+              type: string
+              const: HKD
+            receivedAt:
+              $ref: '#/components/schemas/UtcDateTimeInput'
+            staffNote:
+              type: string
+              minLength: 1
+              maxLength: 1000
+          required:
+            - decision
+            - expectedRevision
+            - expectedSubmissionVersion
+            - idempotencyKey
+            - receivedAmount
+            - currency
+            - receivedAt
+          additionalProperties: false
+        - type: object
+          properties:
+            decision:
+              type: string
+              const: reject
+            expectedRevision:
+              $ref: '#/components/schemas/BsonRevision'
+            expectedSubmissionVersion:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+            idempotencyKey:
+              type: string
+              minLength: 1
+              maxLength: 128
+              pattern: '^[A-Za-z0-9._:-]+$'
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 1000
+          required:
+            - decision
+            - expectedRevision
+            - expectedSubmissionVersion
+            - idempotencyKey
+            - reason
+          additionalProperties: false
+      description: >-
+        Internal decision on the current submitted version. Confirm exact order amount/currency and
+        independently verified money. receivedAt must be UTC and not future-dated. expectedRevision is
+        the manual-payment revision.
+    StaffCreateUnpaidOrder:
+      type: object
+      properties:
+        quoteId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+        customer:
+          type: object
+          properties:
+            firstName:
+              type: string
+              minLength: 1
+              maxLength: 255
+            lastName:
+              type: string
+              minLength: 1
+              maxLength: 255
+            email:
+              type: string
+              maxLength: 254
+              format: email
+              pattern: >-
+                ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+            phone:
+              type: string
+              pattern: '^\+[1-9]\d{1,14}$'
+            billingAddress:
+              type: object
+              description: >-
+                Saved on the order for later payment; not supplied or editable in the payment request.
+                Address and country are always required. For CreditCard, state and postalCode must also
+                be supplied before creating the draft, even though draft validation leaves them
+                optional. Missing or blank card billing fields cause HTTP 422
+                orders.errors.creditCardBillingIncomplete on the payment endpoint.
+              properties:
+                address:
+                  type: string
+                  description: >-
+                    Billing street address; required for every draft. Use 1-500 characters after
+                    sanitization.
+                  minLength: 1
+                  maxLength: 500
+                state:
+                  type: string
+                  description: >-
+                    Required for later CreditCard payment; optional for other methods. Exactly two ASCII
+                    letters, trimmed and uppercased. HK and MO pass format validation. Full province
+                    names do not.
+                  pattern: '^[A-Za-z]{2}$'
+                country:
+                  type: string
+                  description: >-
+                    Required for every draft. Exactly two ASCII letters, trimmed and uppercased. HK, MO
+                    and CN pass format validation; this does not confirm payment or delivery support.
+                  pattern: '^[A-Za-z]{2}$'
+                postalCode:
+                  type: string
+                  description: >-
+                    Required for later CreditCard payment; optional for other methods. Use 1-32 ASCII
+                    letters, digits, spaces or hyphens, starting with a letter or digit. 00000 passes
+                    backend format validation for HK and MO; PA-SYS and issuer acceptance is not
+                    established by this validation.
+                  pattern: '^[A-Za-z0-9][A-Za-z0-9 -]*$'
+                  minLength: 1
+                  maxLength: 32
+              required:
+                - address
+                - country
+              additionalProperties: false
+          required:
+            - firstName
+            - lastName
+            - phone
+            - billingAddress
+          additionalProperties: false
+        shipping:
+          description: >-
+            Address delivery or HK pickup. Omitted shipping.phone uses customer.phone. For address
+            delivery, supply the destination address and available regional fields; country validation
+            does not confirm carrier availability.
+          oneOf:
+            - type: object
+              properties:
+                recipientName:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                phone:
+                  type: string
+                  pattern: '^\+[1-9]\d{1,14}$'
+                address:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                state:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                country:
+                  type: string
+                  pattern: '^\s*[A-Za-z]{2}\s*$'
+                city:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                district:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                postalCode:
+                  type: string
+                  pattern: '^[A-Za-z0-9][A-Za-z0-9 -]*$'
+                  minLength: 1
+                  maxLength: 32
+                email:
+                  type: string
+                  maxLength: 254
+                  format: email
+                  pattern: >-
+                    ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+              required:
+                - recipientName
+                - address
+                - country
+              additionalProperties: false
+            - type: object
+              description: >-
+                HK self-pickup without a home address or client locationName. Before consuming the
+                quote, the server resolves a self-pickup point and saves its full address in
+                shipping.address and name in shipping.pickup.locationName. Lookup failure leaves the
+                quote unconsumed; no waybill is created.
+              properties:
+                recipientName:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                phone:
+                  type: string
+                  pattern: '^\+[1-9]\d{1,14}$'
+                country:
+                  const: HK
+                  type: string
+                pickup:
+                  type: object
+                  properties:
+                    netCode:
+                      type: string
+                      minLength: 1
+                      maxLength: 64
+                      pattern: '^[A-Za-z0-9_-]+$'
+                  required:
+                    - netCode
+                  additionalProperties: false
+              required:
+                - recipientName
+                - country
+                - pickup
+              additionalProperties: false
+        paymentMode:
+          type: string
+          enum:
+            - gateway
+            - manual
+          default: gateway
+          description: >-
+            Fixed settlement source. Manual orders do not automatically expire; checkout capability
+            still expires after 30 minutes.
+        locale:
+          default: en
+          type: string
+          enum:
+            - en
+            - zh-HK
+            - zh-CN
+        purchaser:
+          oneOf:
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: guest
+              required:
+                - type
+              additionalProperties: false
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: personal
+                userId:
+                  $ref: '#/components/schemas/ObjectIdInput'
+              required:
+                - type
+                - userId
+              additionalProperties: false
+            - type: object
+              properties:
+                type:
+                  type: string
+                  const: organization
+                organizationId:
+                  $ref: '#/components/schemas/ObjectIdInput'
+                purchaserUserId:
+                  $ref: '#/components/schemas/ObjectIdInput'
+              required:
+                - type
+                - organizationId
+                - purchaserUserId
+              additionalProperties: false
+      required:
+        - quoteId
+        - customer
+        - shipping
+        - purchaser
+      additionalProperties: false
+      description: >-
+        Quote-based unpaid creation for a guest, active personal user, or active organization member.
+        Staff identity is audited separately from the purchaser; creation never confirms money.
     OrganizationType:
       type: object
       additionalProperties: false
@@ -90437,15 +93089,16 @@ components:
       additionalProperties: false
     commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema:
       type: object
-      description: Collect customer, billing and delivery details before drafting. Payment choice is not a draft input;
-        CreditCard later requires complete saved billing. Per-unit printing names and photos are copied from the quote;
-        do not submit pet, itemCustomizations, asset IDs or purchasedBy. Purchaser identity is server-owned; guest purchases have none.
+      description: >-
+        Save customer, billing and delivery details; printing names and photos are copied from the
+        quote; do not submit pet, itemCustomizations, asset IDs or purchasedBy. paymentMode chooses
+        gateway (default) or manual confirmation. CreditCard later requires complete saved billing.
       properties:
         quoteId:
           type: string
           minLength: 1
           maxLength: 64
-          pattern: ^[A-Za-z0-9_-]+$
+          pattern: '^[A-Za-z0-9_-]+$'
         customer:
           type: object
           properties:
@@ -90461,38 +93114,48 @@ components:
               type: string
               maxLength: 254
               format: email
-              pattern: ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+              pattern: >-
+                ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
             phone:
               type: string
-              pattern: ^\+[1-9]\d{1,14}$
+              pattern: '^\+[1-9]\d{1,14}$'
             billingAddress:
               type: object
-              description: Saved on the order for later payment; not supplied or editable in the payment request.
-                Address and country are always required. For CreditCard, state and postalCode must also be supplied
-                before creating the draft, even though draft validation leaves them optional. Missing or blank card
-                billing fields cause HTTP 422 orders.errors.creditCardBillingIncomplete on the payment endpoint.
+              description: >-
+                Saved on the order for later payment; not supplied or editable in the payment request.
+                Address and country are always required. For CreditCard, state and postalCode must also
+                be supplied before creating the draft, even though draft validation leaves them
+                optional. Missing or blank card billing fields cause HTTP 422
+                orders.errors.creditCardBillingIncomplete on the payment endpoint.
               properties:
                 address:
                   type: string
-                  description: Billing street address; required for every draft. Use 1-500 characters after sanitization.
+                  description: >-
+                    Billing street address; required for every draft. Use 1-500 characters after
+                    sanitization.
                   minLength: 1
                   maxLength: 500
                 state:
                   type: string
-                  description: Required for later CreditCard payment; optional for other methods. Exactly two ASCII
-                    letters, trimmed and uppercased. HK and MO pass format validation. Full province names do not.
-                  pattern: ^[A-Za-z]{2}$
+                  description: >-
+                    Required for later CreditCard payment; optional for other methods. Exactly two ASCII
+                    letters, trimmed and uppercased. HK and MO pass format validation. Full province
+                    names do not.
+                  pattern: '^[A-Za-z]{2}$'
                 country:
                   type: string
-                  description: Required for every draft. Exactly two ASCII letters, trimmed and uppercased.
-                    HK, MO and CN pass format validation; this does not confirm payment or delivery support.
-                  pattern: ^[A-Za-z]{2}$
+                  description: >-
+                    Required for every draft. Exactly two ASCII letters, trimmed and uppercased. HK, MO
+                    and CN pass format validation; this does not confirm payment or delivery support.
+                  pattern: '^[A-Za-z]{2}$'
                 postalCode:
                   type: string
-                  description: Required for later CreditCard payment; optional for other methods. Use 1-32 ASCII
-                    letters, digits, spaces or hyphens, starting with a letter or digit. 00000 passes backend format
-                    validation for HK and MO; PA-SYS and issuer acceptance is not established by this validation.
-                  pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+                  description: >-
+                    Required for later CreditCard payment; optional for other methods. Use 1-32 ASCII
+                    letters, digits, spaces or hyphens, starting with a letter or digit. 00000 passes
+                    backend format validation for HK and MO; PA-SYS and issuer acceptance is not
+                    established by this validation.
+                  pattern: '^[A-Za-z0-9][A-Za-z0-9 -]*$'
                   minLength: 1
                   maxLength: 32
               required:
@@ -90506,8 +93169,10 @@ components:
           - billingAddress
           additionalProperties: false
         shipping:
-          description: Address delivery or HK pickup. Omitted shipping.phone uses customer.phone. For address delivery,
-            supply the destination address and available regional fields; country validation does not confirm carrier availability.
+          description: >-
+            Address delivery or HK pickup. Omitted shipping.phone uses customer.phone. For address
+            delivery, supply the destination address and available regional fields; country validation
+            does not confirm carrier availability.
           oneOf:
           - type: object
             properties:
@@ -90517,7 +93182,7 @@ components:
                 maxLength: 255
               phone:
                 type: string
-                pattern: ^\+[1-9]\d{1,14}$
+                pattern: '^\+[1-9]\d{1,14}$'
               address:
                 type: string
                 minLength: 1
@@ -90528,7 +93193,7 @@ components:
                 maxLength: 128
               country:
                 type: string
-                pattern: ^\s*[A-Za-z]{2}\s*$
+                pattern: '^\s*[A-Za-z]{2}\s*$'
               city:
                 type: string
                 minLength: 1
@@ -90539,23 +93204,26 @@ components:
                 maxLength: 128
               postalCode:
                 type: string
-                pattern: ^[A-Za-z0-9][A-Za-z0-9 -]*$
+                pattern: '^[A-Za-z0-9][A-Za-z0-9 -]*$'
                 minLength: 1
                 maxLength: 32
               email:
                 type: string
                 maxLength: 254
                 format: email
-                pattern: ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                pattern: >-
+                  ^(?!\.)(?!.*\.\.)([A-Za-z0-9_'+\-\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
             required:
             - recipientName
             - address
             - country
             additionalProperties: false
           - type: object
-            description: HK self-pickup without a home address or client locationName. Before consuming the quote,
-              the server resolves a self-pickup point and saves its full address in shipping.address and name in
-              shipping.pickup.locationName. Lookup failure leaves the quote unconsumed; no waybill is created.
+            description: >-
+              HK self-pickup without a home address or client locationName. Before consuming the quote,
+              the server resolves a self-pickup point and saves its full address in shipping.address and
+              name in shipping.pickup.locationName. Lookup failure leaves the quote unconsumed; no
+              waybill is created.
             properties:
               recipientName:
                 type: string
@@ -90563,7 +93231,7 @@ components:
                 maxLength: 255
               phone:
                 type: string
-                pattern: ^\+[1-9]\d{1,14}$
+                pattern: '^\+[1-9]\d{1,14}$'
               country:
                 const: HK
                 type: string
@@ -90574,7 +93242,7 @@ components:
                     type: string
                     minLength: 1
                     maxLength: 64
-                    pattern: ^[A-Za-z0-9_-]+$
+                    pattern: '^[A-Za-z0-9_-]+$'
                 required:
                 - netCode
                 additionalProperties: false
@@ -90590,6 +93258,15 @@ components:
           - en
           - zh-HK
           - zh-CN
+        paymentMode:
+          type: string
+          enum:
+          - gateway
+          - manual
+          default: gateway
+          description: >-
+            Fixed settlement source. Manual orders do not automatically expire; checkout capability
+            still expires after 30 minutes.
       required:
       - quoteId
       - customer
@@ -90665,7 +93342,7 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          pattern: ^[A-Za-z0-9._:-]+$
+          pattern: '^[A-Za-z0-9._:-]+$'
         reason:
           type: string
           minLength: 1
@@ -90726,7 +93403,7 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          pattern: ^[A-Za-z0-9._:-]+$
+          pattern: '^[A-Za-z0-9._:-]+$'
         reason:
           type: string
           minLength: 1
@@ -90736,13 +93413,42 @@ components:
             const: '0.00'
           description: Positive HKD amount with exactly two decimal places; omitted means the unrefunded balance.
           type: string
-          pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+          pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+        manualRefund:
+          type: object
+          properties:
+            expectedRevision:
+              $ref: '#/components/schemas/BsonRevision'
+            method:
+              type: string
+              enum:
+                - fps_transfer
+                - cash
+                - kpay
+                - other
+            refundedAt:
+              $ref: '#/components/schemas/UtcDateTimeInput'
+            reference:
+              type: string
+              minLength: 1
+              maxLength: 128
+          required:
+            - expectedRevision
+            - method
+            - refundedAt
+          additionalProperties: false
+          description: >-
+            Required only for manual orders, forbidden for gateway orders. Records money already
+            returned offline. expectedRevision is the current order revision. refundedAt must be UTC and
+            not future-dated.
       anyOf:
-      - not:
-          required: [amount]
-      - required: [reason]
+        - not:
+            required:
+              - amount
+        - required:
+            - reason
       required:
-      - idempotencyKey
+        - idempotencyKey
       additionalProperties: false
     commerce_orders_src_zodSchema_orderCommandContractSchema_ts_requestOrderRefundSchema:
       type: object
@@ -96114,20 +98820,20 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          pattern: ^[A-Za-z0-9_-]+$
+          pattern: '^[A-Za-z0-9_-]+$'
         quoteId:
           type: string
           minLength: 1
           maxLength: 64
-          pattern: ^[A-Za-z0-9_-]+$
+          pattern: '^[A-Za-z0-9_-]+$'
         orderId:
           type: string
-          pattern: ^[a-fA-F0-9]{24}$
+          pattern: '^[a-fA-F0-9]{24}$'
         orderReference:
           type: string
           minLength: 1
           maxLength: 64
-          pattern: ^[A-Za-z0-9_-]+$
+          pattern: '^[A-Za-z0-9_-]+$'
         purchaseType:
           type: string
           const: physical_order
@@ -96139,16 +98845,16 @@ components:
           properties:
             itemAmount:
               type: string
-              pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+              pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
             discountAmount:
               type: string
-              pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+              pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
             deliveryAmount:
               type: string
-              pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+              pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
             totalAmount:
               type: string
-              pattern: ^(?:0|[1-9]\d{0,15})\.\d{2}$
+              pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
             currency:
               type: string
               const: HKD
@@ -96160,9 +98866,16 @@ components:
           - currency
           additionalProperties: false
         expiresAt:
-          type: string
+          type:
+          - string
+          - 'null'
           format: date-time
-          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+          description: Gateway unpaid deadline; null for manual orders. Not the checkout capability deadline.
+        paymentMode:
+          type: string
+          enum:
+          - gateway
+          - manual
       required:
       - checkoutId
       - quoteId
@@ -96172,6 +98885,7 @@ components:
       - status
       - pricing
       - expiresAt
+      - paymentMode
       additionalProperties: false
     Response_checkoutQuoteSchema:
       type: object
@@ -96984,8 +99698,8 @@ components:
         access:
           type: string
           enum:
-            - owner
-            - checkout
+          - owner
+          - checkout
         orderId:
           type: string
         checkoutId:
@@ -97002,11 +99716,11 @@ components:
         pricing:
           type: object
           required:
-            - itemAmount
-            - discountAmount
-            - deliveryAmount
-            - totalAmount
-            - currency
+          - itemAmount
+          - discountAmount
+          - deliveryAmount
+          - totalAmount
+          - currency
           properties:
             itemAmount:
               type: string
@@ -97065,8 +99779,8 @@ components:
               kind:
                 type: string
                 enum:
-                  - ptag_air
-                  - ptag
+                - ptag_air
+                - ptag
               productName:
                 type: string
                 minLength: 1
@@ -97097,43 +99811,43 @@ components:
                     type: string
                     const: HKD
                 required:
-                  - unitAmount
-                  - itemAmount
-                  - discountAmount
-                  - deliveryAmount
-                  - totalAmount
-                  - currency
+                - unitAmount
+                - itemAmount
+                - discountAmount
+                - deliveryAmount
+                - totalAmount
+                - currency
                 additionalProperties: false
             required:
-              - productId
-              - quantity
-              - deliveryMethodCode
-              - kind
-              - productName
-              - subject
-              - pricing
+            - productId
+            - quantity
+            - deliveryMethodCode
+            - kind
+            - productName
+            - subject
+            - pricing
             additionalProperties: false
         createdAt:
           type:
-            - string
-            - 'null'
+          - string
+          - 'null'
           format: date-time
         updatedAt:
           type:
-            - string
-            - 'null'
+          - string
+          - 'null'
           format: date-time
         customer:
           type: object
           required:
-            - firstName
-            - lastName
-            - email
-            - phone
-            - billingAddress
-            - state
-            - country
-            - postalCode
+          - firstName
+          - lastName
+          - email
+          - phone
+          - billingAddress
+          - state
+          - country
+          - postalCode
           properties:
             firstName:
               type: string
@@ -97155,8 +99869,8 @@ components:
                 address:
                   type: string
               required:
-                - country
-                - address
+              - country
+              - address
             state:
               type: string
             country:
@@ -97165,24 +99879,25 @@ components:
               type: string
         shipping:
           anyOf:
-            - $ref: '#/components/schemas/DeliveryDetails'
-            - type: 'null'
+          - $ref: '#/components/schemas/DeliveryDetails'
+          - type: 'null'
           description: >-
-            Destination snapshot saved at draft creation, not the final booking recipient. For pickup, address
-            contains the full SF serviceAddr; pickup contains the selected code and resolved location name.
-            Shipment overrides do not change this snapshot. Null when no valid snapshot is saved.
+            Destination snapshot saved at draft creation, not the final booking recipient. For pickup,
+            address contains the full SF serviceAddr; pickup contains the selected code and resolved
+            location name. Shipment overrides do not change this snapshot. Null when no valid snapshot
+            is saved.
         purchasedBy:
           type:
-            - object
-            - 'null'
+          - object
+          - 'null'
           additionalProperties: false
           description: >-
-            Server-recorded purchaser. Null for a guest; organization purchasing is not enabled by this response
-            field.
+            Server-recorded purchaser. Null for a guest; organization purchasing is not enabled by this
+            response field.
           required:
-            - userId
-            - accountClass
-            - organizationId
+          - userId
+          - accountClass
+          - organizationId
           properties:
             userId:
               type: string
@@ -97190,20 +99905,20 @@ components:
             accountClass:
               type: string
               enum:
-                - personal
-                - organization_staff
-                - internal_staff
+              - personal
+              - organization_staff
+              - internal_staff
             organizationId:
               type:
-                - string
-                - 'null'
+              - string
+              - 'null'
               pattern: '^[a-fA-F0-9]{24}$'
         ptags:
           type: array
           items:
             type: object
             required:
-              - tagId
+            - tagId
             properties:
               tagId:
                 type: string
@@ -97212,31 +99927,56 @@ components:
               qrAssetId:
                 type: string
         payment:
-          type: object
-          required:
+          oneOf:
+          - type: object
+            required:
             - merchantReference
             - status
-          properties:
-            merchantReference:
-              type: string
-            status:
-              type: string
-            requestedNetwork:
-              type: string
-            providerRequestReference:
-              type: string
-            resultAt:
-              type: string
-              format: date-time
+            - source
+            properties:
+              merchantReference:
+                type: string
+              status:
+                type: string
+              requestedNetwork:
+                type: string
+              providerRequestReference:
+                type: string
+              resultAt:
+                type: string
+                format: date-time
+              source:
+                const: gateway
+          - type: object
+            required:
+            - source
+            - status
+            additionalProperties: false
+            properties:
+              source:
+                const: manual
+              status:
+                type: string
+                enum:
+                - pending
+                - succeeded
+                - cancelled
+                - refund_pending
+                - partially_refunded
+                - refunded
+              resultAt:
+                type: string
+                format: date-time
         shipment:
           type: object
           description: >-
             Booking result, not a copy of shipping. netCode is read from the matching internal shipment
-            operation's recorded carrier result. delivery is saved when the waybill is created, before label
-            processing, and includes staff corrections. Internal actors and provider payloads are not exposed.
+            operation's recorded carrier result. delivery is saved when the waybill is created, before
+            label processing, and includes staff corrections. Internal actors and provider payloads are
+            not exposed.
           required:
-            - provider
-            - trackingNumber
+          - provider
+          - trackingNumber
           properties:
             provider:
               type: string
@@ -97247,8 +99987,9 @@ components:
               $ref: '#/components/schemas/DeliveryDetails'
               readOnly: true
               description: >-
-                Frozen booked destination, including the resolved point name and address for pickup. Unchanged by
-                label retries or delivery confirmation. Omitted for bookings without a saved snapshot.
+                Frozen booked destination, including the resolved point name and address for pickup.
+                Unchanged by label retries or delivery confirmation. Omitted for bookings without a
+                saved snapshot.
             shippedAt:
               type: string
               format: date-time
@@ -97257,24 +99998,25 @@ components:
               format: date-time
             netCode:
               type:
-                - string
-                - 'null'
+              - string
+              - 'null'
               minLength: 1
               maxLength: 64
               pattern: '^[A-Za-z0-9_-]+$'
               readOnly: true
               description: >-
-                Carrier routing code returned by SF for the matching shipment, not a replacement pickup address.
-                shipping.pickup records the checkout choice; delivery.pickup records the booked point after staff
-                overrides. Null means address delivery; omitted when no carrier routing was recorded. Available
-                after booking even if label processing fails. The requested code is never used as a fallback.
+                Carrier routing code returned by SF for the matching shipment, not a replacement pickup
+                address. shipping.pickup records the checkout choice; delivery.pickup records the booked
+                point after staff overrides. Null means address delivery; omitted when no carrier
+                routing was recorded. Available after booking even if label processing fails. The
+                requested code is never used as a fallback.
         units:
           type: array
           maxItems: 1980
           readOnly: true
           description: >-
-            Purchased units with current printing names/photos and issued PTags. Printing edits are allowed only
-            before production approval.
+            Purchased units with current printing names/photos and issued PTags. Printing edits are
+            allowed only before production approval.
           x-implementation-status: deployed
           items:
             $ref: '#/components/schemas/OrderPrintingUnit'
@@ -97282,28 +100024,28 @@ components:
           $ref: '#/components/schemas/BsonRevision'
         supplierOrganizationId:
           type:
-            - string
-            - 'null'
+          - string
+          - 'null'
           pattern: '^[a-fA-F0-9]{24}$'
           description: Assigned supplier organization; null before production approval.
       required:
-        - access
-        - customer
-        - shipping
-        - purchasedBy
-        - orderReference
-        - purchaseType
-        - status
-        - pricing
-        - items
-        - createdAt
-        - updatedAt
-        - orderId
-        - checkoutId
-        - quoteId
-        - units
-        - revision
-        - supplierOrganizationId
+      - access
+      - customer
+      - shipping
+      - purchasedBy
+      - orderReference
+      - purchaseType
+      - status
+      - pricing
+      - items
+      - createdAt
+      - updatedAt
+      - orderId
+      - checkoutId
+      - quoteId
+      - units
+      - revision
+      - supplierOrganizationId
     PedigreeReadNode:
       type: object
       properties:

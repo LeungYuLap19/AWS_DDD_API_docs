@@ -166,7 +166,7 @@ test('audited domains document every declared error and permission rule', () => 
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
-    'commerce-catalog': 10, 'commerce-orders': 15, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
+    'commerce-catalog': 10, 'commerce-orders': 20, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
     'pet-recovery': 6, ptag: 9, 'reference-catalogs': 12,
@@ -781,9 +781,9 @@ test('all datetime request fields use the shared UTC contract, including multipa
       }
     }
   }
-  assert.equal(bodyRoutes.size, 26);
-  assert.equal(queryRoutes.size, 11);
-  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 37);
+  assert.equal(bodyRoutes.size, 28);
+  assert.equal(queryRoutes.size, 12);
+  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 40);
   for (const kind of ['summary', 'timeline']) {
     const operation = spec.paths['/pets/{petId}/behavior/' + kind].get;
     for (const name of ['from', 'to']) {
@@ -840,6 +840,67 @@ test('all eight signed device routes retain UTC and Unix timestamp alternatives'
   }
   assert.equal(routes, 8);
   assert.match(readFileSync('headers.html', 'utf8'), /Offsets and local datetimes are rejected/);
+});
+
+test('manual payment contracts preserve two sources, scoped access and strict decisions', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const schemas = spec.components.schemas;
+  const manual = spec.paths['/commerce/orders/{orderId}/manual-payment'];
+  assert.deepEqual(manual.get['x-permission-keys'], ['commerce.manual_payment.read_any', 'commerce.manual_payment.read']);
+  assert.deepEqual(manual.put['x-permission-keys'], ['commerce.manual_payment.create_any', 'commerce.manual_payment.create']);
+  assert.deepEqual(manual.patch['x-permission-keys'], ['commerce.manual_payment.update_any']);
+  for (const operation of [manual.get, manual.put]) {
+    assert(operation.security.some(branch => branch.bearerAuth));
+    assert(operation.security.some(branch => branch.checkoutToken));
+  }
+  assert.deepEqual(manual.patch.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
+  assert.deepEqual(schemas.ManualPaymentSubmission.properties.method.enum, ['fps_transfer', 'cash', 'kpay', 'other']);
+  assert.equal(schemas.ManualPaymentSubmission.additionalProperties, false);
+  assert(schemas.ManualPaymentSubmission.allOf[0].then.required.includes('otherMethodName'));
+  assert(schemas.ManualPaymentDecision.oneOf.every(branch => branch.additionalProperties === false));
+  const confirm = schemas.ManualPaymentDecision.oneOf.find(branch => branch.properties.decision.const === 'confirm');
+  assert.equal(confirm.properties.receivedAt.$ref, '#/components/schemas/UtcDateTimeInput');
+  assert.equal(confirm.properties.expectedRevision.$ref, '#/components/schemas/BsonRevision');
+  assert(confirm.required.includes('expectedRevision'));
+  assert(confirm.required.includes('expectedSubmissionVersion'));
+  for (const field of ['staffNote', 'submittedBy', 'confirmedBy', 'rejectedBy']) {
+    assert(!schemas.ManualPaymentView.properties[field]);
+    assert(schemas.InternalManualPaymentView.properties[field]);
+  }
+  assert(!schemas.ManualPaymentView.properties.submissionFingerprint);
+  assert(!schemas.InternalManualPaymentView.properties.decisionFingerprint);
+  assert(!schemas.ManualPaymentView.properties.expiresAt);
+  assert.deepEqual(spec.paths['/commerce/orders'].post['x-permission-keys'], ['commerce.order.create_any']);
+  assert(schemas.StaffCreateUnpaidOrder.required.includes('purchaser'));
+  assert.deepEqual(schemas.StaffCreateUnpaidOrder.properties.paymentMode.enum, ['gateway', 'manual']);
+  assert.deepEqual(spec.paths['/commerce/manual-payments'].get['x-permission-keys'], ['commerce.manual_payment.list_all']);
+  const queue = spec.paths['/commerce/manual-payments'].get;
+  assert(!queue.parameters.some(parameter => ['id', 'orderId', 'manualPaymentId'].includes(parameter.name)));
+  assert.equal(queue.parameters.find(parameter => parameter.name === 'limit').schema.maximum, 50);
+  assert.equal(queue.parameters.find(parameter => parameter.name === 'page').schema.maximum, 1000);
+  assert(!queue.responses['404']);
+  assert(!queue.responses['409']);
+  assert(!manual.get.responses['400'].content['application/json'].examples.common_missingBodyParams);
+  assert(!manual.get.responses['409'].content['application/json'].examples.orders_errors_paymentAmountMismatch);
+  assert(spec.paths['/commerce/orders'].post.responses['502']);
+  const purchaser = schemas.StaffCreateUnpaidOrder.properties.purchaser.oneOf;
+  for (const branch of purchaser) {
+    for (const name of ['userId', 'organizationId', 'purchaserUserId']) {
+      if (branch.properties[name]) assert.equal(branch.properties[name].$ref, '#/components/schemas/ObjectIdInput');
+    }
+  }
+  for (const path of ['/commerce/checkouts/drafts', '/users/{userId}/commerce/checkouts/drafts',
+    '/organizations/{organizationId}/commerce/checkouts/drafts']) {
+    const schema = spec.paths[path].post.responses['201'].content['application/json'].schema;
+    const draft = schema.properties.data.$ref
+      ? schemas[schema.properties.data.$ref.split('/').at(-1)] : schema.properties.data;
+    assert(draft.properties.expiresAt.type.includes('null'));
+    assert(draft.required.includes('paymentMode'));
+  }
+  const refundInput = spec.paths['/commerce/orders/{orderId}/refund/approve'].post.requestBody.content['application/json'].schema;
+  const refund = refundInput.$ref ? schemas[refundInput.$ref.split('/').at(-1)] : refundInput;
+  assert.equal(refund.properties.manualRefund.properties.refundedAt.$ref, '#/components/schemas/UtcDateTimeInput');
+  assert(!readFileSync('openapi.yaml', 'utf8').includes('commerce.checkout.create_any'));
 });
 
 test('production status and printing edits expose exact payloads, keys and scoped supplier views', () => {

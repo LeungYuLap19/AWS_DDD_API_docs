@@ -44,7 +44,7 @@
           </table>
         </div>
         <ul class="header-guide-list">
-          <li>Checkout-token routes: <code>POST /commerce/checkouts/drafts</code>, <code>POST /commerce/checkouts/quotes/{quoteId}/units/{unitIndex}/photo</code>, <code>GET /commerce/checkouts/{checkoutId}</code>, <code>POST /commerce/orders/{orderId}/cancel</code>, <code>POST /commerce/orders/{orderId}/payments</code>, and <code>POST /users/{userId}/commerce/checkouts/drafts</code>.</li>
+          <li>Checkout-token routes: <code>POST /commerce/checkouts/drafts</code>, <code>POST /commerce/checkouts/quotes/{quoteId}/units/{unitIndex}/photo</code>, <code>GET /commerce/checkouts/{checkoutId}</code>, <code>POST /commerce/orders/{orderId}/cancel</code>, <code>POST /commerce/orders/{orderId}/payments</code>, <code>POST /users/{userId}/commerce/checkouts/drafts</code>, <code>POST /organizations/{organizationId}/commerce/checkouts/drafts</code>, and internal <code>POST /commerce/orders</code>. Guest <code>GET/PUT /commerce/orders/{orderId}/manual-payment</code> uses the same unexpired capability; signed-in purchasers use account permissions instead.</li>
           <li>Some endpoints require multiple security schemes together. For example, the signed-in draft endpoint requires bearer JWT, API key, and checkout token.</li>
         </ul>
       </section>
