@@ -7386,7 +7386,7 @@ paths:
       operationId: R184
       description: >-
         Returns full order details using the matching, unexpired checkout token. Units include issued PTags, QR
-        links and immutable printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
+        links and current printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
         access; reread to renew them. shipping is the saved draft destination; shipment is the booking result,
         including the frozen delivery destination and carrier-returned netCode when available. No query parameters are accepted.
       security:
@@ -10095,6 +10095,7 @@ paths:
                 value:
                   status: ready_to_ship
                   revision: '5'
+      x-request-schema-source: functions/commerce-orders/src/zodSchema/orderProductionSchema.ts#updateOrderStatusSchema
       responses:
         '200':
           description: Updated successfully.
@@ -23390,6 +23391,7 @@ paths:
         - iam-organization
       summary: Create Organization Type
       operationId: R288
+      x-request-schema-source: functions/iam-organization/src/zodSchema/organizationTypeSchemas.ts#createOrganizationTypeSchema
       description: 'Creates an active type. Adding a type does not create roles, memberships or permission grants.'
       security:
         - bearerAuth: []
@@ -23895,6 +23897,7 @@ paths:
         - iam-organization
       summary: Update Organization Type
       operationId: R290
+      x-request-schema-source: functions/iam-organization/src/zodSchema/organizationTypeSchemas.ts#updateOrganizationTypeSchema
       description: >-
         Updates metadata or status using expectedRevision. Deprecated types retain existing access but reject new assignments. An
         unchanged update does not increment revision.

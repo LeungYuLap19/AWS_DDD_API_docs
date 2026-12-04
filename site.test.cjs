@@ -398,6 +398,9 @@ test('organization purchase contracts keep scoped keys and independent PTag assi
   assert.match(draft.description, /without replacing the original staff actor/);
   assert.match(draft['x-permission-rule'], /matching organization context/);
   const list = spec.paths['/commerce/orders'].get;
+  assert.doesNotMatch(spec.paths['/commerce/checkouts/{checkoutId}'].get.description, /immutable printing photos/);
+  assert.equal(spec.paths['/commerce/orders/{orderId}/status'].patch['x-request-schema-source'],
+    'functions/commerce-orders/src/zodSchema/orderProductionSchema.ts#updateOrderStatusSchema');
   assert.match(list['x-permission-rule'], /mutually exclusive/);
   assert.deepEqual(list.parameters.find(item => item.name === 'organizationId').schema,
     { $ref: '#/components/schemas/ObjectIdInput' });
