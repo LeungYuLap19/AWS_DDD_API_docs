@@ -103,8 +103,8 @@ quote pricing validates `items[].shopCode` directly and allows it only on PTag A
 To attach an adoption document, call `PUT /commerce/checkouts/quotes/{quoteId}/adoption-document`
 with the quote's `X-Checkout-Token` before creating the draft. Send one `file` part of type
 `application/pdf` (up to 4 MiB). An identical retry returns `200`; another file cannot replace it.
-Draft creation copies the attachment into the order. It never affects discounts, payment or fulfillment.
-The PDF, asset ID, and download URL are not returned by order details. Preview deployment is pending.
+Draft creation copies the private attachment reference into the order. It never affects discounts,
+payment or fulfillment. Order details do not return the PDF, asset ID, or download URL.
 
 ## Organization pet management list
 
