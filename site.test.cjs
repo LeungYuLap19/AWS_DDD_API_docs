@@ -948,7 +948,19 @@ test('manual payment contracts preserve two sources, scoped access and strict de
   assert(!schemas.ManualPaymentView.properties.expiresAt);
   assert.deepEqual(spec.paths['/commerce/orders'].post['x-permission-keys'], ['commerce.order.create_any']);
   assert(schemas.StaffCreateUnpaidOrder.required.includes('purchaser'));
-  assert.deepEqual(schemas.StaffCreateUnpaidOrder.properties.paymentMode.enum, ['gateway', 'manual']);
+  assert.equal(schemas.StaffCreateUnpaidOrder.properties.paymentMode.const, 'manual');
+  assert.equal(schemas.StaffCreateUnpaidOrder.properties.paymentMode.default, 'manual');
+  assert(!schemas.StaffCreateUnpaidOrder.required.includes('paymentMode'));
+  const staffResponse = spec.paths['/commerce/orders'].post.responses['201'].content['application/json'].schema.properties.data;
+  assert.deepEqual(staffResponse.allOf[1].properties, { paymentMode: { const: 'manual' }, expiresAt: { const: null } });
+  const list = spec.paths['/commerce/orders'].get;
+  const source = list.parameters.find(parameter => parameter.name === 'paymentSource');
+  assert.deepEqual(source.schema.enum, ['gateway', 'manual']);
+  assert.match(source.description, /Not accepted in supplier mode/);
+  const purchaserOrder = list.responses['200'].content['application/json'].schema.properties.data.items.oneOf[0];
+  assert(purchaserOrder.required.includes('payment'));
+  assert.deepEqual(purchaserOrder.properties.payment.oneOf[0].properties.source.enum, ['gateway', 'manual']);
+  assert(!schemas.SupplierOrderSummary.properties.payment);
   assert.deepEqual(spec.paths['/commerce/manual-payments'].get['x-permission-keys'], ['commerce.manual_payment.list_all']);
   const queue = spec.paths['/commerce/manual-payments'].get;
   assert(!queue.parameters.some(parameter => ['id', 'orderId', 'manualPaymentId'].includes(parameter.name)));
@@ -972,6 +984,7 @@ test('manual payment contracts preserve two sources, scoped access and strict de
       ? schemas[schema.properties.data.$ref.split('/').at(-1)] : schema.properties.data;
     assert(draft.properties.expiresAt.type.includes('null'));
     assert(draft.required.includes('paymentMode'));
+    assert.deepEqual(draft.properties.paymentMode.enum, ['gateway', 'manual']);
   }
   const refundInput = spec.paths['/commerce/orders/{orderId}/refund/approve'].post.requestBody.content['application/json'].schema;
   const refund = refundInput.$ref ? schemas[refundInput.$ref.split('/').at(-1)] : refundInput;

@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-07.1
+  version: 2026-12-07.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -9244,6 +9244,7 @@ paths:
         Lists physical orders within purchaser, internal or assigned-supplier scope. Supplier rows
         contain only manufacturing summaries in ready_for_production or ready_to_ship; filters only
         narrow that scope. Destination filters use shipment.delivery when booked, otherwise shipping.
+        Purchaser and internal rows include the payment source, even before a payment attempt.
         Unknown query parameters are rejected.
       security:
       - bearerAuth: []
@@ -9429,6 +9430,13 @@ paths:
                             oneOf:
                             - type: object
                               required:
+                              - source
+                              additionalProperties: false
+                              properties:
+                                source:
+                                  enum: [gateway, manual]
+                            - type: object
+                              required:
                               - merchantReference
                               - status
                               - source
@@ -9483,6 +9491,7 @@ paths:
                         - createdAt
                         - updatedAt
                         - orderId
+                        - payment
                       - $ref: '#/components/schemas/SupplierOrderSummary'
                   pagination:
                     type: object
@@ -9715,6 +9724,17 @@ paths:
           enum:
           - pickup
           - address
+      - name: paymentSource
+        in: query
+        required: false
+        description: >-
+          Filter by payment source before pagination. Gateway includes legacy orders without a
+          recorded source. Omit for all sources. Not accepted in supplier mode.
+        schema:
+          type: string
+          enum:
+          - gateway
+          - manual
       - name: search
         in: query
         required: false
@@ -9787,7 +9807,8 @@ paths:
       operationId: Createunpaidcustomerorder
       description: >-
         Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
-        customer, not the staff operator. Reuses quote consumption, pricing, photos, any optional adoption document and delivery
+        customer, not the staff operator. Manual payment only; omitting paymentMode selects manual.
+        Reuses quote consumption, pricing, photos, any optional adoption document and delivery
         resolution. Shared audit records the staff actor. Only unpaid orders replay; purchaser and
         creation input must match. No paid receipt is sent.
       security:
@@ -9799,7 +9820,8 @@ paths:
         - commerce.order.create_any
       x-permission-rule: >-
         Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
-        customer, not the staff operator. Reuses quote consumption, pricing, photos, any optional adoption document and delivery
+        customer, not the staff operator. Manual payment only; customer checkout routes are unchanged.
+        Reuses quote consumption, pricing, photos, any optional adoption document and delivery
         resolution. Shared audit records the staff actor. Only unpaid orders replay; purchaser and
         creation input must match. No paid receipt is sent.
       parameters:
@@ -9823,10 +9845,17 @@ paths:
                   requestId:
                     type: string
                   data:
-                    $ref: '#/components/schemas/Response_checkoutDraftSchema'
+                    allOf:
+                      - $ref: '#/components/schemas/Response_checkoutDraftSchema'
+                      - type: object
+                        properties:
+                          paymentMode:
+                            const: manual
+                          expiresAt:
+                            const: null
                 additionalProperties: true
         '400':
-          description: 'Invalid body, path, query or field combination.'
+          description: Invalid request, including a gateway payment mode on this staff-only operation.
           content:
             application/json:
               schema:
@@ -91965,10 +91994,8 @@ components:
               additionalProperties: false
         paymentMode:
           type: string
-          enum:
-            - gateway
-            - manual
-          default: gateway
+          const: manual
+          default: manual
           description: >-
             Fixed settlement source. Manual orders do not automatically expire; checkout capability
             still expires after 30 minutes.
