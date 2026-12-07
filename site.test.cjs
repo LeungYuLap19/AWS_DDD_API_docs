@@ -166,7 +166,7 @@ test('audited domains document every declared error and permission rule', () => 
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
-    'commerce-catalog': 10, 'commerce-orders': 20, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
+    'commerce-catalog': 10, 'commerce-orders': 21, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
     'pet-recovery': 6, ptag: 9, 'reference-catalogs': 12,
@@ -331,6 +331,10 @@ test('catalog separates public lookup from protected shop management', () => {
   const verify = spec.paths['/commerce/discount-codes/verify'].post;
   assert.ok(!verify.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('common.missingBodyParams'));
   assert.notEqual(verify.requestBody.content['application/json'].example.shopCode, '');
+  assert.deepEqual(Object.keys(verify.requestBody.content), ['application/json']);
+  const verifyBody = spec.components.schemas[verify.requestBody.content['application/json'].schema.$ref.split('/').pop()];
+  assert.deepEqual(verifyBody.required, ['shopCode']);
+  assert.equal(verifyBody.additionalProperties, false);
   const product = spec.components.schemas.commerce_catalog_src_zodSchema_productSchemas_ts_updateProductBodySchema;
   assert.equal(product.anyOf.length, 5);
   assert.deepEqual(product.anyOf.at(-1), { required: ['customs'] });
@@ -681,10 +685,40 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.match(delivery.description, /no more than five minutes ahead/);
 });
 
+test('adoption documents upload using only the quote token and stay out of order reads', (testContext) => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const upload = spec.paths['/commerce/checkouts/quotes/{quoteId}/adoption-document'].put;
+  assert.deepEqual(upload.security, [{ checkoutToken: [] }]);
+  assert.deepEqual(upload['x-permission-keys'], []);
+  const media = upload.requestBody.content['multipart/form-data'];
+  assert.deepEqual(media.schema.required, ['file']);
+  assert.equal(media.schema.properties.file.format, 'binary');
+  assert.equal(media.schema.additionalProperties, false);
+  assert.equal(media.encoding.file.contentType, 'application/pdf');
+  const previousState = { ...state, credentials: { ...state.credentials } };
+  testContext.after(() => Object.assign(state, previousState));
+  state.active = { path: '/commerce/checkouts/quotes/{quoteId}/adoption-document', method: 'put', operation: upload };
+  state.spec = spec;
+  state.credentials.checkoutToken = 'test-checkout-token';
+  state.mime = 'multipart/form-data';
+  parameters = [{ dataset: { paramLocation: 'path', paramName: 'quoteId' }, value: 'quote_test', required: true }];
+  bodyFields = [{ dataset: { bodyField: 'file' }, type: 'file', files: [new File(['PDF bytes'], 'adoption.pdf')], required: true }];
+  const request = buildRequest(true);
+  assert.equal(request.body.get('file').type, 'application/pdf');
+  for (const language of ['curl', 'node', 'ruby', 'php']) {
+    state.language = language;
+    assert.match(snippet(request), /application\/pdf/);
+    assert.doesNotMatch(snippet(request), /test-checkout-token/);
+  }
+  for (const name of ['OwnedOrderView', 'PublicOrderView', 'SupplierOrderView']) {
+    assert.doesNotMatch(JSON.stringify(spec.components.schemas[name]), /adoptionDocument/);
+  }
+});
+
 test('order purchaser and per-unit printing names match the checkout contract', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const draft = spec.components.schemas.commerce_orders_src_zodSchema_checkoutContractSchema_ts_createCheckoutDraftRequestSchema;
-  for (const field of ['pet', 'purchasedBy', 'itemCustomizations']) {
+  for (const field of ['pet', 'purchasedBy', 'itemCustomizations', 'adoptionDocumentAssetId']) {
     assert.equal(draft.properties[field], undefined);
   }
   assert.equal(draft.additionalProperties, false);

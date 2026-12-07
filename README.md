@@ -2,7 +2,7 @@
 
 Run `python -m http.server 8000` in this directory and open `http://localhost:8000`, or use the [published GitHub Pages site](https://leungyulap19.github.io/AWS_DDD_API_docs/). Read the [request-header guide](headers.html) for credential, context, and signature headers. Open [openapi.yaml](openapi.yaml) to save the contract for LLM tools and code generators. Choose an endpoint, fill its request fields on the left, and use **Send request** on the right. The preview follows those inputs and offers HTTP, Shell, Node, Ruby, and PHP examples. Success and error response structures are listed below the form. The specification uses OpenAPI 3.1 and YAML 1.2.
 
-The reference describes 267 implemented operations across 189 paths. Manual-payment and staff-assisted order additions are preview-deployed at API commit `e911302`; five live read/denial/validation smoke checks pass, while full live settlement, provisioning and receipt delivery remain unverified. Organization drafts, supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
+The reference describes 268 implemented operations across 190 paths. Manual-payment and staff-assisted order additions are preview-deployed at API commit `e911302`; five live read/denial/validation smoke checks pass, while full live settlement, provisioning and receipt delivery remain unverified. Organization drafts, supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
 Every JSON request body includes examples checked against current Lambda input validators. Replace sample IDs, tokens, codes and catalog selections with values from your environment before sending requests. Run `node --test site.test.cjs` to check the reference UI's request rendering.
 
@@ -94,19 +94,17 @@ For frontend error handling, each operation lists the HTTP statuses its handlers
 
 The published contract is [openapi.yaml](openapi.yaml). Local generation and audit scripts are excluded from Git.
 
-## Discount-code verification uploads
+## Shop codes and optional adoption documents
 
-`POST /commerce/discount-codes/verify` accepts a shop code as `application/json` or a PDF as
-`multipart/form-data` in the `file` field. Use `application/pdf`; `application/x-pdf` and a
-filename ending in `.pdf` are also accepted. JPEG, PNG and WebP uploads are not supported.
-The decoded request body is limited to **5 MiB (5,242,880 bytes)**, including multipart
-boundaries, headers and other fields. Leave room for that overhead when choosing a PDF.
-Oversized requests return `413 common.requestBodyTooLarge`; unsupported files without a
-shop code return `400 catalog.errors.invalidVerificationFileType`.
+`POST /commerce/discount-codes/verify` accepts only JSON, for example `{"shopCode":"EXAMPLE_SHOP"}`.
+PDF and multipart uploads return `400 common.invalidBodyParams`. The verification call is optional:
+quote pricing validates `items[].shopCode` directly and allows it only on PTag Air.
 
-A non-empty `shopCode` takes precedence over uploaded files. PDFs are read in memory and
-discarded, with no asset ID or order attachment. Pass the returned `matchedShopCode` as
-`items[].shopCode` when requesting a checkout quote.
+To attach an adoption document, call `PUT /commerce/checkouts/quotes/{quoteId}/adoption-document`
+with the quote's `X-Checkout-Token` before creating the draft. Send one `file` part of type
+`application/pdf` (up to 4 MiB). An identical retry returns `200`; another file cannot replace it.
+Draft creation copies the attachment into the order. It never affects discounts, payment or fulfillment.
+The PDF, asset ID, and download URL are not returned by order details. Preview deployment is pending.
 
 ## Organization pet management list
 

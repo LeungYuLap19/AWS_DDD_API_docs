@@ -216,8 +216,11 @@
         const value = file || input.value.trim();
         if (strict && input.required && !value) throw new Error(`Enter ${input.dataset.bodyField}.`);
         if (!value) continue;
-        form.append(input.dataset.bodyField, value);
-        entries.push({ name: input.dataset.bodyField, value: file ? file.name : value, file: !!file });
+        const contentType = file ? request.encoding?.[input.dataset.bodyField]?.contentType : undefined;
+        const fileType = contentType && !contentType.includes(',') ? contentType : undefined;
+        if (file && fileType) form.append(input.dataset.bodyField, file.slice(0, file.size, fileType), file.name);
+        else form.append(input.dataset.bodyField, value);
+        entries.push({ name: input.dataset.bodyField, value: file ? file.name : value, file: !!file, fileType });
       }
       if (strict && item.operation.requestBody?.required && !entries.length) throw new Error('Enter a request body.');
       if (entries.length) {
@@ -236,7 +239,7 @@
     const bodyText = typeof request.body === 'string' ? request.body : '';
     if (state.language === 'curl') {
       const parts = [`curl --request ${method} ${shellQuote(url)}`, ...Object.entries(headers).map(([name, value]) => `--header ${shellQuote(`${name}: ${value}`)}`)];
-      if (mime === 'multipart/form-data') parts.push(...entries.map(({ name, value, file }) => `--form ${shellQuote(`${name}=${file ? '@' : ''}${value}`)}`));
+      if (mime === 'multipart/form-data') parts.push(...entries.map(({ name, value, file, fileType }) => `--form ${shellQuote(`${name}=${file ? '@' : ''}${value}${fileType ? `;type=${fileType}` : ''}`)}`));
       else if (bodyText) parts.push(`--data-raw ${shellQuote(bodyText)}`);
       return parts.join(' \\\n  ');
     }
@@ -244,7 +247,7 @@
       const lines = [];
       if (mime === 'multipart/form-data') {
         lines.push("import { readFile } from 'node:fs/promises';", 'const form = new FormData();');
-        for (const { name, value, file } of entries) lines.push(file ? `form.append(${JSON.stringify(name)}, new Blob([await readFile(${JSON.stringify(value)})]), ${JSON.stringify(value)});` : `form.append(${JSON.stringify(name)}, ${JSON.stringify(value)});`);
+        for (const { name, value, file, fileType } of entries) lines.push(file ? `form.append(${JSON.stringify(name)}, new Blob([await readFile(${JSON.stringify(value)})]${fileType ? `, { type: ${JSON.stringify(fileType)} }` : ''}), ${JSON.stringify(value)});` : `form.append(${JSON.stringify(name)}, ${JSON.stringify(value)});`);
       }
       lines.push(`const response = await fetch(${JSON.stringify(url)}, {`, `  method: ${JSON.stringify(method)},`);
       if (Object.keys(headers).length) lines.push(`  headers: ${JSON.stringify(headers, null, 2).replace(/\n/g, '\n  ')},`);
@@ -259,7 +262,7 @@
     if (state.language === 'ruby') {
       const lines = ["require 'net/http'", "require 'uri'", `uri = URI(${JSON.stringify(url)})`, `request = Net::HTTP::${label(method.toLowerCase())}.new(uri)`];
       for (const [name, value] of Object.entries(headers)) lines.push(`request[${JSON.stringify(name)}] = ${JSON.stringify(value)}`);
-      if (mime === 'multipart/form-data') lines.push(`request.set_form([${entries.map(({ name, value, file }) => `[${JSON.stringify(name)}, ${file ? `File.open(${JSON.stringify(value)})` : JSON.stringify(value)}]`).join(', ')}], 'multipart/form-data')`);
+      if (mime === 'multipart/form-data') lines.push(`request.set_form([${entries.map(({ name, value, file, fileType }) => `[${JSON.stringify(name)}, ${file ? `File.open(${JSON.stringify(value)}, 'rb')${fileType ? `, { content_type: ${JSON.stringify(fileType)} }` : ''}` : JSON.stringify(value)}]`).join(', ')}], 'multipart/form-data')`);
       else if (bodyText) lines.push(`request.body = ${JSON.stringify(bodyText)}`);
       lines.push('response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: uri.scheme == "https") { |http| http.request(request) }', 'puts response.code, response.body');
       return lines.join('\n');
@@ -267,7 +270,7 @@
     if (state.language === 'php') {
       const lines = ['<?php', `$ch = curl_init(${phpQuote(url)});`, `curl_setopt($ch, CURLOPT_CUSTOMREQUEST, ${phpQuote(method)});`];
       if (Object.keys(headers).length) lines.push(`curl_setopt($ch, CURLOPT_HTTPHEADER, [${Object.entries(headers).map(([name, value]) => phpQuote(`${name}: ${value}`)).join(', ')}]);`);
-      if (mime === 'multipart/form-data') lines.push(`curl_setopt($ch, CURLOPT_POSTFIELDS, [${entries.map(({ name, value, file }) => `${phpQuote(name)} => ${file ? `new CURLFile(${phpQuote(value)})` : phpQuote(value)}`).join(', ')}]);`);
+      if (mime === 'multipart/form-data') lines.push(`curl_setopt($ch, CURLOPT_POSTFIELDS, [${entries.map(({ name, value, file, fileType }) => `${phpQuote(name)} => ${file ? `new CURLFile(${phpQuote(value)}${fileType ? `, ${phpQuote(fileType)}` : ''})` : phpQuote(value)}`).join(', ')}]);`);
       else if (bodyText) lines.push(`curl_setopt($ch, CURLOPT_POSTFIELDS, ${phpQuote(bodyText)});`);
       lines.push('$response = curl_exec($ch);', 'echo curl_getinfo($ch, CURLINFO_RESPONSE_CODE), PHP_EOL, $response;', 'curl_close($ch);');
       return lines.join('\n');

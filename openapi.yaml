@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-04.3
+  version: 2026-12-07.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -6519,7 +6519,7 @@ paths:
       operationId: R182
       description: >-
         Creates a guest order using the matching x-checkout-token issued by the quote endpoint and
-        copies its printing photos. Checkout access lasts 30 minutes. Replays return the existing
+        copies its printing photos and any optional adoption document. Checkout access lasts 30 minutes. Replays return the existing
         order without changing billing or shipping. For HK pickup, send only recipient contact,
         country and pickup.netCode; the server saves the point's address. No waybill is created. See
         request fields for billing and pickup rules. paymentMode selects gateway (default) or manual;
@@ -7405,6 +7405,167 @@ paths:
                     type: string
                 additionalProperties: true
       x-permission-keys: []
+  /commerce/checkouts/quotes/{quoteId}/adoption-document:
+    put:
+      tags:
+        - commerce-orders
+      summary: Attach optional adoption document to checkout quote
+      operationId: UploadAdoptionDocument
+      description: >-
+        Upload one private PDF before creating the draft. Requires the exact checkout token on an
+        unexpired, unconsumed quote. An identical retry returns 200; different bytes cannot replace it.
+        Draft creation copies the attachment, but its presence never affects pricing, payment or
+        fulfillment. No query parameters, other form fields or download URLs.
+      x-source-router: functions/commerce-orders/src/router.ts
+      x-permission-keys: []
+      security:
+        - checkoutToken: []
+      parameters:
+        - name: quoteId
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[A-Za-z0-9_-]+$
+      requestBody:
+        required: true
+        description: Maximum 4,194,304 PDF bytes and 4,259,840 decoded request bytes, including multipart overhead.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              additionalProperties: false
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: One application/pdf file. The API checks the PDF header and end marker, not adoption content.
+            encoding:
+              file:
+                contentType: application/pdf
+      responses:
+        '200':
+          description: The same PDF is already attached to this active quote.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdoptionDocumentUploadEnvelope'
+        '201':
+          description: The PDF is attached to the quote.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdoptionDocumentUploadEnvelope'
+        '400':
+          description: Invalid path, query or multipart request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success: { const: false }
+                  errorKey: { type: string, enum: [common.invalidPathParam, common.invalidQueryParams, common.invalidBodyParams] }
+                  error: { type: string }
+                  requestId: { type: string }
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: The quote ID is missing or invalid.
+                  value: { success: false, errorKey: common.invalidPathParam, error: Invalid path parameter }
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
+                  value: { success: false, errorKey: common.invalidQueryParams, error: Invalid query parameters }
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: The request must contain exactly one supported PDF in the file field.
+                  value: { success: false, errorKey: common.invalidBodyParams, error: Invalid request body parameters }
+        '403':
+          description: Checkout access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success: { const: false }
+                  errorKey: { type: string, enum: [orders.errors.checkoutAccessDenied] }
+                  error: { type: string }
+                  requestId: { type: string }
+              examples:
+                orders_errors_checkoutAccessDenied:
+                  summary: orders.errors.checkoutAccessDenied
+                  description: The checkout token is missing, invalid or does not match the quote.
+                  value: { success: false, errorKey: orders.errors.checkoutAccessDenied, error: This checkout link is invalid or no longer available. }
+        '409':
+          description: The quote cannot accept this upload.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success: { const: false }
+                  errorKey: { type: string, enum: [orders.errors.quoteConsumed, orders.errors.quoteExpired, common.conflict] }
+                  error: { type: string }
+                  requestId: { type: string }
+              examples:
+                orders_errors_quoteConsumed:
+                  summary: orders.errors.quoteConsumed
+                  description: A draft already consumed the quote.
+                  value: { success: false, errorKey: orders.errors.quoteConsumed, error: The checkout quote has already been used. }
+                orders_errors_quoteExpired:
+                  summary: orders.errors.quoteExpired
+                  description: The quote expired before the attachment could be saved.
+                  value: { success: false, errorKey: orders.errors.quoteExpired, error: The checkout quote has expired. }
+                common_conflict:
+                  summary: common.conflict
+                  description: A different PDF is already attached or the quote changed repeatedly during the upload.
+                  value: { success: false, errorKey: common.conflict, error: Conflict }
+        '413':
+          description: File or decoded request exceeds its size limit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success: { const: false }
+                  errorKey: { type: string, enum: [common.requestBodyTooLarge] }
+                  error: { type: string }
+                  requestId: { type: string }
+              examples:
+                common_requestBodyTooLarge:
+                  summary: common.requestBodyTooLarge
+                  description: The file or complete request is too large.
+                  value: { success: false, errorKey: common.requestBodyTooLarge, error: Request body is too large }
+        '429':
+          description: Upload rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success: { const: false }
+                  errorKey: { type: string, enum: [common.rateLimited] }
+                  error: { type: string }
+                  requestId: { type: string }
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Retry later.
+                  value: { success: false, errorKey: common.rateLimited, error: Too many requests. Please try again later. }
+        '500':
+          $ref: '#/components/responses/InternalError'
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
   /commerce/checkouts/{checkoutId}:
     get:
       tags:
@@ -7415,7 +7576,8 @@ paths:
         Returns full order details using the matching, unexpired checkout token. Units include issued PTags, QR
         links and current printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
         access; reread to renew them. shipping is the saved draft destination; shipment is the booking result,
-        including the frozen delivery destination and carrier-returned netCode when available. No query parameters are accepted.
+        including the frozen delivery destination and carrier-returned netCode when available. Private adoption
+        documents are not returned. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -8896,7 +9058,7 @@ paths:
       summary: '[PUBLIC] Verify Shop Code'
       operationId: R179
       x-public: true
-      description: "Checks a shop code or scans uploaded PDF bytes for known codes, longest first and ignoring case. This is not document-content or human verification. A supplied code takes precedence. Unknown codes return 200 with isValid=false; PDF bytes are not stored."
+      description: "Checks a JSON shopCode ignoring case. Unknown codes return 200 with isValid=false. PDF and multipart uploads are not accepted."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -8925,11 +9087,9 @@ paths:
                         - type: boolean
                           const: true
                       source:
-                        type: string
+                        const: shopCode
                       shopCode:
-                        type:
-                        - string
-                        - 'null'
+                        type: string
                       matchedShopCode:
                         type:
                         - string
@@ -8947,8 +9107,7 @@ paths:
                     - price
                 additionalProperties: true
         '400':
-          description: Invalid request.
-            common.invalidBodyParams, common.invalidQueryParams, common.missingBodyParams.'
+          description: Invalid JSON body or unexpected query parameters.
           content:
             application/json:
               schema:
@@ -8963,8 +9122,6 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - catalog.errors.invalidVerificationFileType
-                    - catalog.errors.shopCodeOrPdfRequired
                     - common.invalidBodyParams
                     - common.invalidQueryParams
                     description: Stable key for frontend handling; error text is localized.
@@ -8978,20 +9135,6 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                catalog_errors_invalidVerificationFileType:
-                  summary: catalog.errors.invalidVerificationFileType
-                  description: "Without a shopCode, no upload has a PDF MIME type or .pdf filename."
-                  value:
-                    success: false
-                    errorKey: catalog.errors.invalidVerificationFileType
-                    error: Invalid verification file type. Please upload a PDF.
-                catalog_errors_shopCodeOrPdfRequired:
-                  summary: catalog.errors.shopCodeOrPdfRequired
-                  description: "Supply a nonempty shopCode or upload a PDF file."
-                  value:
-                    success: false
-                    errorKey: catalog.errors.shopCodeOrPdfRequired
-                    error: Either shopCode or a PDF file is required.
                 common_invalidBodyParams:
                   summary: common.invalidBodyParams
                   description: "The body, field format, or cross-field constraint is invalid."
@@ -9036,7 +9179,7 @@ paths:
               examples:
                 common_requestBodyTooLarge:
                   summary: common.requestBodyTooLarge
-                  description: "The decoded request exceeds 5,242,880 bytes, including multipart overhead."
+                  description: "The decoded JSON request exceeds 5,242,880 bytes."
                   value:
                     success: false
                     errorKey: common.requestBodyTooLarge
@@ -9082,37 +9225,13 @@ paths:
           $ref: '#/components/responses/ServerError'
       requestBody:
         required: true
-        description: Send application/json for a shop code or multipart/form-data for a PDF. The decoded request body
-          must not exceed 5 MiB (5,242,880 bytes), including multipart overhead. Oversized requests return HTTP 413
-          common.requestBodyTooLarge. When shopCode is non-empty, it takes precedence and uploaded files are ignored.
+        description: Send one nonempty shopCode as application/json. The decoded request must not exceed 5 MiB.
         content:
           application/json:
             example:
               shopCode: EXAMPLE_SHOP
             schema:
               $ref: '#/components/schemas/commerce_catalog_src_zodSchema_verifyShopCodeBodySchema_ts_verifyShopCodeBodySchema'
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                shopCode:
-                  type: string
-                  description: Use a code or a PDF file.
-                file:
-                  type: string
-                  format: binary
-                  description: PDF only; use application/pdf (application/x-pdf is also accepted). A .pdf filename is
-                    also accepted. JPEG, PNG and WebP images are not supported. The complete multipart request, not
-                    just this file, must fit within 5,242,880 bytes. Without shopCode, an unsupported upload returns
-                    HTTP 400 catalog.errors.invalidVerificationFileType. The PDF is not stored or linked to an order.
-              anyOf:
-              - required:
-                - shopCode
-              - required:
-                - file
-            encoding:
-              file:
-                contentType: application/pdf, application/x-pdf
       x-request-schema-source: functions/commerce-catalog/src/zodSchema/verifyShopCodeBodySchema.ts#verifyShopCodeBodySchema
       x-permission-keys: []
   /commerce/orders:
@@ -9668,7 +9787,7 @@ paths:
       operationId: Createunpaidcustomerorder
       description: >-
         Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
-        customer, not the staff operator. Reuses quote consumption, pricing, photos and delivery
+        customer, not the staff operator. Reuses quote consumption, pricing, photos, any optional adoption document and delivery
         resolution. Shared audit records the staff actor. Only unpaid orders replay; purchaser and
         creation input must match. No paid receipt is sent.
       security:
@@ -9680,7 +9799,7 @@ paths:
         - commerce.order.create_any
       x-permission-rule: >-
         Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
-        customer, not the staff operator. Reuses quote consumption, pricing, photos and delivery
+        customer, not the staff operator. Reuses quote consumption, pricing, photos, any optional adoption document and delivery
         resolution. Shared audit records the staff actor. Only unpaid orders replay; purchaser and
         creation input must match. No paid receipt is sent.
       parameters:
@@ -10086,7 +10205,7 @@ paths:
       description: >-
         Returns public order status, items, pricing and timestamps by reference. Payment contains status only;
         shipment contains provider, status and dates only. Excludes customer, address, internal order ID, payment
-        reference, tracking number and printing photos. No query parameters are accepted.
+        reference, tracking number, printing photos and private adoption documents. No query parameters are accepted.
       security: []
       x-source-router: functions/commerce-orders/src/router.ts
       responses:
@@ -10248,7 +10367,8 @@ paths:
       description: >-
         Returns purchaser/internal order details, or manufacturing-only details for the assigned supplier in an
         eligible production stage. Printing image URLs expire within 300 seconds; reread to renew. shipping is
-        the saved draft destination; shipment.delivery is the booked destination. No query parameters.
+        the saved draft destination; shipment.delivery is the booked destination. Private adoption documents are
+        not returned. No query parameters.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -75029,7 +75149,7 @@ paths:
       operationId: R181
       description: >-
         Creates or resumes an active user's order using the matching quote token and copies its
-        printing photos. Can claim a guest draft, but cannot transfer an owned draft. Checkout access
+        printing photos and any optional adoption document. Can claim a guest draft, but cannot transfer an owned draft. Checkout access
         lasts 30 minutes; replays require unexpired access and preserve billing and shipping. HK
         pickup resolves the point before saving; no waybill is created. See request fields for billing
         and pickup rules. paymentMode selects gateway (default) or manual; manual orders stay unpaid
@@ -75502,7 +75622,7 @@ paths:
       operationId: createOrganizationCheckoutDraft
       description: >-
         Creates or resumes a draft for the selected active organization using the matching quote
-        token. Stores the organization and purchasing staff in purchasedBy. Another authorized member
+        token and copies any optional adoption document. Stores the organization and purchasing staff in purchasedBy. Another authorized member
         can retry without replacing the original staff actor. Guest claims require the checkout token;
         owned orders cannot transfer. Checkout access lasts 30 minutes. HK pickup resolves before
         saving. No payment or waybill is created. paymentMode selects gateway (default) or manual;
@@ -93377,13 +93497,27 @@ components:
       required:
       - items
       additionalProperties: false
+    AdoptionDocumentUploadEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        message: { type: string }
+        requestId: { type: string }
+        data:
+          type: object
+          required: [quoteId]
+          additionalProperties: false
+          properties:
+            quoteId: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' }
     commerce_catalog_src_zodSchema_verifyShopCodeBodySchema_ts_verifyShopCodeBodySchema:
       type: object
       properties:
         shopCode:
-          default: ''
           type: string
+          minLength: 1
           maxLength: 64
+      required: [shopCode]
       additionalProperties: false
     commerce_orders_src_zodSchema_orderCommandContractSchema_ts_cancelOrderRequestSchema:
       type: object
