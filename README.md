@@ -104,7 +104,12 @@ To attach an adoption document, call `PUT /commerce/checkouts/quotes/{quoteId}/a
 with the quote's `X-Checkout-Token` before creating the draft. Send one `file` part of type
 `application/pdf` (up to 4 MiB). An identical retry returns `200`; another file cannot replace it.
 Draft creation copies the private attachment reference into the order. It never affects discounts,
-payment or fulfillment. Order details do not return the PDF, asset ID, or download URL.
+payment or fulfillment. The purchaser or internal staff with `commerce.order.read_any` can read
+`GET /commerce/orders/{orderId}` to get `data.adoptionDocument.url` and `expiresAt` when a PDF is available.
+`GET /commerce/checkouts/{checkoutId}` also returns the link with a matching, unexpired checkout token.
+GET the signed URL directly to download `adoption.pdf`; do not send API credentials to it. Reread the
+detail to renew the URL after expiry (at most five minutes, capped by checkout access for checkout reads).
+Public, supplier and list views omit the link. No response exposes the document asset ID.
 
 ## Organization pet management list
 

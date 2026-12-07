@@ -685,7 +685,7 @@ test('logistics distinguishes lookup errors from shipment failures and preserves
   assert.match(delivery.description, /no more than five minutes ahead/);
 });
 
-test('adoption documents upload using only the quote token and stay out of order reads', (testContext) => {
+test('adoption documents upload using only the quote token', (testContext) => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const upload = spec.paths['/commerce/checkouts/quotes/{quoteId}/adoption-document'].put;
   assert.deepEqual(upload.security, [{ checkoutToken: [] }]);
@@ -710,7 +710,24 @@ test('adoption documents upload using only the quote token and stay out of order
     assert.match(snippet(request), /application\/pdf/);
     assert.doesNotMatch(snippet(request), /test-checkout-token/);
   }
-  for (const name of ['OwnedOrderView', 'PublicOrderView', 'SupplierOrderView']) {
+});
+
+test('only authorized order and checkout detail schemas describe the private PDF download', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const checkout = spec.paths['/commerce/checkouts/{checkoutId}'].get;
+  const detail = spec.paths['/commerce/orders/{orderId}'].get;
+  const responseData = (operation) => operation.responses['200'].content['application/json'].schema.properties.data;
+  const ownerView = { $ref: '#/components/schemas/OwnedOrderView' };
+  assert.deepEqual(checkout.security, [{ checkoutToken: [] }]);
+  assert.deepEqual(detail.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
+  assert.deepEqual(responseData(checkout), ownerView);
+  assert.deepEqual(responseData(detail).oneOf, [ownerView, { $ref: '#/components/schemas/SupplierOrderView' }]);
+  const owned = spec.components.schemas.OwnedOrderView;
+  const download = owned.properties.adoptionDocument;
+  assert.ok(!owned.required.includes('adoptionDocument'));
+  assert.deepEqual(download.required, ['url', 'expiresAt']);
+  assert.deepEqual(download.properties, { url: { type: 'string', format: 'uri' }, expiresAt: { type: 'string', format: 'date-time' } });
+  for (const name of ['PublicOrderView', 'SupplierOrderView']) {
     assert.doesNotMatch(JSON.stringify(spec.components.schemas[name]), /adoptionDocument/);
   }
 });

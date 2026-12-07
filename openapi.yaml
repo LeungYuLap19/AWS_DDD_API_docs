@@ -7574,10 +7574,10 @@ paths:
       operationId: R184
       description: >-
         Returns full order details using the matching, unexpired checkout token. Units include issued PTags, QR
-        links and current printing photos. Signed image URLs last at most 300 seconds and never beyond checkout
-        access; reread to renew them. shipping is the saved draft destination; shipment is the booking result,
-        including the frozen delivery destination and carrier-returned netCode when available. Private adoption
-        documents are not returned. No query parameters are accepted.
+        links and current printing photos. When an attached private adoption PDF is available, download it with
+        GET on data.adoptionDocument.url. Signed URLs last at most 300 seconds and never beyond checkout access;
+        reread to renew them. shipping is the saved draft destination; shipment is the booking result, including
+        the frozen delivery destination and carrier-returned netCode when available. No query parameters are accepted.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -10366,9 +10366,10 @@ paths:
       operationId: R188
       description: >-
         Returns purchaser/internal order details, or manufacturing-only details for the assigned supplier in an
-        eligible production stage. Printing image URLs expire within 300 seconds; reread to renew. shipping is
-        the saved draft destination; shipment.delivery is the booked destination. Private adoption documents are
-        not returned. No query parameters.
+        eligible production stage. Purchasers with commerce.order.read and internal users with commerce.order.read_any
+        can download an attached private adoption PDF with GET on data.adoptionDocument.url. The supplier view omits
+        this field. Signed URLs expire within 300 seconds; reread to renew. shipping is the saved draft destination;
+        shipment.delivery is the booked destination. No query parameters.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -99889,6 +99890,21 @@ components:
     OwnedOrderView:
       type: object
       properties:
+        adoptionDocument:
+          type: object
+          description: >-
+            Optional download for an available, verified PDF in private storage. GET the signed URL directly,
+            without API credentials, to download adoption.pdf. Treat the URL as private until it expires.
+          required:
+          - url
+          - expiresAt
+          properties:
+            url:
+              type: string
+              format: uri
+            expiresAt:
+              type: string
+              format: date-time
         access:
           type: string
           enum:
