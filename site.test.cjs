@@ -251,10 +251,26 @@ test('policy lookup documents conditional keys and complete list query schemas',
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const lookup = spec.paths['/permissions'].get;
   assert.deepEqual(lookup['x-permission-keys'], [
-    'iam.permission.list_all', 'iam.organization_membership.read_any', 'iam.internal_membership.read_any',
-    'iam.role_default.read', 'iam.organization_permission.read_any', 'iam.organization_default.read',
+    'iam.permission.list_all', 'iam.permission.list',
+    'iam.organization_membership.read_any', 'iam.organization_membership.read',
+    'iam.internal_membership.read_any',
+    'iam.role_default.read_any', 'iam.role_default.read',
+    'iam.organization_permission.read_any', 'iam.organization_permission.read',
+    'iam.organization_default.read',
   ]);
   assert.match(lookup['x-permission-rule'], /conditional additional checks/);
+  assert.deepEqual(spec.paths['/permissions/role-defaults'].get['x-permission-keys'], [
+    'iam.role_default.list_all', 'iam.role_default.list',
+  ]);
+  assert.deepEqual(spec.paths['/permissions/role-defaults/{policyId}'].get['x-permission-keys'], [
+    'iam.role_default.read_any', 'iam.role_default.read',
+  ]);
+  for (const path of ['/organizations/memberships/{membershipId}', '/internal/memberships/{membershipId}']) {
+    const member = spec.paths[path].get.responses['200'].content['application/json'].schema.properties.data.properties.membership;
+    assert.ok(member.required.includes('rolePolicy'), path);
+    assert.deepEqual(member.properties.rolePolicy.type, ['object', 'null']);
+    assert.deepEqual(member.properties.rolePolicy.required, ['policyId', 'protectionClass', 'assignmentMode', 'status']);
+  }
   for (const [name, schema] of Object.entries(spec.components.schemas)) {
     if (!name.startsWith('iam_policy_') || !name.includes('_list')) continue;
     assert.equal(schema.required, undefined, name);

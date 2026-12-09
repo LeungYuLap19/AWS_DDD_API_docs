@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-07.2
+  version: 2026-12-09.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -19249,7 +19249,7 @@ paths:
       summary: Read Internal Membership
       operationId: R041
       x-permission-rule: "Required: iam.internal_membership.read_any. The caller must select an authorized internal context."
-      description: "Returns an internal membership and current permissionResolution, including baseline, granted, usable and blocked keys. Unusable memberships remain inspectable; effective permissions are empty when their context is unavailable."
+      description: "Returns an internal membership with sibling rolePolicy metadata and current permissionResolution, including baseline, granted, usable and blocked keys. Unusable memberships remain inspectable; effective permissions are empty when their context is unavailable."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -19399,6 +19399,40 @@ paths:
                             type: string
                           userId:
                             type: string
+                          rolePolicy:
+                            type:
+                            - object
+                            - 'null'
+                            description: Resolved role policy metadata for the assigned role reference, or null when missing.
+                            properties:
+                              policyId:
+                                type: string
+                                description: MongoDB ObjectId.
+                              protectionClass:
+                                type: string
+                                enum:
+                                - standard
+                                - organization_administrator
+                                - internal_administrator
+                              assignmentMode:
+                                type: string
+                                enum:
+                                - account_class_default
+                                - organization_admin
+                                - internal_policy
+                                - internal_admin_only
+                              status:
+                                type: string
+                                enum:
+                                - draft
+                                - active
+                                - deprecated
+                                - disabled
+                            required:
+                            - policyId
+                            - protectionClass
+                            - assignmentMode
+                            - status
                           permissionResolution:
                             type: object
                             description: Current standing-permission calculation shared with authorization. Not a past-time
@@ -19493,6 +19527,7 @@ paths:
                         - updatedAt
                         - membershipId
                         - userId
+                        - rolePolicy
                         - permissionResolution
                     additionalProperties: true
                     required:
@@ -25231,7 +25266,7 @@ paths:
       summary: Read Organization Membership
       operationId: R035
       x-permission-rule: "Any of: iam.organization_membership.read_any for cross-organization access, or iam.organization_membership.read for the acting organization. IAM selects the first held key; reach still checks the target."
-      description: "Returns an organization membership and current permissionResolution, bounded by the organization ceiling. Unusable memberships remain inspectable; effective permissions are empty when their context is unavailable."
+      description: "Returns an organization membership with sibling rolePolicy metadata and current permissionResolution, bounded by the organization ceiling. Unusable memberships remain inspectable; effective permissions are empty when their context is unavailable."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -25381,6 +25416,40 @@ paths:
                             type: string
                           userId:
                             type: string
+                          rolePolicy:
+                            type:
+                            - object
+                            - 'null'
+                            description: Resolved role policy metadata for the assigned role reference, or null when missing.
+                            properties:
+                              policyId:
+                                type: string
+                                description: MongoDB ObjectId.
+                              protectionClass:
+                                type: string
+                                enum:
+                                - standard
+                                - organization_administrator
+                                - internal_administrator
+                              assignmentMode:
+                                type: string
+                                enum:
+                                - account_class_default
+                                - organization_admin
+                                - internal_policy
+                                - internal_admin_only
+                              status:
+                                type: string
+                                enum:
+                                - draft
+                                - active
+                                - deprecated
+                                - disabled
+                            required:
+                            - policyId
+                            - protectionClass
+                            - assignmentMode
+                            - status
                           permissionResolution:
                             type: object
                             description: Current standing-permission calculation shared with authorization. Not a past-time
@@ -25475,6 +25544,7 @@ paths:
                         - updatedAt
                         - membershipId
                         - userId
+                        - rolePolicy
                         - permissionResolution
                     additionalProperties: true
                     required:
@@ -40379,7 +40449,7 @@ paths:
       - iam-policy
       summary: List Permissions
       operationId: R046
-      description: "Lists permission definitions. With purpose, supply assignmentTarget and its target references for grant/revoke eligibility. eligibleOnly=true filters before pagination. Eligibility does not authorize writes."
+      description: "Lists permission definitions. Internal iam.permission.list_all supports global catalog browsing and contextual lookups; organization iam.permission.list allows contextual organization_membership_override lookups bounded to the acting organization's effective ceiling. eligibleOnly=true filters before pagination. Eligibility does not authorize writes."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -40903,13 +40973,17 @@ paths:
                     success: false
                     errorKey: iam.policy.invalid
                     error: Policy violates the permission contract
-      x-permission-rule: "Always requires iam.permission.list_all. With purpose: membershipId additionally requires the matching organization/internal membership read_any key; a supplied or derived role requires iam.role_default.read; organizationId requires iam.organization_permission.read_any; organizationDefaultPolicyId without organizationId requires iam.organization_default.read. These are conditional additional checks, not alternative grants."
+      x-permission-rule: "Any of: iam.permission.list_all for global catalog and internal contextual lookup, or iam.permission.list for organization-scoped contextual organization_membership_override lookup bounded to the acting organization's effective ceiling. With purpose: membershipId additionally requires iam.organization_membership.read_any/read (own organization when scoped) or iam.internal_membership.read_any; a supplied or derived role requires iam.role_default.read_any/read (own organization type and non-draft when scoped); organizationId requires iam.organization_permission.read_any/read (own organization when scoped); organizationDefaultPolicyId without organizationId requires iam.organization_default.read. These are conditional additional checks, not alternative grants."
       x-permission-keys:
       - iam.permission.list_all
+      - iam.permission.list
       - iam.organization_membership.read_any
+      - iam.organization_membership.read
       - iam.internal_membership.read_any
+      - iam.role_default.read_any
       - iam.role_default.read
       - iam.organization_permission.read_any
+      - iam.organization_permission.read
       - iam.organization_default.read
       parameters:
       - $ref: '#/components/parameters/ActingContext'
@@ -43078,7 +43152,7 @@ paths:
       - iam-policy
       summary: List Role Defaults
       operationId: R051
-      description: "Lists role defaults by name/code search, scope, organization type, and status. organizationType requires organization scope or omitted scope. Omitted status includes every state."
+      description: "Lists role defaults by name/code search, scope, organization type, and status. Internal iam.role_default.list_all searches every scope and state; organization iam.role_default.list returns active organization_admin standard roles matching the acting organization's type."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -43413,9 +43487,10 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
-      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
+      x-permission-rule: "Any of: iam.role_default.list_all for global catalog listing, or iam.role_default.list for organization-scoped listing of active organization_admin standard roles matching the acting organization's type (requires managing authority via actorCanManageRole; rejects cross-scope, cross-type, or non-active filters)."
       x-permission-keys:
       - iam.role_default.list_all
+      - iam.role_default.list
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -43918,7 +43993,7 @@ paths:
       - iam-policy
       summary: Read Role Default
       operationId: R053
-      description: "Returns a role default, revision, permission keys, and explicit organization-type eligibility."
+      description: "Returns a role default, revision, permission keys, and explicit organization-type eligibility. Organization iam.role_default.read is limited to non-draft organization roles eligible for the acting organization's type."
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -44269,8 +44344,9 @@ paths:
           $ref: '#/components/responses/ClientError'
         5XX:
           $ref: '#/components/responses/ServerError'
-      x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
+      x-permission-rule: "Any of: iam.role_default.read_any for any scope and status, or iam.role_default.read for non-draft organization roles matching the acting organization's type. IAM selects the first held key; reach still checks the target."
       x-permission-keys:
+      - iam.role_default.read_any
       - iam.role_default.read
       parameters:
       - $ref: '#/components/parameters/ActingContext'

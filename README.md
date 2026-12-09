@@ -6,6 +6,8 @@ The reference describes 268 implemented operations across 190 paths. Manual-paym
 
 Every JSON request body includes examples checked against current Lambda input validators. Replace sample IDs, tokens, codes and catalog selections with values from your environment before sending requests. Run `node --test site.test.cjs` to check the reference UI's request rendering.
 
+OpenAPI `2026-12-09.1` adds organization-scoped IAM lookup authorization on the existing resource routes (`GET /permissions` with `iam.permission.list` for own-organization `organization_membership_override` lookups bounded to the organization's effective ceiling; `GET /permissions/role-defaults` with `iam.role_default.list` for active `organization_admin` standard roles matching the acting organization's type; `GET /permissions/role-defaults/{policyId}` pairing internal `iam.role_default.read_any` with organization-scoped `iam.role_default.read` for non-draft same-type roles) and adds sibling read-time `rolePolicy` metadata (`policyId`, `protectionClass`, `assignmentMode`, `status`, or `null`) on both organization and internal membership detail reads.
+
 OpenAPI `2026-12-04.3` documents PTag first linkage without purchase proof, scoped access through the linked pet's current owner, and at most three corrections within 15 minutes. Existing links without recorded first-link metadata stay locked. Shop codes apply only to PTag Air quote lines, regardless of payment mode. Organization purchasers may request refunds for their own orders; refund approval stays internal.
 
 `GET /subscriptions/payments/{purchaseId}` reads a purchase listed by the subscription-payment directory.
