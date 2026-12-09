@@ -1038,11 +1038,32 @@ test('production status and printing edits expose exact payloads, keys and scope
     '#/components/schemas/SupplierOrderSummary');
   const view = spec.components.schemas.SupplierOrderView;
   assert.equal(view.additionalProperties, false);
-  for (const field of ['customer', 'payment', 'pricing', 'shipping', 'refund', 'purchasedBy']) assert(!view.properties[field]);
+  for (const field of ['customer', 'payment', 'pricing', 'shipping', 'refund', 'refundRequest', 'purchasedBy']) assert(!view.properties[field]);
   assert.deepEqual(view.properties.status.enum, ['ready_for_production', 'ready_to_ship']);
   assert.match(spec.paths['/logistics/orders/{orderId}/ship'].post.description, /ready_to_ship/);
   const notReady = spec.paths['/logistics/orders/{orderId}/ship'].post.responses['409']
     .content['application/json'].examples.logistics_orderNotReadyToShip;
   const translations = JSON.parse(readFileSync('../AWS_DDD_API/functions/logistics/src/locales/en.json', 'utf8'));
   assert.equal(notReady.value.error, translations.logistics.orderNotReadyToShip);
+});
+
+test('owned order detail documents optional active refundRequest while supplier, public, and list schemas omit it', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const owned = spec.components.schemas.OwnedOrderView;
+  assert.equal(owned.required.includes('refundRequest'), false);
+  const req = owned.properties.refundRequest;
+  assert.equal(req.type, 'object');
+  assert.equal(req.readOnly, true);
+  assert.equal(req.additionalProperties, false);
+  assert.deepEqual(req.required, ['idempotencyKey', 'reason', 'amount', 'requestedAt', 'requestedBy']);
+  assert.equal(req.properties.previousOrderStatus, undefined);
+  assert.equal(req.properties.idempotencyKey.pattern, '^[A-Za-z0-9._:-]+$');
+  assert.equal(req.properties.requestedBy.additionalProperties, false);
+  assert.deepEqual(req.properties.requestedBy.required, ['userId', 'accountClass', 'organizationId']);
+  assert.match(spec.paths['/commerce/orders/{orderId}'].get.description, /data\.refundRequest/);
+  assert.match(spec.paths['/commerce/orders/{orderId}/refund/approve'].post.description, /data\.refundRequest\.idempotencyKey/);
+  assert.equal(spec.components.schemas.SupplierOrderView.properties.refundRequest, undefined);
+  assert.equal(spec.components.schemas.SupplierOrderSummary.properties.refundRequest, undefined);
+  const listSummary = spec.paths['/commerce/orders'].get.responses['200'].content['application/json'].schema.properties.data.items.oneOf[0];
+  assert.equal(listSummary.properties.refundRequest, undefined);
 });

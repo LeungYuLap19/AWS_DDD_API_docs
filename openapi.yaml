@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-09.1
+  version: 2026-12-09.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -10396,9 +10396,10 @@ paths:
       description: >-
         Returns purchaser/internal order details, or manufacturing-only details for the assigned supplier in an
         eligible production stage. Purchasers with commerce.order.read and internal users with commerce.order.read_any
-        can download an attached private adoption PDF with GET on data.adoptionDocument.url. The supplier view omits
-        this field. Signed URLs expire within 300 seconds; reread to renew. shipping is the saved draft destination;
-        shipment.delivery is the booked destination. No query parameters.
+        can download an attached private adoption PDF with GET on data.adoptionDocument.url, and receive
+        data.refundRequest while a purchaser refund request is active (status refund_pending and not superseded).
+        The supplier view omits these fields. Signed URLs expire within 300 seconds; reread to renew. shipping is
+        the saved draft destination; shipment.delivery is the booked destination. No query parameters.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -12105,8 +12106,10 @@ paths:
       description: >-
         Gateway orders execute PA-SYS refunds and return refund_pending. Manual orders require
         manualRefund to record completed offline repayment atomically with revision, audit and receipt
-        guards. Latest identical replay is safe; older replay conflicts after a later refund. Amount
-        requires reason. No query parameters.
+        guards. To approve a recorded purchaser refund request (status refund_pending), omit reason and
+        amount and pass data.refundRequest.idempotencyKey from GET /commerce/orders/{orderId}. Latest
+        identical replay is safe; older replay conflicts after a later refund. Amount requires reason.
+        No query parameters.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -100335,6 +100338,60 @@ components:
             $ref: '#/components/schemas/OrderPrintingUnit'
         revision:
           $ref: '#/components/schemas/BsonRevision'
+        refundRequest:
+          type: object
+          readOnly: true
+          additionalProperties: false
+          description: >-
+            Active purchaser refund request returned only on authenticated GET /commerce/orders/{orderId}
+            while status is refund_pending and no newer refund operation has superseded or settled it.
+            Use refundRequest.idempotencyKey when approving the recorded request via POST
+            /commerce/orders/{orderId}/refund/approve. Omitted from checkout-token, public, supplier, and
+            list reads.
+          required:
+          - idempotencyKey
+          - reason
+          - amount
+          - requestedAt
+          - requestedBy
+          properties:
+            idempotencyKey:
+              type: string
+              minLength: 1
+              maxLength: 128
+              pattern: '^[A-Za-z0-9._:-]+$'
+            reason:
+              type: string
+              minLength: 1
+              maxLength: 1000
+            amount:
+              type: string
+              pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
+            requestedAt:
+              type: string
+              format: date-time
+            requestedBy:
+              type: object
+              additionalProperties: false
+              required:
+              - userId
+              - accountClass
+              - organizationId
+              properties:
+                userId:
+                  type: string
+                  pattern: '^[a-fA-F0-9]{24}$'
+                accountClass:
+                  type: string
+                  enum:
+                  - personal
+                  - organization_staff
+                  - internal_staff
+                organizationId:
+                  type:
+                  - string
+                  - 'null'
+                  pattern: '^[a-fA-F0-9]{24}$'
         supplierOrganizationId:
           type:
           - string
