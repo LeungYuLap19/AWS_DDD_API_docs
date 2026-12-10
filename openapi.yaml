@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-09.2
+  version: 2026-12-10.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -1543,13 +1543,23 @@ paths:
         in: query
         schema:
           type: string
-          enum: [iam, security, sensitive_access]
+          enum: [iam, security, sensitive_access, migration]
       - name: actorUserId
         in: query
         required: false
         schema:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
+      - name: actorKind
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - user
+          - internal_service
+          - migration_tool
+          - system
       - name: resourceType
         in: query
         required: false
@@ -1558,6 +1568,12 @@ paths:
           maxLength: 80
           pattern: ^[a-z][a-z0-9_]*$
       - name: resourceId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: organizationId
         in: query
         required: false
         schema:
@@ -1573,18 +1589,33 @@ paths:
           - failed
           - denied
           - partially_succeeded
-      - name: from
+      - name: requestId
         in: query
         required: false
-        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed to.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: occurredAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed occurredAtTo.
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
-      - name: to
+      - name: occurredAtTo
         in: query
         required: false
         description: Inclusive upper bound as UTC datetime ending in Z.
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          default: occurredAt
+          type: string
+          enum:
+          - occurredAt
       - name: sortOrder
         in: query
         required: false
@@ -5414,6 +5445,8 @@ paths:
                         - sourceFingerprint
                         - sourceRevision
                         - deploymentIds
+                        - createdAt
+                        - updatedAt
                         properties:
                           cameraId:
                             type: string
@@ -5436,6 +5469,12 @@ paths:
                             items:
                               type: string
                             description: Deployment IDs registered to this camera.
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
                     additionalProperties: true
                     required:
                     - camera
@@ -7737,7 +7776,7 @@ paths:
       summary: '[PUBLIC] List Shops'
       operationId: R177
       x-public: true
-      description: "Public partner-shop directory, not a private shop-detail list. Returns shop code, name, address, contacts, and price; bank fields are excluded. Search matches shopName only."
+      description: "Public partner-shop directory, not a private shop-detail list. Returns shop code, name, address, contacts, and price; bank fields are excluded. Search matches shopName and shopCode."
       security: []
       x-source-router: functions/commerce-catalog/src/router.ts
       responses:
@@ -7880,23 +7919,23 @@ paths:
       - name: search
         in: query
         required: false
-        description: Case-insensitive literal substring of the public shop name.
+        description: Case-insensitive literal substring of the public shop name or shop code.
         schema:
           type: string
           maxLength: 100
       - name: sortBy
         in: query
         required: false
-        description: Omit to retain the directory's existing order.
         schema:
           type: string
+          default: shopName
           enum:
           - shopName
           - shopCode
+          - price
       - name: sortOrder
         in: query
         required: false
-        description: Applies when sortBy is supplied.
         schema:
           type: string
           default: desc
@@ -9735,13 +9774,20 @@ paths:
           enum:
           - gateway
           - manual
+      - name: supplierOrganizationId
+        in: query
+        required: false
+        description: >-
+          Filter by assigned supplier organization. Not accepted in supplier mode.
+        schema:
+          $ref: '#/components/schemas/ObjectIdInput'
       - name: search
         in: query
         required: false
         description: >-
-          Literal contact email/phone substring, or exact linked PTag code. Supplier mode searches
-          orderReference or exact linked PTag only, never contacts. Trimmed; blank is ignored. Encode
-          + as %2B.
+          Literal orderReference, customer/shipping email or phone, payment.merchantReference,
+          shipment.trackingNumber, or exact linked PTag code. Supplier mode searches orderReference
+          only, never contacts. Trimmed; blank is ignored. Encode + as %2B.
         schema:
           type: string
           maxLength: 254
@@ -9790,7 +9836,7 @@ paths:
           enum:
           - createdAt
           - updatedAt
-          - orderStatus
+          - status
       - name: sortOrder
         in: query
         required: false
@@ -14832,7 +14878,7 @@ paths:
               examples:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'A filter, sort, or pagination value is invalid, or submittedFrom is after submittedTo.'
+                  description: 'A filter, sort, or pagination value is invalid, or submittedAtFrom is after submittedAtTo.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -14973,6 +15019,19 @@ paths:
           type: string
           minLength: 1
           maxLength: 128
+      - name: deviceId
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: clientRequestId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: appVersion
         in: query
         required: false
@@ -14990,19 +15049,48 @@ paths:
           - ngo
           - hotel
           - clinic
+      - name: submittedByUserId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: submittedByOrganizationId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: submittedByAccountClass
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - personal
+          - organization_staff
+          - internal_staff
+      - name: deploymentVerified
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
       - name: assignedDeveloperId
         in: query
         required: false
         schema:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
-      - name: submittedFrom
+      - name: submittedAtFrom
         in: query
         required: false
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
-        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed submittedTo.
-      - name: submittedTo
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed submittedAtTo.
+      - name: submittedAtTo
         in: query
         required: false
         schema:
@@ -18239,7 +18327,8 @@ paths:
       summary: List Cameras
       operationId: R131
       description: >-
-        Lists cameras bound to the enabled deployment, most recently updated first, without pagination. The path
+        Lists cameras bound to the enabled deployment, most recently updated first by default, without pagination.
+        Supports search, sourceType, sortBy, and sortOrder; unknown query parameters are rejected. The path
         identifies the deployment and the server resolves its current owner. Stream credentials are excluded.
       security:
       - bearerAuth: []
@@ -18277,6 +18366,8 @@ paths:
                           - sourceFingerprint
                           - sourceRevision
                           - deploymentIds
+                          - createdAt
+                          - updatedAt
                           properties:
                             cameraId:
                               type: string
@@ -18299,6 +18390,12 @@ paths:
                               items:
                                 type: string
                               description: Deployment IDs registered to this camera.
+                            createdAt:
+                              type: string
+                              format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
                     additionalProperties: true
                     required:
                     - cameras
@@ -18480,6 +18577,42 @@ paths:
           type: string
           minLength: 1
           maxLength: 128
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of camera name or did.
+        schema:
+          type: string
+          maxLength: 100
+      - name: sourceType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - xiaomi
+          - rtsp
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - updatedAt
+          - createdAt
+          - name
+          - did
+          - sourceType
+          default: updatedAt
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: >-
@@ -19225,6 +19358,18 @@ paths:
         schema: &id018
           type: string
           pattern: ^[a-z][a-z0-9_]{1,63}$
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -23800,8 +23945,8 @@ paths:
       summary: List Organization Types
       operationId: R287
       description: >-
-        Lists the internal organization-type catalog. Status defaults to active; search matches literal key, display name or
-        description.
+        Lists the internal organization-type catalog. Omitting status includes all states; search matches literal key
+        or display name.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -23832,7 +23977,7 @@ paths:
         - name: search
           in: query
           required: false
-          description: 'Case-insensitive literal substring of key, display name or description; trimmed empty text is ignored.'
+          description: 'Case-insensitive literal substring of key or display name; trimmed empty text is ignored.'
           schema:
             type: string
             maxLength: 100
@@ -23844,7 +23989,6 @@ paths:
             enum:
               - active
               - deprecated
-            default: active
         - name: sortBy
           in: query
           required: false
@@ -25242,6 +25386,29 @@ paths:
           - active
           - suspended
           - closed
+      - name: verificationStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - unverified
+          - pending_review
+          - verified
+          - rejected
+          - revoked
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -29988,6 +30155,18 @@ paths:
         in: query
         required: false
         schema: *id018
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -32273,6 +32452,7 @@ paths:
           type: string
           enum:
           - createdAt
+          - updatedAt
           - name
       - name: sortOrder
         in: query
@@ -34474,7 +34654,7 @@ paths:
       x-public: true
       description: >-
         Lists species summaries ordered by key without pagination. lang selects the returned label. Search matches
-        species and breed keys and labels in both languages.
+        species key and labels in both languages.
       security: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
@@ -34614,7 +34794,7 @@ paths:
         schema:
           type: string
           maxLength: 64
-        description: Case-insensitive literal substring of a species/breed key or English/Traditional Chinese label.
+        description: Case-insensitive literal substring of a species key or English/Traditional Chinese label.
       - name: active
         in: query
         required: false
@@ -35602,7 +35782,7 @@ paths:
       - reference-catalogs
       summary: List Brands
       operationId: R247
-      description: Lists anthelmintic brands ordered by key with pagination. Use search and active to narrow results.
+      description: Lists anthelmintic brands with pagination, sorted by key ascending by default. Use search and active to narrow results.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -35869,6 +36049,25 @@ paths:
           - 'true'
           - 'false'
         description: Pass true or false to filter by availability. Omit to include both.
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - key
+          - createdAt
+          - updatedAt
+          default: key
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: Requires pet.anthelmintic_brand.list_all in the selected acting context.
@@ -36461,8 +36660,8 @@ paths:
       operationId: R251
       x-public: true
       description: >-
-        Lists external adoption summaries by sourceCreatedAt descending, with null dates last. Arc Dog Shelter,
-        Tolobunny, and HKRABBIT appear only in detail. Listings without images stay visible.
+        Lists external adoption summaries by sourceCreatedAt descending by default, with null values last. Arc Dog
+        Shelter, Tolobunny, and HKRABBIT appear only in detail. Listings without images stay visible.
       security: []
       x-source-router: functions/reference-catalogs/src/router.ts
       responses:
@@ -36493,6 +36692,8 @@ paths:
                             listingId:
                               type: string
                               pattern: '^[0-9a-fA-F]{24}$'
+                            siteName:
+                              type: string
                             name:
                               type:
                               - string
@@ -36528,14 +36729,21 @@ paths:
                               items:
                                 type: string
                               description: Source image URLs. An empty array means the source supplied no images.
+                            sourceCreatedAt:
+                              type:
+                              - string
+                              - 'null'
+                              format: date-time
                           required:
                           - listingId
+                          - siteName
                           - name
                           - species
                           - sex
                           - ageMonths
                           - breed
                           - imageUrls
+                          - sourceCreatedAt
                       pagination:
                         type: object
                         properties:
@@ -36662,7 +36870,7 @@ paths:
         schema:
           type: string
           maxLength: 100
-        description: 'Case-insensitive substring of breed, species, or remark.'
+        description: 'Case-insensitive substring of name, breed, or species.'
       - name: species
         in: query
         required: false
@@ -36691,6 +36899,26 @@ paths:
           type: string
         description: 'Comma-separated age buckets in months. 幼年 is under 12, 青年 is 12–36, 成年 is 48–72, and 老年 is over 84.'
         example: '幼年,青年'
+      - name: sortBy
+        in: query
+        required: false
+        description: Null values sort last in both directions, with listing ID as tie breaker.
+        schema:
+          type: string
+          enum:
+          - sourceCreatedAt
+          - ageMonths
+          - name
+          default: sourceCreatedAt
+      - name: sortOrder
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: desc
       x-permission-keys: []
       x-permission-rule: No IAM permission key is required.
     post:
@@ -41041,6 +41269,23 @@ paths:
           - active
           - deprecated
           - disabled
+      - name: sensitivity
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - standard
+          - sensitive
+          - critical
+      - name: agreementEligible
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - 'true'
+            - 'false'
       - name: sortBy
         in: query
         required: false
@@ -43539,6 +43784,27 @@ paths:
           - active
           - deprecated
           - disabled
+      - name: protectionClass
+        in: query
+        required: false
+        description: Filter by protection class. Organization-scoped iam.role_default.list callers are restricted to standard.
+        schema:
+          type: string
+          enum:
+          - standard
+          - organization_administrator
+          - internal_administrator
+      - name: assignmentMode
+        in: query
+        required: false
+        description: Filter by assignment mode. Organization-scoped iam.role_default.list callers are restricted to organization_admin.
+        schema:
+          type: string
+          enum:
+          - account_class_default
+          - organization_admin
+          - internal_policy
+          - internal_admin_only
       - name: sortBy
         in: query
         required: false
@@ -46504,6 +46770,12 @@ paths:
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
         description: Inclusive upper bound as UTC datetime ending in Z.
+      - name: ptagId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
       - name: petId
         in: path
         required: true
@@ -47476,8 +47748,8 @@ paths:
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
                   description: >-
-                    A filter or sort input is invalid, from is later than to, or an unsupported parameter was
-                    supplied.
+                    A filter or sort input is invalid, occurredAtFrom is later than occurredAtTo, or an unsupported
+                    parameter was supplied.
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -47552,6 +47824,21 @@ paths:
           enum:
           - lost
           - found
+      - name: species
+        in: query
+        required: false
+        description: Exact species catalog key filter.
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+      - name: sex
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 40
       - name: district
         in: query
         required: false
@@ -47566,8 +47853,8 @@ paths:
         schema:
           type: string
           maxLength: 100
-        description: 'Case-insensitive substring of species, name, breed, description, district, or location.'
-      - name: from
+        description: 'Case-insensitive substring of species, name, breed, district, location, or serialNumber.'
+      - name: occurredAtFrom
         in: query
         required: false
         description: Inclusive event bound. A date starts at 00:00 UTC. For date-only records, compares the UTC calendar
@@ -47577,7 +47864,7 @@ paths:
           - $ref: '#/components/schemas/PetCalendarDate'
           - $ref: '#/components/schemas/UtcDateTimeInput'
         example: '2026-09-01'
-      - name: to
+      - name: occurredAtTo
         in: query
         required: false
         description: Inclusive event bound. A date ends at 23:59:59.999 UTC. For date-only records, compares the UTC calendar
@@ -52976,6 +53263,9 @@ paths:
                                     type:
                                     - string
                                     - 'null'
+                                  createdAt:
+                                    type: string
+                                    format: date-time
                                   updatedAt:
                                     type: string
                                     format: date-time
@@ -52988,6 +53278,7 @@ paths:
                                 - birthday
                                 - lifeStateKey
                                 - coverAssetId
+                                - createdAt
                                 - updatedAt
                               - type: object
                                 properties:
@@ -54345,12 +54636,16 @@ paths:
                                           - string
                                           - 'null'
                                       additionalProperties: false
+                                    createdAt:
+                                      type: string
+                                      format: date-time
                                   required:
                                   - recordId
                                   - petId
                                   - occurredAt
                                   - occurredDate
                                   - recordedBy
+                                  - createdAt
                                   - details
                                   - display
                                   additionalProperties: false
@@ -54460,12 +54755,16 @@ paths:
                                           - string
                                           - 'null'
                                       additionalProperties: false
+                                    createdAt:
+                                      type: string
+                                      format: date-time
                                   required:
                                   - recordId
                                   - petId
                                   - occurredAt
                                   - occurredDate
                                   - recordedBy
+                                  - createdAt
                                   - details
                                   - display
                                   additionalProperties: false
@@ -54569,12 +54868,16 @@ paths:
                                           - string
                                           - 'null'
                                       additionalProperties: false
+                                    createdAt:
+                                      type: string
+                                      format: date-time
                                   required:
                                   - recordId
                                   - petId
                                   - occurredAt
                                   - occurredDate
                                   - recordedBy
+                                  - createdAt
                                   - details
                                   - display
                                   additionalProperties: false
@@ -54676,12 +54979,16 @@ paths:
                                           - string
                                           - 'null'
                                       additionalProperties: false
+                                    createdAt:
+                                      type: string
+                                      format: date-time
                                   required:
                                   - recordId
                                   - petId
                                   - occurredAt
                                   - occurredDate
                                   - recordedBy
+                                  - createdAt
                                   - details
                                   - display
                                   additionalProperties: false
@@ -54777,12 +55084,16 @@ paths:
                                           - string
                                           - 'null'
                                       additionalProperties: false
+                                    createdAt:
+                                      type: string
+                                      format: date-time
                                   required:
                                   - recordId
                                   - petId
                                   - occurredAt
                                   - occurredDate
                                   - recordedBy
+                                  - createdAt
                                   - details
                                   - display
                                   additionalProperties: false
@@ -55100,7 +55411,7 @@ paths:
       parameters:
       - name: sortOrder
         in: query
-        description: Applies to clinical sections only. Services retain their existing order.
+        description: Applies to clinical sections and the services section (ordered by occurredAt with _id tie-breaker).
         schema:
           type: string
           enum:
@@ -55138,7 +55449,7 @@ paths:
           enum:
           - occurredAt
           - createdAt
-        description: Clinical sections only. Services are ordered by occurredAt descending.
+        description: Clinical sections only. Services are always ordered by occurredAt using the requested sortOrder.
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-keys:
@@ -55265,12 +55576,16 @@ paths:
                                   - string
                                   - 'null'
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
                           required:
                           - recordId
                           - petId
                           - occurredAt
                           - occurredDate
                           - recordedBy
+                          - createdAt
                           - details
                           - display
                           additionalProperties: false
@@ -56050,12 +56365,16 @@ paths:
                                   - string
                                   - 'null'
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
                           required:
                           - recordId
                           - petId
                           - occurredAt
                           - occurredDate
                           - recordedBy
+                          - createdAt
                           - details
                           - display
                           additionalProperties: false
@@ -56283,6 +56602,27 @@ paths:
       - pet.deworm_record.list_any
       - pet.deworm_record.list
       parameters:
+      - name: productBrand
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+      - name: nextDueDateFrom
+        in: query
+        required: false
+        description: Inclusive calendar-date bound. From must not exceed To.
+        schema:
+          type: string
+          format: date
+      - name: nextDueDateTo
+        in: query
+        required: false
+        description: Inclusive calendar-date bound.
+        schema:
+          type: string
+          format: date
       - name: occurredFrom
         in: query
         description: Inclusive occurrence day. Timestamp records use UTC; date-only records use the stored calendar date.
@@ -56864,12 +57204,16 @@ paths:
                                   - string
                                   - 'null'
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
                           required:
                           - recordId
                           - petId
                           - occurredAt
                           - occurredDate
                           - recordedBy
+                          - createdAt
                           - details
                           - display
                           additionalProperties: false
@@ -57629,12 +57973,16 @@ paths:
                                   - string
                                   - 'null'
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
                           required:
                           - recordId
                           - petId
                           - occurredAt
                           - occurredDate
                           - recordedBy
+                          - createdAt
                           - details
                           - display
                           additionalProperties: false
@@ -57862,6 +58210,21 @@ paths:
       - pet.medication_record.list_any
       - pet.medication_record.list
       parameters:
+      - name: allergy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of drugName.
+        schema:
+          type: string
+          maxLength: 100
       - name: occurredFrom
         in: query
         description: Inclusive occurrence day. Timestamp records use UTC; date-only records use the stored calendar date.
@@ -58452,7 +58815,7 @@ paths:
                     error: Invalid path parameter
                 common_invalidQueryParams:
                   summary: common.invalidQueryParams
-                  description: 'The filters or pagination are invalid, or occurredFrom is after occurredTo.'
+                  description: 'The filters or pagination are invalid, or occurredAtFrom is after occurredAtTo.'
                   value:
                     success: false
                     errorKey: common.invalidQueryParams
@@ -58619,16 +58982,49 @@ paths:
       - pet.service_record.list_any
       - pet.service_record.list
       parameters:
-      - name: occurredFrom
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of service.
+        schema:
+          type: string
+          maxLength: 100
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - in_progress
+          - completed
+          - cancelled
+      - name: organizationId
+        in: query
+        required: false
+        description: Filter by provider organization (non-provider scope).
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: occurredAtFrom
         in: query
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
-        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed occurredTo.
-      - name: occurredTo
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed occurredAtTo.
+      - name: occurredAtTo
         in: query
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
         description: Inclusive upper bound as UTC datetime ending in Z.
+      - name: sortBy
+        in: query
+        required: false
+        description: Uncompleted services sort last when sorting by completedAt, with service ID as tie breaker.
+        schema:
+          type: string
+          enum:
+          - occurredAt
+          - completedAt
+          default: occurredAt
       - name: sortOrder
         in: query
         schema:
@@ -59164,12 +59560,16 @@ paths:
                                   - string
                                   - 'null'
                               additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
                           required:
                           - recordId
                           - petId
                           - occurredAt
                           - occurredDate
                           - recordedBy
+                          - createdAt
                           - details
                           - display
                           additionalProperties: false
@@ -59397,6 +59797,13 @@ paths:
       - pet.vaccine_record.list_any
       - pet.vaccine_record.list
       parameters:
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of vaccineName.
+        schema:
+          type: string
+          maxLength: 100
       - name: occurredFrom
         in: query
         description: Inclusive occurrence day. Timestamp records use UTC; date-only records use the stored calendar date.
@@ -60193,6 +60600,26 @@ paths:
           - active
           - resolved
           - withdrawn
+      - name: occurredAtFrom
+        in: query
+        required: false
+        description: Inclusive event bound. A date starts at 00:00 UTC. For date-only records, compares the UTC calendar
+          day. Datetimes must end in Z.
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/PetCalendarDate'
+          - $ref: '#/components/schemas/UtcDateTimeInput'
+        example: '2026-09-01'
+      - name: occurredAtTo
+        in: query
+        required: false
+        description: Inclusive event bound. A date ends at 23:59:59.999 UTC. For date-only records, compares the UTC calendar
+          day. Datetimes must end in Z.
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/PetCalendarDate'
+          - $ref: '#/components/schemas/UtcDateTimeInput'
+        example: '2026-09-30'
       - name: sortBy
         in: query
         schema:
@@ -60200,6 +60627,7 @@ paths:
           enum:
           - createdAt
           - occurredAt
+          - occurredDate
           default: createdAt
       - name: sortOrder
         in: query
@@ -61327,8 +61755,8 @@ paths:
       operationId: R169
       description: >-
         Lists tags linked to pets currently owned by the selected account. Unlinked tags appear only in global
-        inventory. Filter by kind or status. Pet transfers change PTag access, never order access. An empty scope
-        returns an empty page.
+        inventory. Filter by search, kind, status, petId, assigned, or createdAt range. Pet transfers change PTag access,
+        never order access. An empty scope returns an empty page.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -61639,6 +62067,13 @@ paths:
       - commerce.ptag.list_any
       - commerce.ptag.list
       parameters:
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of tagCode.
+        schema:
+          type: string
+          maxLength: 100
       - name: kind
         in: query
         required: false
@@ -61665,6 +62100,33 @@ paths:
         schema:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
+      - name: petId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: assigned
+        in: query
+        required: false
+        description: True matches tags linked to a pet; false matches unlinked tags.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: page
         in: query
         required: false
@@ -61691,6 +62153,18 @@ paths:
           - active
           - suspended
           - retired
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          default: createdAt
+          type: string
+          enum:
+          - createdAt
+          - updatedAt
+          - tagCode
+          - activatedAt
+        description: 'Unactivated tags sort last when sorting by activatedAt, with PTag ID as tie breaker.'
       - name: sortOrder
         in: query
         required: false
@@ -61700,7 +62174,7 @@ paths:
           enum:
           - asc
           - desc
-        description: 'Sorts by createdAt, then PTag ID.'
+        description: 'Uses selected sortBy field, then PTag ID.'
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: >-
@@ -69405,6 +69879,13 @@ paths:
           minimum: 1
           maximum: 50
           default: 20
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of payment.merchantReference.
+        schema:
+          type: string
+          maxLength: 100
       - name: status
         in: query
         required: false
@@ -69417,6 +69898,24 @@ paths:
           - cancelled
           - failed
           - expired
+      - name: paymentStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - created
+          - checkout_ready
+          - pending
+          - processing
+          - succeeded
+          - failed
+          - cancelled
+          - expired
+          - refund_pending
+          - partially_refunded
+          - refunded
+          - tokenization_ready
       - name: planCode
         in: query
         required: false
@@ -71552,6 +72051,18 @@ paths:
           - active
           - suspended
           - closed
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -80013,8 +80524,8 @@ paths:
       x-permission-rule: Requires subscription.promo_code.list_all. IAM validates the acting identity and permission standing.
       description: >-
         Unpaginated promo-code list, including document _id, terms, expiry, usage count, and active flag. Omit
-        active to include both values. Expiry bounds are inclusive and must be ordered. Unknown query parameters are
-        rejected.
+        active to include both values. Expiry and creation bounds are inclusive and must be ordered. Unknown query
+        parameters are rejected.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -80036,6 +80547,15 @@ paths:
           enum:
           - 'true'
           - 'false'
+      - name: planCode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - basic
+          - pro
+          - travel
       - name: expiresAtFrom
         in: query
         required: false
@@ -80043,6 +80563,18 @@ paths:
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
       - name: expiresAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
         in: query
         required: false
         description: Inclusive upper bound as UTC datetime ending in Z.
@@ -84282,7 +84814,7 @@ paths:
       summary: List access requests
       operationId: R272
       description: >-
-        Lists access requests with display names, ordered by createdAt. Supply at most one of userId,
+        Lists access requests with display names, ordered by createdAt by default. Supply at most one of userId,
         organizationId, or petId.
       security:
       - bearerAuth: []
@@ -84637,6 +85169,24 @@ paths:
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
+      - name: requestingOrganizationId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: page
         in: query
         required: false
@@ -84653,6 +85203,16 @@ paths:
           minimum: 1
           maximum: 50
           default: 20
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt
+          - requestedFrom
+          - requestedUntil
+          default: createdAt
       - name: sortOrder
         in: query
         required: false
@@ -84992,7 +85552,7 @@ paths:
       summary: List access consents
       operationId: R274
       description: >-
-        Lists access consents with display names, ordered by decidedAt. Supply at most one of userId,
+        Lists access consents with display names, ordered by decidedAt by default. Supply at most one of userId,
         organizationId, or petId.
       security:
       - bearerAuth: []
@@ -85329,6 +85889,24 @@ paths:
           enum:
           - granted
           - declined
+      - name: requestId
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+      - name: decidedAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed decidedAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: decidedAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: userId
         in: query
         required: false
@@ -85363,6 +85941,15 @@ paths:
           minimum: 1
           maximum: 50
           default: 20
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - decidedAt
+          - createdAt
+          default: decidedAt
       - name: sortOrder
         in: query
         required: false
@@ -85711,7 +86298,7 @@ paths:
       summary: List access agreements
       operationId: R276
       description: >-
-        Lists access agreements with display names, ordered by createdAt. Supply at most one of userId,
+        Lists access agreements with display names, ordered by createdAt by default. Supply at most one of userId,
         organizationId, or petId.
       security:
       - bearerAuth: []
@@ -85761,6 +86348,9 @@ paths:
                               format: date-time
                             status:
                               type: string
+                            createdAt:
+                              type: string
+                              format: date-time
                             display:
                               type: object
                               description: >-
@@ -85787,6 +86377,7 @@ paths:
                           - effectiveUntil
                           - revokedAt
                           - status
+                          - createdAt
                           - display
                           additionalProperties: false
                       pagination:
@@ -86037,6 +86628,18 @@ paths:
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
+      - name: effectiveUntilFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed effectiveUntilTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: effectiveUntilTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: page
         in: query
         required: false
@@ -86053,6 +86656,16 @@ paths:
           minimum: 1
           maximum: 50
           default: 20
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - createdAt
+          - effectiveFrom
+          - effectiveUntil
+          default: createdAt
       - name: sortOrder
         in: query
         required: false
@@ -86137,6 +86750,9 @@ paths:
                                 type:
                                 - string
                                 - 'null'
+                              createdAt:
+                                type: string
+                                format: date-time
                               updatedAt:
                                 type: string
                                 format: date-time
@@ -86149,6 +86765,7 @@ paths:
                             - birthday
                             - lifeStateKey
                             - coverAssetId
+                            - createdAt
                             - updatedAt
                         pagination:
                           type: object
@@ -86251,6 +86868,9 @@ paths:
                                 - string
                                 - 'null'
                                 format: uri
+                              createdAt:
+                                type: string
+                                format: date-time
                               updatedAt:
                                 type: string
                                 format: date-time
@@ -86263,6 +86883,7 @@ paths:
                             - birthday
                             - lifeStateKey
                             - coverAssetId
+                            - createdAt
                             - updatedAt
                             - sterilization
                             - organizationPetNumber
@@ -86497,10 +87118,40 @@ paths:
         required: false
         description: >-
           Literal case-insensitive substring, maximum 100 characters. Summary searches name; management searches
-          name, sex, lifeStateKey and the selected organization pet number.
+          name and the selected organization pet number.
         schema:
           type: string
           maxLength: 100
+      - name: species
+        in: query
+        required: false
+        description: Exact species catalog key filter.
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+      - name: ownedOnly
+        in: query
+        required: false
+        description: Summary view only. True excludes agreement-shared pets in organization scope.
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          default: 'false'
+      - name: updatedAtFrom
+        in: query
+        required: false
+        description: Summary view only. Inclusive lower bound as UTC datetime ending in Z. Must not exceed updatedAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: updatedAtTo
+        in: query
+        required: false
+        description: Summary view only. Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -86539,7 +87190,7 @@ paths:
       - name: sex
         in: query
         required: false
-        description: Management only. Exact sex filter.
+        description: Exact sex filter.
         schema:
           type: string
           enum:
@@ -86559,7 +87210,7 @@ paths:
       - name: lifeStateKey
         in: query
         required: false
-        description: 'Management only. Intrinsic life state; not adoption, custody or availability status.'
+        description: 'Intrinsic life state; not adoption, custody or availability status.'
         schema:
           type: string
           enum:
@@ -86587,14 +87238,14 @@ paths:
         schema:
           type: string
           format: date
-      - name: nextDewormDueFrom
+      - name: nextDewormDueDateFrom
         in: query
         required: false
         description: Management only. Inclusive calendar-date bound. From must not exceed To.
         schema:
           type: string
           format: date
-      - name: nextDewormDueTo
+      - name: nextDewormDueDateTo
         in: query
         required: false
         description: Management only. Inclusive calendar-date bound. From must not exceed To.
@@ -87993,6 +88644,30 @@ paths:
         schema:
           $ref: '#/components/schemas/UtcDateTimeInput'
         description: Inclusive upper bound as UTC datetime ending in Z.
+      - name: source
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - system
+          - legacy_import
+      - name: reasonKey
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+      - name: sortBy
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - effectiveAt
+          - createdAt
+          default: effectiveAt
       - name: sortOrder
         in: query
         schema:
@@ -88290,6 +88965,13 @@ paths:
       - device.device.list_any
       - device.device.list
       parameters:
+      - name: search
+        in: query
+        required: false
+        description: Literal case-insensitive substring of deviceId or deploymentId.
+        schema:
+          type: string
+          maxLength: 100
       - name: enabled
         in: query
         schema:
@@ -88297,6 +88979,34 @@ paths:
           enum:
           - 'true'
           - 'false'
+      - name: runtimeProfile
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - desktop_sidecar
+          - linux_edge
+      - name: supportedSourceType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - rtsp
+          - xiaomi
+      - name: lastSeenAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed lastSeenAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: lastSeenAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         schema:
@@ -89145,6 +89855,8 @@ paths:
                           - sourceFingerprint
                           - sourceRevision
                           - deploymentIds
+                          - createdAt
+                          - updatedAt
                           properties:
                             cameraId:
                               type: string
@@ -89167,6 +89879,12 @@ paths:
                               items:
                                 type: string
                               description: Deployment IDs registered to this camera.
+                            createdAt:
+                              type: string
+                              format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
                     additionalProperties: true
                     required:
                     - cameras
@@ -89894,6 +90612,27 @@ paths:
           - report_ready
           - system_notice
           - security_notice
+      - name: severity
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+      - name: createdAtFrom
+        in: query
+        required: false
+        description: Inclusive lower bound as UTC datetime ending in Z. Must not exceed createdAtTo.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+      - name: createdAtTo
+        in: query
+        required: false
+        description: Inclusive upper bound as UTC datetime ending in Z.
+        schema:
+          $ref: '#/components/schemas/UtcDateTimeInput'
       - name: sortBy
         in: query
         required: false
@@ -90980,8 +91719,7 @@ paths:
       operationId: Listmanualpayments
       description: >-
         Internal list_all only. Filter before count/page. Default updatedAt desc with _id tie-break in
-        the same direction; null submittedAt sorts last in either direction. Unknown parameters and
-        exact record/order-ID filters are rejected.
+        the same direction; null submittedAt sorts last in either direction. Unknown parameters are rejected.
       security:
         - bearerAuth: []
           apiKeyAuth: []
@@ -90990,8 +91728,7 @@ paths:
         - commerce.manual_payment.list_all
       x-permission-rule: >-
         Internal list_all only. Filter before count/page. Default updatedAt desc with _id tie-break in
-        the same direction; null submittedAt sorts last in either direction. Unknown parameters and
-        exact record/order-ID filters are rejected.
+        the same direction; null submittedAt sorts last in either direction. Unknown parameters are rejected.
       parameters:
         - $ref: '#/components/parameters/ActingContext'
         - $ref: '#/components/parameters/ActingOrganization'
@@ -91009,6 +91746,11 @@ paths:
             minimum: 1
             maximum: 50
             default: 20
+        - name: orderId
+          in: query
+          description: Filter by order MongoDB ObjectId.
+          schema:
+            $ref: '#/components/schemas/ObjectIdInput'
         - name: status
           in: query
           schema:
@@ -91081,6 +91823,20 @@ paths:
           in: query
           description: >-
             Inclusive UTC bound. Lower must not exceed upper. Null submission dates fail submission
+            ranges.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: confirmedAtFrom
+          in: query
+          description: >-
+            Inclusive UTC bound. Lower must not exceed upper. Null confirmation dates fail confirmation
+            ranges.
+          schema:
+            $ref: '#/components/schemas/UtcDateTimeInput'
+        - name: confirmedAtTo
+          in: query
+          description: >-
+            Inclusive UTC bound. Lower must not exceed upper. Null confirmation dates fail confirmation
             ranges.
           schema:
             $ref: '#/components/schemas/UtcDateTimeInput'
@@ -97900,6 +98656,10 @@ components:
         search: *id079
         accountClass: *id080
         status: *id081
+        createdAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        createdAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
         sortBy: *id082
         sortOrder: *id083
       additionalProperties: false
@@ -97911,6 +98671,18 @@ components:
         search: *id086
         type: *id087
         status: *id088
+        verificationStatus:
+          type: string
+          enum:
+          - unverified
+          - pending_review
+          - verified
+          - rejected
+          - revoked
+        createdAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        createdAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
         sortBy: *id089
         sortOrder: *id090
       additionalProperties: false
@@ -97922,6 +98694,10 @@ components:
         userId: *id016
         status: *id017
         roleCode: *id018
+        createdAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        createdAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
         sortBy: *id019
         sortOrder: *id020
       required:
@@ -97966,6 +98742,15 @@ components:
           - active
           - deprecated
           - disabled
+        sensitivity:
+          type: string
+          enum:
+          - standard
+          - sensitive
+          - critical
+        agreementEligible:
+          type: string
+          enum: ['true', 'false']
         sortBy:
           default: key
           type: string
@@ -98018,6 +98803,19 @@ components:
         search: *id101
         scope: *id102
         status: *id103
+        protectionClass:
+          type: string
+          enum:
+          - standard
+          - organization_administrator
+          - internal_administrator
+        assignmentMode:
+          type: string
+          enum:
+          - account_class_default
+          - organization_admin
+          - internal_policy
+          - internal_admin_only
         sortBy: *id104
         sortOrder: *id105
       additionalProperties: false
@@ -98037,20 +98835,24 @@ components:
       properties:
         operationClass:
           type: string
-          enum: [iam, security, sensitive_access]
+          enum: [iam, security, sensitive_access, migration]
         page: {type: integer, minimum: 1, maximum: 1000, default: 1}
         limit: {type: integer, minimum: 1, maximum: 50, default: 20}
         eventType: {type: string, maxLength: 120, pattern: '^[a-z][a-z0-9_.]*$'}
         actorUserId: {type: string, pattern: '^[0-9a-fA-F]{24}$'}
+        actorKind: {type: string, enum: [user, internal_service, migration_tool, system]}
         resourceType: {type: string, maxLength: 80, pattern: '^[a-z][a-z0-9_]*$'}
         resourceId: {type: string, pattern: '^[0-9a-fA-F]{24}$'}
+        organizationId: {type: string, pattern: '^[0-9a-fA-F]{24}$'}
         outcome: {type: string, enum: [succeeded, failed, denied, partially_succeeded]}
-        from:
+        requestId: {type: string, minLength: 1, maxLength: 128}
+        occurredAtFrom:
           type: string
           format: date-time
-        to:
+        occurredAtTo:
           type: string
           format: date-time
+        sortBy: {default: occurredAt, type: string, enum: [occurredAt]}
         sortOrder: {default: desc, type: string, enum: [asc, desc]}
       additionalProperties: false
     pet_profile_src_zodSchema_listPetsQuerySchema_ts_listPetsQuerySchema:
@@ -98069,6 +98871,32 @@ components:
         search:
           type: string
           maxLength: 100
+        species:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+        sex:
+          type: string
+          enum:
+          - male
+          - female
+          - unknown
+        lifeStateKey:
+          type: string
+          enum:
+          - alive
+          - deceased
+          - unknown
+        ownedOnly:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          default: 'false'
+        updatedAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        updatedAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
         sortBy:
           default: updatedAt
           type: string
@@ -98110,6 +98938,24 @@ components:
         occurredTo:
           type: string
           format: date
+        search:
+          type: string
+          maxLength: 100
+        productBrand:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+        nextDueDateFrom:
+          type: string
+          format: date
+        nextDueDateTo:
+          type: string
+          format: date
+        allergy:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
         sortOrder:
           type: string
           enum:
@@ -98135,6 +98981,14 @@ components:
           enum:
           - lost
           - found
+        species:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+        sex:
+          type: string
+          minLength: 1
+          maxLength: 40
         district:
           type: string
           minLength: 1
@@ -98142,12 +98996,12 @@ components:
         search:
           type: string
           maxLength: 100
-        from:
+        occurredAtFrom:
           type: string
           oneOf:
           - format: date
           - format: date-time
-        to:
+        occurredAtTo:
           type: string
           oneOf:
           - format: date
@@ -98190,11 +99044,22 @@ components:
           - active
           - resolved
           - withdrawn
+        occurredAtFrom:
+          type: string
+          oneOf:
+          - format: date
+          - format: date-time
+        occurredAtTo:
+          type: string
+          oneOf:
+          - format: date
+          - format: date-time
         sortBy:
           type: string
           enum:
           - createdAt
           - occurredAt
+          - occurredDate
           default: createdAt
         sortOrder:
           type: string
@@ -98216,12 +99081,27 @@ components:
           minimum: 1
           maximum: 50
           default: 20
+        source:
+          type: string
+          enum:
+          - system
+          - legacy_import
+        reasonKey:
+          type: string
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
         effectiveAtFrom:
           type: string
           format: date-time
         effectiveAtTo:
           type: string
           format: date-time
+        sortBy:
+          type: string
+          enum:
+          - effectiveAt
+          - createdAt
+          default: effectiveAt
         sortOrder:
           type: string
           enum:
@@ -98322,6 +99202,9 @@ components:
           minimum: 1
           maximum: 50
           default: 20
+        search:
+          type: string
+          maxLength: 100
         status:
           type: string
           enum:
@@ -98329,6 +99212,26 @@ components:
           - active
           - suspended
           - retired
+        petId:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+        assigned:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+        createdAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        createdAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        sortBy:
+          default: createdAt
+          type: string
+          enum:
+          - createdAt
+          - updatedAt
+          - tagCode
+          - activatedAt
         sortOrder:
           default: desc
           type: string
@@ -98375,13 +99278,31 @@ components:
             - refund_pending
             - partially_refunded
             - refunded
+        region:
+          type: string
+          enum:
+            - HK
+            - MO
+            - CN
+        deliveryMethod:
+          type: string
+          enum:
+            - pickup
+            - address
+        paymentSource:
+          type: string
+          enum:
+            - gateway
+            - manual
+        supplierOrganizationId:
+          $ref: '#/components/schemas/ObjectIdInput'
         sortBy:
           default: updatedAt
           type: string
           enum:
             - createdAt
             - updatedAt
-            - orderStatus
+            - status
         sortOrder:
           default: desc
           type: string
@@ -98419,6 +99340,13 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+        deviceId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        clientRequestId:
+          type: string
+          format: uuid
         appVersion:
           type: string
           minLength: 1
@@ -98430,19 +99358,30 @@ components:
           - ngo
           - hotel
           - clinic
+        submittedByUserId:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+        submittedByOrganizationId:
+          type: string
+          pattern: '^[0-9a-fA-F]{24}$'
+        submittedByAccountClass:
+          type: string
+          enum:
+          - personal
+          - organization_staff
+          - internal_staff
+        deploymentVerified:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
         assignedDeveloperId:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
-        submittedFrom:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
-        submittedTo:
-          type: string
-          format: date-time
-          pattern: >-
-            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+        submittedAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        submittedAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
         sortBy:
           type: string
           enum:
@@ -98491,6 +99430,16 @@ components:
           - report_ready
           - system_notice
           - security_notice
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        createdAtFrom:
+          $ref: '#/components/schemas/UtcDateTimeInput'
+        createdAtTo:
+          $ref: '#/components/schemas/UtcDateTimeInput'
         sortBy:
           default: createdAt
           type: string
@@ -98967,6 +99916,7 @@ components:
           type: string
           enum:
           - createdAt
+          - updatedAt
           - name
         sortOrder:
           default: desc
@@ -98996,6 +99946,19 @@ components:
           enum:
           - 'true'
           - 'false'
+        sortBy:
+          type: string
+          enum:
+          - key
+          - createdAt
+          - updatedAt
+          default: key
+        sortOrder:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
       additionalProperties: false
     commerce_payments_src_zodSchema_paSysRecurringSchema_ts_paSysTokenizationCallbackSchema:
       oneOf:
@@ -100492,6 +101455,9 @@ components:
                     type:
                     - string
                     - 'null'
+                  createdAt:
+                    type: string
+                    format: date-time
                   updatedAt:
                     type: string
                     format: date-time
@@ -100504,6 +101470,7 @@ components:
                 - birthday
                 - lifeStateKey
                 - coverAssetId
+                - createdAt
                 - updatedAt
               - type: object
                 properties:
@@ -100617,6 +101584,9 @@ components:
                     type:
                     - string
                     - 'null'
+                  createdAt:
+                    type: string
+                    format: date-time
                   updatedAt:
                     type: string
                     format: date-time
@@ -100629,6 +101599,7 @@ components:
                 - birthday
                 - lifeStateKey
                 - coverAssetId
+                - createdAt
                 - updatedAt
               - type: object
                 properties:

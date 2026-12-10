@@ -276,7 +276,7 @@ test('policy lookup documents conditional keys and complete list query schemas',
     assert.equal(schema.required, undefined, name);
     assert.equal(schema.properties.page.maximum, 1000, name);
     assert.equal(schema.properties.limit.maximum, 50, name);
-    for (const field of ['search', 'from', 'to']) {
+    for (const field of ['search', 'occurredAtFrom', 'occurredAtTo']) {
       if (schema.properties[field]) assert.equal(schema.properties[field].type, 'string', name + '.' + field);
     }
   }
@@ -874,8 +874,8 @@ test('all datetime request fields use the shared UTC contract, including multipa
     }
   }
   assert.equal(bodyRoutes.size, 28);
-  assert.equal(queryRoutes.size, 12);
-  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 40);
+  assert.equal(queryRoutes.size, 24);
+  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 52);
   for (const kind of ['summary', 'timeline']) {
     const operation = spec.paths['/pets/{petId}/behavior/' + kind].get;
     for (const name of ['from', 'to']) {
@@ -885,7 +885,7 @@ test('all datetime request fields use the shared UTC contract, including multipa
     }
   }
   const recovery = spec.paths['/pets/recovery-cases'].get.parameters;
-  for (const name of ['from', 'to']) {
+  for (const name of ['occurredAtFrom', 'occurredAtTo']) {
     assert.deepEqual(recovery.find(parameter => parameter.name === name).schema.oneOf.map(branch => branch.$ref),
       ['#/components/schemas/PetCalendarDate', '#/components/schemas/UtcDateTimeInput']);
   }
@@ -979,7 +979,8 @@ test('manual payment contracts preserve two sources, scoped access and strict de
   assert(!schemas.SupplierOrderSummary.properties.payment);
   assert.deepEqual(spec.paths['/commerce/manual-payments'].get['x-permission-keys'], ['commerce.manual_payment.list_all']);
   const queue = spec.paths['/commerce/manual-payments'].get;
-  assert(!queue.parameters.some(parameter => ['id', 'orderId', 'manualPaymentId'].includes(parameter.name)));
+  assert(!queue.parameters.some(parameter => ['id', 'manualPaymentId'].includes(parameter.name)));
+  assert.ok(queue.parameters.some(parameter => parameter.name === 'orderId'));
   assert.equal(queue.parameters.find(parameter => parameter.name === 'limit').schema.maximum, 50);
   assert.equal(queue.parameters.find(parameter => parameter.name === 'page').schema.maximum, 1000);
   assert(!queue.responses['404']);
@@ -1066,4 +1067,77 @@ test('owned order detail documents optional active refundRequest while supplier,
   assert.equal(spec.components.schemas.SupplierOrderSummary.properties.refundRequest, undefined);
   const listSummary = spec.paths['/commerce/orders'].get.responses['200'].content['application/json'].schema.properties.data.items.oneOf[0];
   assert.equal(listSummary.properties.refundRequest, undefined);
+});
+
+test('Stage 1-4 list query standardization updates parameters, sorts, and projected summaries', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  assert.equal(spec.info.version, '2026-12-10.1');
+  const param = (path, name) => spec.paths[path].get.parameters.find(item => item.name === name);
+
+  assert.equal(param('/audits', 'from'), undefined);
+  assert.equal(param('/audits', 'to'), undefined);
+  assert.ok(param('/audits', 'occurredAtFrom'));
+  assert.ok(param('/audits', 'occurredAtTo'));
+  assert.deepEqual(param('/audits', 'actorKind').schema.enum, ['user', 'internal_service', 'migration_tool', 'system']);
+  assert.ok(param('/audits', 'operationClass').schema.enum.includes('migration'));
+  assert.deepEqual(param('/audits', 'sortBy').schema, { default: 'occurredAt', type: 'string', enum: ['occurredAt'] });
+  assert.equal(param('/organizations/types', 'status').schema.default, undefined);
+  assert.deepEqual(param('/permissions', 'sensitivity').schema.enum, ['standard', 'sensitive', 'critical']);
+  assert.deepEqual(param('/permissions/role-defaults', 'assignmentMode').schema.enum, [
+    'account_class_default', 'organization_admin', 'internal_policy', 'internal_admin_only',
+  ]);
+
+  assert.equal(param('/pets', 'nextDewormDueFrom'), undefined);
+  assert.ok(param('/pets', 'nextDewormDueDateFrom'));
+  assert.equal(param('/pets', 'ownedOnly').schema.default, 'false');
+  for (const branch of spec.paths['/pets'].get.responses['200'].content['application/json'].schema.properties.data.anyOf) {
+    assert.ok(branch.properties.pets.items.required.includes('createdAt'));
+  }
+  assert.ok(spec.paths['/access-agreements'].get.responses['200'].content['application/json'].schema.properties.data
+    .properties.accessAgreements.items.required.includes('createdAt'));
+  assert.equal(param('/pets/recovery-cases', 'from'), undefined);
+  assert.ok(param('/pets/recovery-cases', 'occurredAtFrom'));
+  assert.ok(param('/pets/{petId}/recovery-cases', 'sortBy').schema.enum.includes('occurredDate'));
+  assert.equal(param('/pets/{petId}/records/services', 'occurredFrom'), undefined);
+  assert.ok(param('/pets/{petId}/records/services', 'occurredAtFrom'));
+  assert.deepEqual(param('/pets/{petId}/records/services', 'sortBy').schema.enum, ['occurredAt', 'completedAt']);
+  for (const family of ['vaccines', 'deworms', 'medicals', 'medications', 'blood-tests']) {
+    assert.ok(spec.paths['/pets/{petId}/records/' + family].get.responses['200'].content['application/json'].schema
+      .properties.data.properties.records.items.required.includes('createdAt'));
+  }
+  assert.ok(param('/pets/{petId}/records/vaccines', 'search'));
+  assert.ok(param('/pets/{petId}/records/deworms', 'productBrand'));
+  assert.ok(param('/pets/{petId}/records/medications', 'allergy'));
+  assert.deepEqual(param('/ptags', 'sortBy').schema.enum, ['createdAt', 'updatedAt', 'tagCode', 'activatedAt']);
+  assert.ok(param('/pets/{petId}/ptag-location-reports', 'ptagId'));
+
+  assert.equal(param('/devices/support/bug-reports', 'submittedFrom'), undefined);
+  assert.ok(param('/devices/support/bug-reports', 'submittedAtFrom'));
+  assert.equal(param('/devices/support/bug-reports', 'clientRequestId').schema.format, 'uuid');
+  assert.deepEqual(param('/notifications/system', 'severity').schema.enum, ['info', 'warning', 'critical']);
+  assert.deepEqual(param('/devices', 'runtimeProfile').schema.enum, ['desktop_sidecar', 'linux_edge']);
+  assert.deepEqual(param('/devices/{deploymentId}/cameras', 'sortBy').schema.enum, [
+    'updatedAt', 'createdAt', 'name', 'did', 'sourceType',
+  ]);
+  for (const field of ['createdAt', 'updatedAt']) {
+    assert.ok(spec.paths['/devices/{deploymentId}/cameras'].get.responses['200'].content['application/json'].schema
+      .properties.data.properties.cameras.items.required.includes(field));
+  }
+
+  assert.deepEqual(param('/commerce/orders', 'sortBy').schema.enum, ['createdAt', 'updatedAt', 'status']);
+  assert.ok(param('/commerce/orders', 'supplierOrganizationId'));
+  assert.ok(param('/commerce/manual-payments', 'confirmedAtFrom'));
+  assert.deepEqual(param('/commerce/discount-codes', 'sortBy').schema, {
+    type: 'string', default: 'shopName', enum: ['shopName', 'shopCode', 'price'],
+  });
+  assert.ok(param('/subscriptions/payments', 'paymentStatus').schema.enum.includes('tokenization_ready'));
+  assert.deepEqual(param('/subscriptions/promo-codes', 'planCode').schema.enum, ['basic', 'pro', 'travel']);
+  assert.equal(param('/reference-data/anthelmintic-brands', 'sortOrder').schema.default, 'asc');
+  const listingItem = spec.paths['/reference-data/adoption-listings'].get.responses['200'].content['application/json']
+    .schema.properties.data.properties.listings.items;
+  assert.ok(listingItem.required.includes('siteName'));
+  assert.ok(listingItem.required.includes('sourceCreatedAt'));
+  assert.deepEqual(param('/reference-data/adoption-listings', 'sortBy').schema.enum, [
+    'sourceCreatedAt', 'ageMonths', 'name',
+  ]);
 });
