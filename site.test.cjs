@@ -476,7 +476,10 @@ test('payment returns do not expose swallowed errors or claim payment success', 
 test('subscription contracts distinguish scope, checkout outcomes and catalog refinements', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   assert.deepEqual(spec.paths['/subscriptions/plans'].get['x-permission-keys'], []);
-  assert.match(spec.paths['/subscriptions/payments'].get['x-permission-rule'], /list_all is excluded/);
+  const payments = spec.paths['/subscriptions/payments'].get;
+  assert.match(payments['x-permission-rule'], /subscription\.payment\.list_all may list across subscribers or filter by userId/);
+  assert.match(payments['x-permission-rule'], /subscription\.payment\.list must supply their own userId/);
+  assert.equal(payments.parameters.find((parameter) => parameter.name === 'userId').required, false);
   assert.match(spec.paths['/users/{userId}/subscriptions'].get.description, /Only a first self-read/);
   const entitlement = spec.paths['/users/{userId}/subscriptions'].get.responses['200'].content['application/json'].schema.properties.data;
   assert.deepEqual(entitlement.required.slice().sort(), [
@@ -1071,7 +1074,7 @@ test('owned order detail documents optional active refundRequest while supplier,
 
 test('Stage 1-4 list query standardization updates parameters, sorts, and projected summaries', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  assert.equal(spec.info.version, '2026-12-10.1');
+  assert.equal(spec.info.version, '2026-12-10.2');
   const param = (path, name) => spec.paths[path].get.parameters.find(item => item.name === name);
 
   assert.equal(param('/audits', 'from'), undefined);

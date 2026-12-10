@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-10.1
+  version: 2026-12-10.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -69592,8 +69592,8 @@ paths:
       summary: List Subscription Payments
       operationId: R281
       x-permission-rule: >-
-        With userId, requires subscription.payment.list and the caller's own user ID; list_all is excluded. Without
-        userId, requires subscription.payment.list_all for the unscoped list.
+        Internal callers with subscription.payment.list_all may list across subscribers or filter by userId.
+        Callers with subscription.payment.list must supply their own userId.
       description: >-
         Lists subscription purchase attempts, not individual recurring charges. Omitting status includes all
         statuses. Dates are inclusive UTC timestamps ending in Z; createdAtFrom must not exceed createdAtTo.
@@ -69859,7 +69859,8 @@ paths:
       - name: userId
         in: query
         required: false
-        description: Subscriber self scope. Omit for the global internal list.
+        description: Subscriber ID. Required and restricted to the caller's own ID for subscription.payment.list.
+          Optional with subscription.payment.list_all.
         schema:
           type: string
           pattern: '^[a-fA-F0-9]{24}$'
