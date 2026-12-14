@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-14.1
+  version: 2026-12-14.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -6557,12 +6557,12 @@ paths:
       summary: Create Guest Draft
       operationId: R182
       description: >-
-        Creates a guest order using the matching x-checkout-token issued by the quote endpoint and
-        copies its printing photos and any optional adoption document. Checkout access lasts 30 minutes. Replays return the existing
-        order without changing billing or shipping. For HK pickup, send only recipient contact,
-        country and pickup.netCode; the server saves the point's address. No waybill is created. See
-        request fields for billing and pickup rules. paymentMode selects gateway (default) or manual;
-        manual orders stay unpaid until staff confirmation or cancellation.
+        New drafts allow at most 20 PTag and PTag Air units combined. An oversized quote returns
+        400 common.invalidBodyParams and stays unconsumed.
+        Use x-checkout-token issued by the quote endpoint. Drafts copy printing photos and optional adoption documents.
+        Replays within 30 minutes preserve billing and shipping. For HK pickup, supply recipient contact,
+        country and pickup.netCode. The server saves the address. No waybill is created.
+        paymentMode defaults to gateway. Manual orders await staff confirmation or cancellation.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -6937,7 +6937,7 @@ paths:
       operationId: R183
       x-public: true
       description: >-
-        Calculates prices for 1-20 PTag or PTag Air selections and returns a quote valid for 15 minutes, its
+        Calculates prices for 1-20 PTag and PTag Air units in total and returns a quote valid for 15 minutes, its
         checkout token, and explicit units for photo upload. An optional shopCode sets the fixed per-unit price for
         PTag Air only; standard PTag rejects it. Mixed carts may apply codes to Air lines. promotionCode is unsupported.
         One configured delivery fee applies to the whole quote, independent of
@@ -9852,6 +9852,8 @@ paths:
       summary: Create unpaid customer order
       operationId: Createunpaidcustomerorder
       description: >-
+        New orders allow at most 20 PTag and PTag Air units combined. An oversized quote returns
+        400 common.invalidBodyParams and stays unconsumed.
         Internal create_any plus the matching quote token. Creates awaiting_payment for the selected
         customer, not the staff operator. Manual payment only; omitting paymentMode selects manual.
         Reuses quote consumption, pricing, photos, any optional adoption document and delivery
@@ -76026,12 +76028,12 @@ paths:
       summary: Create User Draft
       operationId: R181
       description: >-
-        Creates or resumes an active user's order using the matching quote token and copies its
-        printing photos and any optional adoption document. Can claim a guest draft, but cannot transfer an owned draft. Checkout access
-        lasts 30 minutes; replays require unexpired access and preserve billing and shipping. HK
-        pickup resolves the point before saving; no waybill is created. See request fields for billing
-        and pickup rules. paymentMode selects gateway (default) or manual; manual orders stay unpaid
-        until staff confirmation or cancellation.
+        New drafts allow at most 20 PTag and PTag Air units combined. An oversized quote returns
+        400 common.invalidBodyParams and stays unconsumed.
+        Active users can claim guest drafts with the matching quote token. Owned drafts cannot transfer.
+        Copies printing photos and optional adoption documents. Replays within 30 minutes preserve billing
+        and shipping. HK pickup resolves before saving. No waybill is created. paymentMode defaults to
+        gateway. Manual orders await staff confirmation or cancellation.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -76499,12 +76501,12 @@ paths:
       summary: Create Organization Draft
       operationId: createOrganizationCheckoutDraft
       description: >-
-        Creates or resumes a draft for the selected active organization using the matching quote
-        token and copies any optional adoption document. Stores the organization and purchasing staff in purchasedBy. Another authorized member
-        can retry without replacing the original staff actor. Guest claims require the checkout token;
-        owned orders cannot transfer. Checkout access lasts 30 minutes. HK pickup resolves before
-        saving. No payment or waybill is created. paymentMode selects gateway (default) or manual;
-        manual orders stay unpaid until staff confirmation or cancellation.
+        New drafts allow at most 20 PTag and PTag Air units combined. An oversized quote returns
+        400 common.invalidBodyParams and stays unconsumed.
+        Use the matching quote token, including guest claims. Copies optional adoption documents.
+        Authorized organization members can retry within 30 minutes without replacing the original staff actor
+        in purchasedBy. Owned orders cannot transfer. HK pickup resolves before saving. No payment
+        or waybill is created. paymentMode defaults to gateway. Manual orders await staff confirmation or cancellation.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -94566,6 +94568,7 @@ components:
       type: object
       properties:
         items:
+          description: Quantities across all selections must sum to at most 20. An omitted quantity counts as one.
           minItems: 1
           maxItems: 20
           type: array
@@ -94594,7 +94597,7 @@ components:
                 default: 1
                 type: integer
                 minimum: 1
-                maximum: 99
+                maximum: 20
               shopCode:
                 type: string
                 minLength: 1
@@ -100457,7 +100460,7 @@ components:
                 default: 1
                 type: integer
                 minimum: 1
-                maximum: 99
+                maximum: 20
               shopCode:
                 type: string
                 minLength: 1
@@ -100555,7 +100558,7 @@ components:
           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
         units:
           type: array
-          maxItems: 1980
+          maxItems: 20
           readOnly: true
           description: Explicit unit identities for photo uploads.
           x-implementation-status: deployed
@@ -102065,7 +102068,7 @@ components:
         unitIndex:
           type: integer
           minimum: 0
-          maximum: 1979
+          maximum: 19
         itemIndex:
           type: integer
           minimum: 0
@@ -102073,7 +102076,7 @@ components:
         quantityIndex:
           type: integer
           minimum: 0
-          maximum: 98
+          maximum: 19
         productId:
           type: string
           pattern: ^[a-fA-F0-9]{24}$

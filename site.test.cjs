@@ -1072,9 +1072,24 @@ test('owned order detail documents optional active refundRequest while supplier,
   assert.equal(listSummary.properties.refundRequest, undefined);
 });
 
+test('checkout limits combined PTag quantities when quoting and creating any new order', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  assert.equal(spec.info.version, '2026-12-14.2');
+  const quote = spec.paths['/commerce/checkouts/quotes'].post;
+  const request = quote.requestBody.content['application/json'].schema;
+  const items = spec.components.schemas[request.$ref.split('/').pop()].properties.items;
+  assert.equal(items.items.properties.quantity.maximum, 20);
+  assert.match(items.description, /sum to at most 20/);
+  assert.equal(spec.components.schemas.Response_checkoutQuoteSchema.properties.units.maxItems, 20);
+  for (const path of ['/commerce/checkouts/drafts', '/users/{userId}/commerce/checkouts/drafts',
+    '/organizations/{organizationId}/commerce/checkouts/drafts', '/commerce/orders']) {
+    assert.match(spec.paths[path].post.description, /at most 20 PTag and PTag Air units combined/);
+    assert.ok(spec.paths[path].post.responses['400']);
+  }
+});
+
 test('deployment pet-camera links use workspace permissions and a path-only filter', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  assert.equal(spec.info.version, '2026-12-14.1');
   const operation = spec.paths['/devices/{deploymentId}/pet-camera-links'].get;
   assert.deepEqual(operation.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
   assert.deepEqual(operation['x-permission-keys'], ['device.pet_camera_link.list_any', 'device.pet_camera_link.list']);
