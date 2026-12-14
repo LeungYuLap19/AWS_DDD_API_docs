@@ -167,7 +167,7 @@ test('audited domains document every declared error and permission rule', () => 
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 21, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
-    'device-provisioning': 3, 'device-account': 3, device: 8, camera: 6, notifications: 21, support: 6, 'pet-profile': 17,
+    'device-provisioning': 3, 'device-account': 3, device: 8, camera: 7, notifications: 21, support: 6, 'pet-profile': 17,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
     'pet-recovery': 6, ptag: 9, 'reference-catalogs': 12,
   };
@@ -1072,9 +1072,30 @@ test('owned order detail documents optional active refundRequest while supplier,
   assert.equal(listSummary.properties.refundRequest, undefined);
 });
 
+test('deployment pet-camera links use workspace permissions and a path-only filter', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  assert.equal(spec.info.version, '2026-12-14.1');
+  const operation = spec.paths['/devices/{deploymentId}/pet-camera-links'].get;
+  assert.deepEqual(operation.security, [{ bearerAuth: [], apiKeyAuth: [] }]);
+  assert.deepEqual(operation['x-permission-keys'], ['device.pet_camera_link.list_any', 'device.pet_camera_link.list']);
+  assert.deepEqual(operation.parameters.map(item => item.name ?? item.$ref), [
+    'deploymentId', '#/components/parameters/ActingContext', '#/components/parameters/ActingOrganization',
+  ]);
+  assert.equal(operation.parameters[0].in, 'path');
+  assert.equal(operation.parameters[0].required, true);
+  assert.equal(operation.requestBody, undefined);
+  const data = operation.responses['200'].content['application/json'].schema.properties.data;
+  assert.deepEqual(data.required, ['links']);
+  assert.equal(data.properties.links.type, 'array');
+  assert.deepEqual(data.properties.links.items.required, ['cameraId', 'did', 'petId']);
+  const device = spec.paths['/devices/pet-camera-links'].get;
+  assert.deepEqual(device.security, [{ apiKeyAuth: [] }]);
+  assert.ok(device.parameters.some(item => item.$ref === '#/components/parameters/x-signature'));
+  assert.ok(device.parameters.some(item => item.name === 'dids' && item.required));
+});
+
 test('Stage 1-4 list query standardization updates parameters, sorts, and projected summaries', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  assert.equal(spec.info.version, '2026-12-10.2');
   const param = (path, name) => spec.paths[path].get.parameters.find(item => item.name === name);
 
   assert.equal(param('/audits', 'from'), undefined);

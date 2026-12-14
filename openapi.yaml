@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-10.2
+  version: 2026-12-14.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -18618,6 +18618,263 @@ paths:
       x-permission-rule: >-
         Any of device.camera.list_any for any enabled deployment or device.camera.list for an enabled deployment
         of the acting owner.
+  /devices/{deploymentId}/pet-camera-links:
+    get:
+      tags:
+      - camera
+      summary: List Pet-Camera Links
+      operationId: R291
+      description: >-
+        Lists current links between cameras on one enabled deployment and pets visible to the caller.
+        Returns an empty links array when no links qualify. The cameraId identifies the camera record and
+        did identifies its stream. This operation accepts no query parameters or request body.
+        Device clients continue to use the signed GET /devices/pet-camera-links operation.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/camera/src/router.ts
+      responses:
+        '200':
+          description: Current pet-camera links retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    const: true
+                  message:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    required:
+                    - links
+                    properties:
+                      links:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - cameraId
+                          - did
+                          - petId
+                          properties:
+                            cameraId:
+                              type: string
+                              pattern: '^[A-Fa-f0-9]{24}$'
+                            did:
+                              type: string
+                            petId:
+                              type: string
+                              pattern: '^[A-Fa-f0-9]{24}$'
+                          additionalProperties: false
+                    additionalProperties: false
+                additionalProperties: true
+              example:
+                success: true
+                data:
+                  links:
+                  - cameraId: '670000000000000000000001'
+                    did: '123456789'
+                    petId: '660000000000000000000001'
+        '400':
+          description: Invalid request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.invalidPathParam
+                    - common.invalidQueryParams
+                    - common.invalidBodyParams
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: The deployment ID is missing, blank or longer than 128 characters.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+                common_invalidQueryParams:
+                  summary: common.invalidQueryParams
+                  description: This operation accepts no query parameters.
+                  value:
+                    success: false
+                    errorKey: common.invalidQueryParams
+                    error: Invalid query parameters
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: This operation accepts no request body.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.unauthorized
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: 'Authentication is missing, expired, or invalid.'
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: Access denied.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.forbidden
+                    - common.passwordChangeRequired
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: 'The caller lacks access, or the deployment is missing, disabled, or has no reachable owner.'
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_passwordChangeRequired:
+                  summary: common.passwordChangeRequired
+                  description: Change the temporary password before using this operation.
+                  value:
+                    success: false
+                    errorKey: common.passwordChangeRequired
+                    error: 'Change your initial password before accessing this service'
+        '429':
+          description: Rate limit exceeded.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.rateLimited
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: The request rate limit was exceeded; retry later.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+          headers:
+            Retry-After:
+              description: Seconds until retry when available.
+              schema:
+                type: integer
+                minimum: 1
+        4XX:
+          $ref: '#/components/responses/ClientError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+      x-permission-keys:
+      - device.pet_camera_link.list_any
+      - device.pet_camera_link.list
+      parameters:
+      - name: deploymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      x-permission-rule: >-
+        device.pet_camera_link.list requires ownership of the deployment and the pet in the selected workspace.
+        For another owner's pet, the organization also qualifies with an active owner-approved agreement
+        granting device.pet_camera_link.update for that pet. The agreement cannot grant the list permission.
+        device.pet_camera_link.list_any allows cross-owner reads on one enabled deployment with a current owner.
+        Both permissions exclude deleted pets and cameras outside the deployment.
   /external-identifiers/{identifierId}:
     patch:
       tags:
