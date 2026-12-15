@@ -4,6 +4,8 @@ Run `python -m http.server 8000` in this directory and open `http://localhost:80
 
 The reference describes 269 implemented operations across 191 paths. Manual-payment and staff-assisted order additions are preview-deployed at API commit `e911302`; five live read/denial/validation smoke checks pass, while full live settlement, provisioning and receipt delivery remain unverified. Organization drafts, supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
+OpenAPI `2026-12-15.4` documents recurring billing email fallback, paid period counts and pending plan status. A completed upgrade returns `200 upgraded`. A processing upgrade returns `202 upgrade_processing`. Both include the new plan price in `amount` and the prorated charge in `chargedAmount`.
+
 OpenAPI `2026-12-15.3` restores permanent removal through `DELETE /cameras/{cameraId}`. An account with `device.camera.delete` must currently own a linked deployment. Deleting a shared camera removes it from all linked accounts and devices, clears its monitoring selections and removes its current pet link.
 
 OpenAPI `2026-12-15.2` clarifies that switching accounts on an installation keeps its registered cameras. Provisioning shares those cameras with the new account's other enabled installations and brings their cameras to this installation. Each account keeps its own monitoring selection.

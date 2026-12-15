@@ -499,13 +499,22 @@ test('subscription contracts distinguish scope, checkout outcomes and catalog re
   const purchase = spec.paths['/users/{userId}/subscriptions/purchase'].post;
   for (const status of ['200', '201', '202', '402', '502', '503']) assert.ok(purchase.responses[status], status);
   assert.ok(!purchase.responses['400'].content['application/json'].schema.properties.errorKey.enum.includes('subscription.errors.planWithdrawn'));
-  assert.ok(purchase.responses['409'].content['application/json'].schema.properties.errorKey.enum.includes('payments.errors.upgradeQuoteChanged'));
+  const conflicts = purchase.responses['409'].content['application/json'].schema.properties.errorKey.enum;
+  assert.ok(conflicts.includes('payments.errors.upgradeQuoteChanged'));
+  assert.ok(conflicts.includes('subscription.errors.planWithdrawn'));
+  for (const [status, outcome] of [['200', 'upgraded'], ['202', 'upgrade_processing']]) {
+    const variants = purchase.responses[status].content['application/json'].schema.properties.data.anyOf;
+    const upgrade = variants.find(variant => variant.properties.status.const === outcome);
+    assert.ok(upgrade.required.includes('chargedAmount') && upgrade.required.includes('amount'));
+  }
+  assert.ok(purchase.responses['402'].content['application/json'].schema.properties.data.properties.requiresNewKey.const);
+  assert.ok(entitlement.properties.pendingPlan.required.includes('status'));
   const prefix = 'commerce_subscriptions_src_zodSchema_';
   assert.equal(spec.components.schemas[prefix + 'planSchemas_ts_updatePlanBodySchema'].minProperties, 1);
   assert.equal(spec.components.schemas[prefix + 'promoSchemas_ts_updatePromoCodeSchema'].minProperties, 1);
   assert.deepEqual(spec.paths['/subscriptions/promo-codes'].get.parameters.find(parameter => parameter.name === 'active').schema, { type: 'string', enum: ['true', 'false'] });
   const checkout = spec.paths['/users/{userId}/subscriptions/checkouts/{merchantReference}'].get;
-  assert.equal(checkout.parameters.find(parameter => parameter.name === 'merchantReference').schema.maxLength, 36);
+  assert.equal(checkout.parameters.find(parameter => parameter.name === 'merchantReference').schema.maxLength, 128);
   assert.equal(checkout.responses['200'].content['application/json'].schema.properties.data.properties.action.format, 'uri');
 });
 
@@ -814,7 +823,7 @@ test('camera deletion permanently unregisters a shared camera for either permiss
 test('pet profile documents composed permissions and public read projection', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const list = spec.paths['/pets'].get;
-  assert.equal(spec.info.version, '2026-12-15.3');
+  assert.equal(spec.info.version, '2026-12-15.4');
   const views = list.responses['200'].content['application/json'].schema.properties.data.anyOf;
   assert.equal(views.length, 2);
   for (const view of views) {

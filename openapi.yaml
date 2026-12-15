@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-15.3
+  version: 2026-12-15.4
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -13055,9 +13055,7 @@ paths:
                   errorKey:
                     type: string
                     enum:
-                    - payments.errors.paymentIntentNotFound
                     - payments.errors.purchaseNotFound
-                    - payments.errors.recurringScheduleNotFound
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -13069,15 +13067,6 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
-                payments_errors_paymentIntentNotFound:
-                  summary: payments.errors.paymentIntentNotFound
-                  description: >-
-                    Recurring renewal-retry reconciliation cannot find its payment intent. Unknown hosted intent
-                    callbacks are acknowledged with 200 instead.
-                  value:
-                    success: false
-                    errorKey: payments.errors.paymentIntentNotFound
-                    error: The payment callback does not match a payment intent.
                 payments_errors_purchaseNotFound:
                   summary: payments.errors.purchaseNotFound
                   description: A recurring result references a purchase that no longer exists.
@@ -13085,15 +13074,6 @@ paths:
                     success: false
                     errorKey: payments.errors.purchaseNotFound
                     error: The purchase could not be found.
-                payments_errors_recurringScheduleNotFound:
-                  summary: payments.errors.recurringScheduleNotFound
-                  description: >-
-                    A scheduled execution has no matching schedule. Unknown tokenization and reconciliation references
-                    are acknowledged with 200 instead.
-                  value:
-                    success: false
-                    errorKey: payments.errors.recurringScheduleNotFound
-                    error: The recurring schedule could not be found.
         '409':
           description: State conflict.
           content:
@@ -79574,8 +79554,8 @@ paths:
                         type: string
                         enum: [active, expired, cancelled]
                       source:
-                        type: string
-                        enum: [trial, payment, admin-grant]
+                        type: [string, 'null']
+                        enum: [trial, payment, admin-grant, null]
                       startedAt:
                         type: [string, 'null']
                         format: date-time
@@ -79598,7 +79578,6 @@ paths:
                         - tokenization_pending
                         - tokenization_ready
                         - card_replacement_pending
-                        - first_charge_pending
                         - schedule_pending
                         - active
                         - action_required
@@ -79614,13 +79593,17 @@ paths:
                       successfulExecutions:
                         type: integer
                         minimum: 0
-                        description: 'Number of successful recurring charges.'
+                        description: 'Successful recurring payments, including the prepaid first period and recovered renewals.'
                       scheduleReference:
                         type: [string, 'null']
                       pendingPlan:
                         type: [object, 'null']
-                        required: [purchaseId, code, billingMode, amount, intervalDays, effectiveAt]
+                        required: [purchaseId, code, billingMode, amount, intervalDays, effectiveAt, status]
                         properties:
+                          status:
+                            type: string
+                            enum: [requested, scheduled]
+                            description: Only a scheduled plan takes effect at effectiveAt.
                           purchaseId:
                             type: string
                           code:
@@ -80189,7 +80172,7 @@ paths:
         schema:
           type: string
           minLength: 1
-          maxLength: 36
+          maxLength: 128
           pattern: '^[A-Za-z0-9_-]+$'
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -82053,11 +82036,11 @@ paths:
       operationId: R164
       x-permission-rule: Requires subscription.subscription.purchase and the caller's own user ID. No broad-user override exists.
       description: >-
-        Creates a CreditCard purchase or changes the caller's plan. Travel is one-time only. A new recurring
-        purchase opens card verification; entitlement starts after the first successful charge. Recurring upgrades
-        return 200, downgrades 202, and new checkouts 201. Reuse the same key only for a resumable attempt; terminal
-        attempts require a new key. Prices come from the active plan catalog. All billing address fields and a
-        verified user email are required.
+        Starts checkout (201) or changes a paid recurring plan. Card verification alone grants no access.
+        A settled first charge triggers activation and scheduling of future payments. A completed upgrade returns
+        200. A processing upgrade or scheduled downgrade returns 202. Retry uncertain payments with the same key.
+        Use a new key after a terminal failure. Travel requires a one-time card payment. Card checkout requires
+        billing address details. Supply billing.email when the account has no verified email.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -82065,7 +82048,7 @@ paths:
       responses:
         '200':
           description: >-
-            Recurring upgrade completed or still processing; inspect data.status. A declined charge returns 402.
+            Recurring upgrade completed. Amount is the new plan price and chargedAmount is the prorated charge.
           content:
             application/json:
               schema:
@@ -82099,11 +82082,11 @@ paths:
                           const: recurring
                         status:
                           type: string
-                          enum:
-                          - upgraded
-                          - processing
-                          - failed
+                          const: upgraded
                         amount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        chargedAmount:
                           type: string
                           pattern: '^\d+(?:\.\d{1,2})?$'
                         currency:
@@ -82125,6 +82108,7 @@ paths:
                       - billingMode
                       - status
                       - amount
+                      - chargedAmount
                       - currency
                       - effectiveAt
                       - adjust
@@ -82301,7 +82285,7 @@ paths:
                       additionalProperties: false
                 additionalProperties: true
         '202':
-          description: Downgrade scheduled for data.effectiveAt.
+          description: Upgrade processing or downgrade scheduled for data.effectiveAt. Inspect data.status.
           content:
             application/json:
               schema:
@@ -82318,6 +82302,54 @@ paths:
                     type: string
                   data:
                     anyOf:
+                    - type: object
+                      properties:
+                        subscriptionPurchaseId:
+                          type: string
+                          minLength: 1
+                          maxLength: 64
+                        planCode:
+                          type: string
+                          enum:
+                          - basic
+                          - pro
+                          - travel
+                        billingMode:
+                          type: string
+                          const: recurring
+                        status:
+                          type: string
+                          const: upgrade_processing
+                        amount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        chargedAmount:
+                          type: string
+                          pattern: '^\d+(?:\.\d{1,2})?$'
+                        currency:
+                          type: string
+                          const: HKD
+                        effectiveAt:
+                          type: string
+                          format: date-time
+                          pattern: >-
+                            ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|([+-](?:[01]\d|2[0-3]):[0-5]\d)))$
+                        adjust:
+                          type: string
+                          enum:
+                          - scheduled
+                          - pending
+                      required:
+                      - subscriptionPurchaseId
+                      - planCode
+                      - billingMode
+                      - status
+                      - amount
+                      - chargedAmount
+                      - currency
+                      - effectiveAt
+                      - adjust
+                      additionalProperties: false
                     - type: object
                       properties:
                         subscriptionPurchaseId:
@@ -82381,7 +82413,9 @@ paths:
                     - subscription.errors.billingCountryRequired
                     - subscription.errors.billingPostalCodeRequired
                     - subscription.errors.billingStateRequired
-                    - subscription.errors.travelOneTimeOnly
+                    - subscription.errors.planRequiresOneTime
+                    - subscription.errors.recurringRequiresCreditCard
+                    - subscription.errors.travelRequiresCreditCard
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -82449,13 +82483,27 @@ paths:
                     success: false
                     errorKey: subscription.errors.billingStateRequired
                     error: A billing state or region is required for card payments.
-                subscription_errors_travelOneTimeOnly:
-                  summary: subscription.errors.travelOneTimeOnly
+                subscription_errors_travelRequiresCreditCard:
+                  summary: subscription.errors.travelRequiresCreditCard
+                  description: Use CreditCard for Travel.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.travelRequiresCreditCard
+                    error: 'Travel purchases require a credit card.'
+                subscription_errors_recurringRequiresCreditCard:
+                  summary: subscription.errors.recurringRequiresCreditCard
+                  description: Use CreditCard for recurring payments.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.recurringRequiresCreditCard
+                    error: 'Recurring subscription billing requires a credit card.'
+                subscription_errors_planRequiresOneTime:
+                  summary: subscription.errors.planRequiresOneTime
                   description: Travel only accepts billingMode one_time.
                   value:
                     success: false
-                    errorKey: subscription.errors.travelOneTimeOnly
-                    error: Travel access is available as a one-time purchase only.
+                    errorKey: subscription.errors.planRequiresOneTime
+                    error: 'This plan requires a one-time payment.'
         '401':
           description: Authentication required.
           content:
@@ -82501,6 +82549,7 @@ paths:
                 - success
                 - errorKey
                 - error
+                - data
                 properties:
                   success:
                     const: false
@@ -82514,6 +82563,12 @@ paths:
                     description: Localized human-readable message.
                   requestId:
                     type: string
+                  data:
+                    type: object
+                    required: [status, requiresNewKey]
+                    properties:
+                      status: { const: failed }
+                      requiresNewKey: { const: true }
                   details:
                     type: object
                     additionalProperties: true
@@ -82525,7 +82580,8 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.upgradeChargeDeclined
-                    error: payments.errors.upgradeChargeDeclined
+                    error: 'The upgrade payment was declined. Your current plan is unchanged.'
+                    data: { status: failed, requiresNewKey: true }
         '403':
           description: Access denied.
           content:
@@ -82576,7 +82632,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.returnUrlNotAllowed
-                    error: payments.errors.returnUrlNotAllowed
+                    error: 'The payment return URL is not allowed.'
         '404':
           description: Not found.
           content:
@@ -82627,7 +82683,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.purchaseNotFound
-                    error: payments.errors.purchaseNotFound
+                    error: 'The purchase could not be found.'
         '409':
           description: State conflict.
           content:
@@ -82651,6 +82707,10 @@ paths:
                     - subscription.errors.downgradeRequiresRecurring
                     - subscription.errors.idempotencyConflict
                     - subscription.errors.planNotPurchasable
+                    - subscription.errors.planIntervalInvalid
+                    - subscription.errors.planRequiresOneTime
+                    - subscription.errors.planWithdrawn
+                    - subscription.errors.downgradePending
                     - subscription.errors.purchaseNotPayable
                     - subscription.errors.replacementPending
                     - subscription.errors.travelAlreadyActive
@@ -82690,6 +82750,34 @@ paths:
                     additionalProperties: true
                 additionalProperties: false
               examples:
+                subscription_errors_downgradePending:
+                  summary: subscription.errors.downgradePending
+                  description: Resolve the pending plan change before requesting another.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.downgradePending
+                    error: 'A plan change is already scheduled for this subscription.'
+                subscription_errors_planWithdrawn:
+                  summary: subscription.errors.planWithdrawn
+                  description: The plan no longer accepts new purchases.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.planWithdrawn
+                    error: 'The selected plan is no longer available for purchase.'
+                subscription_errors_planRequiresOneTime:
+                  summary: subscription.errors.planRequiresOneTime
+                  description: The selected plan only supports a one-time purchase.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.planRequiresOneTime
+                    error: 'This plan requires a one-time payment.'
+                subscription_errors_planIntervalInvalid:
+                  summary: subscription.errors.planIntervalInvalid
+                  description: The catalog interval is outside the supported billing range.
+                  value:
+                    success: false
+                    errorKey: subscription.errors.planIntervalInvalid
+                    error: 'The selected plan has an invalid billing interval.'
                 payments_errors_downgradePending:
                   summary: payments.errors.downgradePending
                   description: Another next-period plan change is pending or conflicts with this request.
@@ -82773,21 +82861,21 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.purchaseMismatch
-                    error: payments.errors.purchaseMismatch
+                    error: 'The purchase identity did not match the requested payment.'
                 payments_errors_networkNotAllowed:
                   summary: payments.errors.networkNotAllowed
                   description: The requested network is not allowed by the stored purchase.
                   value:
                     success: false
                     errorKey: payments.errors.networkNotAllowed
-                    error: payments.errors.networkNotAllowed
+                    error: 'The requested payment network is not allowed for this purchase.'
                 payments_errors_idempotencyConflict:
                   summary: payments.errors.idempotencyConflict
                   description: The payment key already identifies different payment terms or return URL.
                   value:
                     success: false
                     errorKey: payments.errors.idempotencyConflict
-                    error: payments.errors.idempotencyConflict
+                    error: 'The idempotency key was already used with different payment details.'
                 payments_errors_paymentConfirmationPending:
                   summary: payments.errors.paymentConfirmationPending
                   description: >-
@@ -82803,49 +82891,49 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringAlreadyConfigured
-                    error: payments.errors.recurringAlreadyConfigured
+                    error: 'Recurring billing is already configured for this subscription.'
                 payments_errors_recurringSchedulePending:
                   summary: payments.errors.recurringSchedulePending
                   description: The recurring schedule is not yet in a usable active state.
                   value:
                     success: false
                     errorKey: payments.errors.recurringSchedulePending
-                    error: payments.errors.recurringSchedulePending
+                    error: 'The recurring schedule is still being submitted to the payment provider.'
                 payments_errors_recurringScheduleNotFound:
                   summary: payments.errors.recurringScheduleNotFound
                   description: No recurring schedule exists for this purchase.
                   value:
                     success: false
                     errorKey: payments.errors.recurringScheduleNotFound
-                    error: payments.errors.recurringScheduleNotFound
+                    error: 'The recurring schedule could not be found.'
                 payments_errors_recurringScheduleReconciliationRequired:
                   summary: payments.errors.recurringScheduleReconciliationRequired
                   description: Stored recurring terms cannot be reconciled with the provider schedule.
                   value:
                     success: false
                     errorKey: payments.errors.recurringScheduleReconciliationRequired
-                    error: payments.errors.recurringScheduleReconciliationRequired
+                    error: 'The recurring schedule is missing its provider identity and must be reconciled.'
                 payments_errors_recurringReEnrollmentRequired:
                   summary: payments.errors.recurringReEnrollmentRequired
                   description: The completed recurring schedule requires re-enrollment.
                   value:
                     success: false
                     errorKey: payments.errors.recurringReEnrollmentRequired
-                    error: payments.errors.recurringReEnrollmentRequired
+                    error: 'The recurring schedule has completed and must be re-enrolled before the plan can change.'
                 payments_errors_recurringTokenizationIncomplete:
                   summary: payments.errors.recurringTokenizationIncomplete
                   description: Card verification or schedule setup has not finished.
                   value:
                     success: false
                     errorKey: payments.errors.recurringTokenizationIncomplete
-                    error: payments.errors.recurringTokenizationIncomplete
+                    error: 'Card setup for recurring billing has not been completed yet.'
                 payments_errors_recurringActionRequired:
                   summary: payments.errors.recurringActionRequired
                   description: The recurring schedule needs customer or staff action before a plan change.
                   value:
                     success: false
                     errorKey: payments.errors.recurringActionRequired
-                    error: payments.errors.recurringActionRequired
+                    error: 'The recurring schedule needs attention before the plan can change.'
                 payments_errors_upgradePending:
                   summary: payments.errors.upgradePending
                   description: An upgrade charge or its application is still pending.
@@ -82859,7 +82947,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.downgradeEffectiveDateInvalid
-                    error: payments.errors.downgradeEffectiveDateInvalid
+                    error: 'The scheduled downgrade date is invalid.'
                 payments_errors_recurringAdjustConflict:
                   summary: payments.errors.recurringAdjustConflict
                   description: >-
@@ -82884,21 +82972,21 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.upgradeNotPayable
-                    error: payments.errors.upgradeNotPayable
+                    error: 'This plan change has no amount due now.'
                 payments_errors_upgradeCurrentPeriodUnsettled:
                   summary: payments.errors.upgradeCurrentPeriodUnsettled
                   description: The current billing period is not confirmed paid; no upgrade top-up can be charged.
                   value:
                     success: false
                     errorKey: payments.errors.upgradeCurrentPeriodUnsettled
-                    error: payments.errors.upgradeCurrentPeriodUnsettled
+                    error: 'The current billing period has not been charged yet. Try the upgrade again after it settles.'
                 payments_errors_upgradeQuoteChanged:
                   summary: payments.errors.upgradeQuoteChanged
                   description: The current top-up differs from expectedChargeAmount; show a fresh quote before retrying.
                   value:
                     success: false
                     errorKey: payments.errors.upgradeQuoteChanged
-                    error: payments.errors.upgradeQuoteChanged
+                    error: 'The upgrade price changed since it was shown. Review the new amount and confirm again.'
         '422':
           description: Request cannot be applied.
           content:
@@ -82932,7 +83020,7 @@ paths:
               examples:
                 subscription_errors_billingEmailRequired:
                   summary: subscription.errors.billingEmailRequired
-                  description: The user must have a verified email identifier; billing cannot override it.
+                  description: Supply billing.email if the account has no verified email.
                   value:
                     success: false
                     errorKey: subscription.errors.billingEmailRequired
@@ -82957,7 +83045,7 @@ paths:
                   value:
                     success: false
                     errorKey: payments.errors.recurringIntervalMissing
-                    error: payments.errors.recurringIntervalMissing
+                    error: 'The recurring purchase is missing its billing interval.'
         '429':
           description: Rate limit exceeded.
           content:
@@ -83010,6 +83098,7 @@ paths:
                     type: string
                     enum:
                     - payments.errors.paymentConfirmationPending
+                    - payments.errors.invalidRecurringAdjustResponse
                     - common.internalError
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -83023,11 +83112,18 @@ paths:
                   data:
                     type: object
                     description: >-
-                      For an uncertain downgrade, status is confirmation_pending and retry specifies the same
+                      For an uncertain upgrade or downgrade, status is confirmation_pending and retry specifies the same
                       idempotency key.
                     additionalProperties: true
                 additionalProperties: false
               examples:
+                payments_errors_invalidRecurringAdjustResponse:
+                  summary: payments.errors.invalidRecurringAdjustResponse
+                  description: The provider returned an invalid schedule adjustment response.
+                  value:
+                    success: false
+                    errorKey: payments.errors.invalidRecurringAdjustResponse
+                    error: 'The payment provider returned an invalid recurring payment adjustment response.'
                 payments_errors_paymentConfirmationPending:
                   summary: payments.errors.paymentConfirmationPending
                   description: >-
@@ -98153,7 +98249,8 @@ components:
           - recurring
         requestedNetwork:
           type: string
-          const: CreditCard
+          enum: [Alipay, Wechat, CUP, CreditCard, Fps, Octopus]
+          description: Checkout also checks the networks allowed by the purchase. Recurring and Travel require CreditCard.
         returnContext:
           type: object
           properties:
@@ -98175,7 +98272,6 @@ components:
           type: string
           minLength: 1
           maxLength: 128
-          pattern: '^[A-Za-z0-9._:-]+$'
         expectedChargeAmount:
           type: string
           pattern: '^(?:0|[1-9]\d{0,15})\.\d{2}$'
@@ -98185,6 +98281,10 @@ components:
         billing:
           type: object
           properties:
+            email:
+              type: string
+              format: email
+              description: Fallback when the user has no verified email.
             address:
               type: string
               minLength: 1
@@ -98208,24 +98308,31 @@ components:
               type: string
               pattern: '^\+[1-9]\d{1,14}$'
               description: Optional E.164 phone override; otherwise a verified user phone is required.
-          required:
-          - address
-          - state
-          - country
-          - postalCode
           additionalProperties: false
           description: >-
-            Required for CreditCard. Email comes from the user's verified identifier; phone uses this override or
-            a verified phone identifier.
+            CreditCard requires address, state, country and postal code. A verified email takes precedence over billing.email.
       required:
       - planCode
       - billingMode
       - requestedNetwork
       - returnContext
       - idempotencyKey
-      - billing
       additionalProperties: false
       allOf:
+      - if:
+          properties:
+            requestedNetwork: { const: CreditCard }
+        then:
+          required: [billing]
+          properties:
+            billing:
+              required: [address, state, country, postalCode]
+      - if:
+          properties:
+            billingMode: { const: recurring }
+        then:
+          properties:
+            requestedNetwork: { const: CreditCard }
       - if:
           properties:
             planCode:
@@ -98234,6 +98341,7 @@ components:
           properties:
             billingMode:
               const: one_time
+            requestedNetwork: { const: CreditCard }
     commerce_subscriptions_src_zodSchema_subscriptionPaymentContractSchema_ts_cancelSubscriptionRequestSchema:
       type: object
       properties:
@@ -100976,9 +101084,11 @@ components:
             type: string
             enum:
             - upgraded
-            - processing
-            - failed
+            - upgrade_processing
           amount:
+            type: string
+            pattern: ^\d+(?:\.\d{1,2})?$
+          chargedAmount:
             type: string
             pattern: ^\d+(?:\.\d{1,2})?$
           currency:
@@ -100999,6 +101109,7 @@ components:
         - billingMode
         - status
         - amount
+        - chargedAmount
         - currency
         - effectiveAt
         - adjust
