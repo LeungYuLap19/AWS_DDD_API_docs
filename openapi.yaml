@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-15.1
+  version: 2026-12-15.2
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -2458,8 +2458,9 @@ paths:
       operationId: R013
       description: >-
         Registers or rebinds a deployment under the personal account or acting organization. Returns a single-use
-        token for claim-secret. Same-owner registration keeps the current signing secret; an owner change replaces
-        it.
+        token for claim-secret. Same-owner registration keeps the current signing secret. An owner change replaces
+        the secret and retains the deployment's registered cameras. Provisioning synchronizes these cameras
+        bidirectionally with the new owner's other enabled deployments. Monitoring selections remain account-specific.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -18331,7 +18332,8 @@ paths:
       description: >-
         Lists cameras bound to the enabled deployment, most recently updated first by default, without pagination.
         Supports search, sourceType, sortBy, and sortOrder; unknown query parameters are rejected. The path
-        identifies the deployment and the server resolves its current owner. Stream credentials are excluded.
+        identifies the deployment and the server resolves its current owner. The list includes cameras retained
+        across account changes on that installation. Stream credentials are excluded.
       security:
       - bearerAuth: []
         apiKeyAuth: []

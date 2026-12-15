@@ -4,6 +4,8 @@ Run `python -m http.server 8000` in this directory and open `http://localhost:80
 
 The reference describes 269 implemented operations across 191 paths. Manual-payment and staff-assisted order additions are preview-deployed at API commit `e911302`; five live read/denial/validation smoke checks pass, while full live settlement, provisioning and receipt delivery remain unverified. Organization drafts, supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
+OpenAPI `2026-12-15.2` clarifies that switching accounts on an installation keeps its registered cameras. Provisioning shares those cameras with the new account's other enabled installations and brings their cameras to this installation. Each account keeps its own monitoring selection.
+
 OpenAPI `2026-12-15.1` adds `coverUrl` to default `GET /pets` results for personal, organization, and global lists. The first profile photo must be verified. Missing or unverified covers return `null`. Fetch the list again after five minutes to refresh signed URLs.
 
 OpenAPI `2026-12-14.2` caps new quotes and orders at 20 PTag and PTag Air units combined. A cart with quantities 10 and 10 is valid. Quantities 10 and 12 exceed the limit. Draft creation checks the stored quote again, including for staff-created orders.
