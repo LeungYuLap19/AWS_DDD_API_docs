@@ -800,10 +800,21 @@ test('signed device routes document the conditional camera agreement separately'
   assert.match(spec.paths['/devices/upload/policy'].get.description, /configured maximum/);
 });
 
+test('camera deletion permanently unregisters a shared camera for either permission', () => {
+  const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
+  const operation = spec.paths['/cameras/{cameraId}'].delete;
+  assert.deepEqual(operation['x-permission-keys'], ['device.camera.delete_any', 'device.camera.delete']);
+  assert.match(operation.description, /all linked deployments, including those owned by other accounts/);
+  const result = operation.responses['200'].content['application/json'].schema.properties.data.properties;
+  assert.equal(result.detached.const, true);
+  assert.equal(result.cameraDeleted.const, true);
+  assert.deepEqual(result.petLinksCleared.enum, [0, 1]);
+});
+
 test('pet profile documents composed permissions and public read projection', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const list = spec.paths['/pets'].get;
-  assert.equal(spec.info.version, '2026-12-15.2');
+  assert.equal(spec.info.version, '2026-12-15.3');
   const views = list.responses['200'].content['application/json'].schema.properties.data.anyOf;
   assert.equal(views.length, 2);
   for (const view of views) {

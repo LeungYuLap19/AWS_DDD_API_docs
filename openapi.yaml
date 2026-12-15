@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-15.2
+  version: 2026-12-15.3
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -5111,9 +5111,9 @@ paths:
       summary: Delete Camera
       operationId: R135
       description: >-
-        Detaches the camera from the acting owner’s deployments, or all deployments with delete_any. The last
-        detach deletes the camera and clears remaining selections and its pet link. A partial detach can clear the
-        acting owner’s selection and pet link.
+        Permanently unregisters this camera from all linked deployments, including those owned by other accounts.
+        The same transaction removes its DID from every monitoring selection and deletes its current pet-camera link.
+        Pet ownership, historical clips and behavior records are preserved. A repeat request returns 404.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -5149,10 +5149,13 @@ paths:
                         type: string
                       detached:
                         type: boolean
+                        const: true
                       cameraDeleted:
                         type: boolean
+                        const: true
                       selectionChanged:
                         type: boolean
+                        description: Whether the acting owner's selection changed. With delete_any, indicates whether any selection changed.
                       selectedCameraIds:
                         type: array
                         items:
@@ -5160,6 +5163,8 @@ paths:
                         description: Remaining selections for the acting owner. The broad operation returns an empty array.
                       petLinksCleared:
                         type: integer
+                        enum: [0, 1]
+                        description: Number of current links removed for this camera across all accounts.
                 additionalProperties: true
         '400':
           description: Invalid request.
@@ -5262,7 +5267,7 @@ paths:
               examples:
                 common_forbidden:
                   summary: common.forbidden
-                  description: The acting identity lacks the required permission or cannot reach this user.
+                  description: The acting identity lacks delete permission or has no current deployment binding to this camera.
                   value:
                     success: false
                     errorKey: common.forbidden
@@ -5402,8 +5407,8 @@ paths:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: >-
-        Any of device.camera.delete_any for all camera bindings or device.camera.delete for the acting owner’s
-        bindings only.
+        Any of device.camera.delete for a camera bound to at least one deployment currently owned by the acting
+        account or device.camera.delete_any for any registered camera. Both remove the camera from all deployments.
     patch:
       tags:
       - camera
