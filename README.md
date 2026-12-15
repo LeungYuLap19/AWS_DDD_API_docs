@@ -4,6 +4,8 @@ Run `python -m http.server 8000` in this directory and open `http://localhost:80
 
 The reference describes 269 implemented operations across 191 paths. Manual-payment and staff-assisted order additions are preview-deployed at API commit `e911302`; five live read/denial/validation smoke checks pass, while full live settlement, provisioning and receipt delivery remain unverified. Organization drafts, supplier production transitions and per-unit printing name/photo edits are preview-deployed and live-tested. Four deferred routes and three preview/smoke routes are omitted. The contract covers subscriptions, placement sites, localized species/breed catalogs, public contacts, unified ownership events (including audited internal corrections), recovery image replacement and event-date filters, PTag location reports, and external adoption listings.
 
+OpenAPI `2026-12-15.1` adds `coverUrl` to default `GET /pets` results for personal, organization, and global lists. The first profile photo must be verified. Missing or unverified covers return `null`. Fetch the list again after five minutes to refresh signed URLs.
+
 OpenAPI `2026-12-14.2` caps new quotes and orders at 20 PTag and PTag Air units combined. A cart with quantities 10 and 10 is valid. Quantities 10 and 12 exceed the limit. Draft creation checks the stored quote again, including for staff-created orders.
 
 OpenAPI `2026-12-14.1` adds `GET /devices/{deploymentId}/pet-camera-links` for signed-in callers. Supply the deployment ID in the path. Each entry in `data.links` contains `cameraId`, `did`, and `petId`. The signed device endpoint `GET /devices/pet-camera-links` still requires `dids`.
@@ -126,9 +128,9 @@ Public, supplier and list views omit the link. No response exposes the document 
 ## Organization pet management list
 
 Use `GET /pets?ownerType=organization&ownerId={organizationId}&view=management&sortBy=nextDewormDueDate&sortOrder=asc&page=1&limit=7`
-for a page-at-a-time management table. Omitting `view` preserves the existing summary list.
-The management view adds `organizationPetNumber`, `nextDewormDueDate`, `sterilization`, and a
-five-minute `coverUrl`. It applies search, filters and sorting before pagination and returns
+for a page-at-a-time management table. Both default and management lists include `coverUrl`.
+The management view adds `organizationPetNumber`, `nextDewormDueDate`, and `sterilization`.
+It applies search, filters and sorting before pagination and returns
 the matching authorized total. `nextDewormDueDate` is the next scheduled date, not a last-treatment date.
 
 Management supports birthday, organization-number and next-due-date sorts, sex/sterilization/life-state

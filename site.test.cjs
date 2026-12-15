@@ -803,6 +803,15 @@ test('signed device routes document the conditional camera agreement separately'
 test('pet profile documents composed permissions and public read projection', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const list = spec.paths['/pets'].get;
+  assert.equal(spec.info.version, '2026-12-15.1');
+  const views = list.responses['200'].content['application/json'].schema.properties.data.anyOf;
+  assert.equal(views.length, 2);
+  for (const view of views) {
+    const row = view.properties.pets.items;
+    assert.ok(row.required.includes('coverUrl'));
+    assert.deepEqual(row.properties.coverUrl.type, ['string', 'null']);
+    assert.equal(row.properties.coverUrl.format, 'uri');
+  }
   assert.deepEqual(list['x-permission-keys'], [
     'pet.profile.list_all', 'pet.profile.list_any', 'pet.profile.list',
     'pet.external_identifier.list_any', 'pet.external_identifier.list',
@@ -1074,7 +1083,6 @@ test('owned order detail documents optional active refundRequest while supplier,
 
 test('checkout limits combined PTag quantities when quoting and creating any new order', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
-  assert.equal(spec.info.version, '2026-12-14.2');
   const quote = spec.paths['/commerce/checkouts/quotes'].post;
   const request = quote.requestBody.content['application/json'].schema;
   const items = spec.components.schemas[request.$ref.split('/').pop()].properties.items;

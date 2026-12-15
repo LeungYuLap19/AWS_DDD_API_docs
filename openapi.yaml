@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-14.2
+  version: 2026-12-15.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -86948,8 +86948,10 @@ paths:
       summary: List pets
       operationId: R277
       description: >-
-        Lists non-deleted pets. Send both owner selectors or omit both for the global list. Management view adds
-        identifier and deworm fields and requires an organization target.
+        Lists non-deleted pets. Send both owner selectors or omit both for the global list. Every row includes
+        coverUrl. It is a five-minute signed URL when the first profile photo is verified and null otherwise.
+        Request the list again to refresh expired URLs. Management view adds identifier and deworm fields and
+        requires an organization target.
       security:
       - bearerAuth: []
         apiKeyAuth: []
@@ -87010,6 +87012,12 @@ paths:
                                 type:
                                 - string
                                 - 'null'
+                              coverUrl:
+                                description: Five-minute signed URL for the first profile photo. Null if missing or unverified.
+                                type:
+                                - string
+                                - 'null'
+                                format: uri
                               createdAt:
                                 type: string
                                 format: date-time
@@ -87025,6 +87033,7 @@ paths:
                             - birthday
                             - lifeStateKey
                             - coverAssetId
+                            - coverUrl
                             - createdAt
                             - updatedAt
                         pagination:
@@ -87123,7 +87132,7 @@ paths:
                                 - 'null'
                                 format: date
                               coverUrl:
-                                description: Five-minute signed URL for the first verified photo asset. Null if unavailable.
+                                description: Five-minute signed URL for the first profile photo. Null if missing or unverified.
                                 type:
                                 - string
                                 - 'null'
