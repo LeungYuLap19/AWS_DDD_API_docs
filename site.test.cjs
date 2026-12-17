@@ -167,7 +167,7 @@ test('audited domains document every declared error and permission rule', () => 
   const expectedCounts = {
     'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 21, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
-    'device-provisioning': 3, 'device-account': 3, device: 8, camera: 7, notifications: 21, support: 6, 'pet-profile': 17,
+    'device-provisioning': 3, 'device-account': 3, device: 8, camera: 7, notifications: 21, support: 6, 'pet-profile': 19,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
     'pet-recovery': 6, ptag: 9, 'reference-catalogs': 12,
   };
@@ -823,7 +823,14 @@ test('camera deletion permanently unregisters a shared camera for either permiss
 test('pet profile documents composed permissions and public read projection', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const list = spec.paths['/pets'].get;
-  assert.equal(spec.info.version, '2026-12-15.4');
+  assert.equal(spec.info.version, '2026-12-17.1');
+  const analytics = spec.paths['/pets/analytics'].get;
+  const csv = spec.paths['/pets/reports'].post;
+  assert.deepEqual(analytics.parameters, csv.parameters);
+  assert.ok(analytics['x-permission-keys'].includes('pet.report.create'));
+  assert.ok(!csv['x-permission-keys'].includes('pet.analytics.read'));
+  assert.equal(spec.components.schemas.PetAnalyticsData.properties.preview.properties.rows.maxItems, 50);
+  assert.equal(spec.components.schemas.PetCsvData.properties.report.properties.rowCount.maximum, 10000);
   const views = list.responses['200'].content['application/json'].schema.properties.data.anyOf;
   assert.equal(views.length, 2);
   for (const view of views) {
@@ -906,8 +913,8 @@ test('all datetime request fields use the shared UTC contract, including multipa
     }
   }
   assert.equal(bodyRoutes.size, 28);
-  assert.equal(queryRoutes.size, 24);
-  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 52);
+  assert.equal(queryRoutes.size, 26);
+  assert.equal(new Set([...bodyRoutes, ...queryRoutes]).size, 54);
   for (const kind of ['summary', 'timeline']) {
     const operation = spec.paths['/pets/{petId}/behavior/' + kind].get;
     for (const name of ['from', 'to']) {

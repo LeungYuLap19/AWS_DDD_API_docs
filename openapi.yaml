@@ -3,7 +3,7 @@
 openapi: 3.1.0
 info:
   title: PetPetClub API
-  version: 2026-12-15.4
+  version: 2026-12-17.1
   description: >-
     Use the base URL assigned to your API stage. Each operation documents its credentials, request fields,
     permission keys, and response payloads. Use errorKey for client logic. Application errors are localized and
@@ -87044,6 +87044,188 @@ paths:
         Without a selector, requires pet.access_agreement.list_all. With a selector, pet.access_agreement.list
         reaches the acting owner or provider. Organization scope combines both. pet.access_agreement.list_all also
         supports scoped lists. Internal pet.access_agreement.list_any supports scoped lists in development.
+  /pets/analytics:
+    get:
+      tags: [pet-profile]
+      summary: View pet analytics
+      operationId: R292
+      description: >-
+        Counts all matches before the export cap. Denied breakdowns are null. A pet can have multiple rescue
+        categories. Preview additionally requires pet.report.create or internal pet.report.create_any on the
+        same target. No file is generated. Placement requires both placement read and site list grants.
+        Directory filters only; no pagination. Scoped results always exclude agreement-derived pets.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/pet-profile/src/router.ts
+      x-permission-keys:
+      - pet.analytics.read_any
+      - pet.analytics.read
+      - pet.profile.list_all
+      - pet.profile.list_any
+      - pet.profile.list
+      - pet.external_identifier.list_any
+      - pet.external_identifier.list
+      - pet.deworm_record.list_any
+      - pet.deworm_record.list
+      - pet.organization_status.read_any
+      - pet.organization_status.read
+      - pet.source.read_any
+      - pet.source.read
+      - pet.report.create_any
+      - pet.report.create
+      - pet.placement.read_any
+      - pet.placement.read
+      - pet.placement_site.list_any
+      - pet.placement_site.list
+      x-permission-rule: >-
+        Requires standing pet.analytics.read for the acting organization or pet.analytics.read_any internally, plus
+        pet.profile.list for that organization or internal pet.profile.list_any or pet.profile.list_all.
+        Global requests require list_all. Management requires a target organization, profile list (not list_all alone),
+        external identifier list and deworm record list. Additional domain grants control source, status and identifier data.
+      parameters:
+      - $ref: '#/components/parameters/ReportOwnerType'
+      - $ref: '#/components/parameters/ReportOwnerId'
+      - $ref: '#/components/parameters/ReportSearch'
+      - $ref: '#/components/parameters/ReportSpecies'
+      - $ref: '#/components/parameters/ReportOwnedOnly'
+      - $ref: '#/components/parameters/ReportUpdatedAtFrom'
+      - $ref: '#/components/parameters/ReportUpdatedAtTo'
+      - $ref: '#/components/parameters/ReportSortBy'
+      - $ref: '#/components/parameters/ReportSortOrder'
+      - $ref: '#/components/parameters/ReportView'
+      - $ref: '#/components/parameters/ReportSex'
+      - $ref: '#/components/parameters/ReportSterilized'
+      - $ref: '#/components/parameters/ReportLifeStateKey'
+      - $ref: '#/components/parameters/ReportOrganizationPetNumber'
+      - $ref: '#/components/parameters/ReportBirthdayFrom'
+      - $ref: '#/components/parameters/ReportBirthdayTo'
+      - $ref: '#/components/parameters/ReportNextDewormDueDateFrom'
+      - $ref: '#/components/parameters/ReportNextDewormDueDateTo'
+      - $ref: '#/components/parameters/ReportIncludeMissingBirthday'
+      - $ref: '#/components/parameters/ReportIncludeMissingNextDewormDue'
+      - name: lang
+        in: query
+        schema: { type: string, enum: [en, zh] }
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      responses:
+        '200':
+          description: View pet analytics.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data: { $ref: '#/components/schemas/PetAnalyticsData' }
+        '400':
+          $ref: '#/components/responses/PetReport400'
+        '401':
+          $ref: '#/components/responses/PetReport401'
+        '403':
+          $ref: '#/components/responses/PetReport403'
+        '413':
+          $ref: '#/components/responses/PetReport413'
+        '429':
+          $ref: '#/components/responses/PetReport429'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        5XX:
+          $ref: '#/components/responses/ServerError'
+  /pets/reports:
+    post:
+      tags: [pet-profile]
+      summary: Generate the shelter CSV
+      operationId: R293
+      description: >-
+        Creates one UTF-8 BOM CSV with up to 10,000 sorted rows. No analytics permission or prior GET required.
+        Data and permissions are evaluated again at export time. Fixed headers (including the leading space in K):
+        個案編號,動物名稱,接收日期,品種,性別,年齡,絕育,經本會絕育日期,來源,總成本, 醫療成本,善終,狀況,領養日期.
+        Age is at intake; sterilization is current and the date does not verify the provider. Missing and
+        denied values, costs and adoption date stay blank. Empty exports retain the header.
+        Directory filters only; no pagination. Scoped results always exclude agreement-derived pets.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/pet-profile/src/router.ts
+      x-permission-keys:
+      - pet.report.create_any
+      - pet.report.create
+      - pet.profile.list_all
+      - pet.profile.list_any
+      - pet.profile.list
+      - pet.external_identifier.list_any
+      - pet.external_identifier.list
+      - pet.deworm_record.list_any
+      - pet.deworm_record.list
+      - pet.organization_status.read_any
+      - pet.organization_status.read
+      - pet.source.read_any
+      - pet.source.read
+      x-permission-rule: >-
+        Requires standing pet.report.create for the acting organization or pet.report.create_any internally, plus
+        pet.profile.list for that organization or internal pet.profile.list_any or pet.profile.list_all.
+        Global requests require list_all. Management requires a target organization, profile list (not list_all alone),
+        external identifier list and deworm record list. Additional domain grants control source, status and identifier data.
+      parameters:
+      - $ref: '#/components/parameters/ReportOwnerType'
+      - $ref: '#/components/parameters/ReportOwnerId'
+      - $ref: '#/components/parameters/ReportSearch'
+      - $ref: '#/components/parameters/ReportSpecies'
+      - $ref: '#/components/parameters/ReportOwnedOnly'
+      - $ref: '#/components/parameters/ReportUpdatedAtFrom'
+      - $ref: '#/components/parameters/ReportUpdatedAtTo'
+      - $ref: '#/components/parameters/ReportSortBy'
+      - $ref: '#/components/parameters/ReportSortOrder'
+      - $ref: '#/components/parameters/ReportView'
+      - $ref: '#/components/parameters/ReportSex'
+      - $ref: '#/components/parameters/ReportSterilized'
+      - $ref: '#/components/parameters/ReportLifeStateKey'
+      - $ref: '#/components/parameters/ReportOrganizationPetNumber'
+      - $ref: '#/components/parameters/ReportBirthdayFrom'
+      - $ref: '#/components/parameters/ReportBirthdayTo'
+      - $ref: '#/components/parameters/ReportNextDewormDueDateFrom'
+      - $ref: '#/components/parameters/ReportNextDewormDueDateTo'
+      - $ref: '#/components/parameters/ReportIncludeMissingBirthday'
+      - $ref: '#/components/parameters/ReportIncludeMissingNextDewormDue'
+      - name: lang
+        in: query
+        schema: { type: string, enum: [en, zh] }
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      responses:
+        '200':
+          description: Generate the shelter CSV.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data: { $ref: '#/components/schemas/PetCsvData' }
+        '400':
+          $ref: '#/components/responses/PetReport400'
+        '401':
+          $ref: '#/components/responses/PetReport401'
+        '403':
+          $ref: '#/components/responses/PetReport403'
+        '413':
+          $ref: '#/components/responses/PetReport413'
+        '429':
+          $ref: '#/components/responses/PetReport429'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/PetReport503'
+        5XX:
+          $ref: '#/components/responses/ServerError'
   /pets:
     get:
       tags:
@@ -92611,6 +92793,207 @@ components:
       in: header
       name: x-checkout-token
   parameters:
+    ReportOwnerType:
+      name: ownerType
+      in: query
+      required: false
+      description: Supply both owner selectors or omit both.
+      schema:
+        type: string
+        enum:
+        - personal
+        - organization
+    ReportOwnerId:
+      name: ownerId
+      in: query
+      required: false
+      description: >-
+        MongoDB ObjectId for the selected personal account or organization. Supply both owner selectors or omit
+        both.
+      schema:
+        type: string
+        pattern: '^[0-9a-fA-F]{24}$'
+    ReportSearch:
+      name: search
+      in: query
+      required: false
+      description: >-
+        Literal case-insensitive substring, maximum 100 characters. Summary searches name; management searches
+        name and the selected organization pet number.
+      schema:
+        type: string
+        maxLength: 100
+    ReportSpecies:
+      name: species
+      in: query
+      required: false
+      description: Exact species catalog key filter.
+      schema:
+        type: string
+        maxLength: 64
+        pattern: ^[a-z0-9]+(?:_[a-z0-9]+)*$
+    ReportOwnedOnly:
+      name: ownedOnly
+      in: query
+      required: false
+      description: Summary only. Accepted for compatibility; scoped reports always exclude shared pets.
+      schema:
+        type: string
+        enum:
+        - 'true'
+        - 'false'
+        default: 'false'
+    ReportUpdatedAtFrom:
+      name: updatedAtFrom
+      in: query
+      required: false
+      description: Summary view only. Inclusive lower bound as UTC datetime ending in Z. Must not exceed updatedAtTo.
+      schema:
+        $ref: '#/components/schemas/UtcDateTimeInput'
+    ReportUpdatedAtTo:
+      name: updatedAtTo
+      in: query
+      required: false
+      description: Summary view only. Inclusive upper bound as UTC datetime ending in Z.
+      schema:
+        $ref: '#/components/schemas/UtcDateTimeInput'
+    ReportSortBy:
+      name: sortBy
+      in: query
+      required: false
+      description: >-
+        Extra birthday, organization-number and due-date sorts require view=management. Management sorts missing
+        values last in both directions, with pet ID as the stable tie breaker.
+      schema:
+        default: updatedAt
+        type: string
+        enum:
+        - updatedAt
+        - createdAt
+        - name
+        - species
+        - breed
+        - birthday
+        - organizationPetNumber
+        - nextDewormDueDate
+    ReportSortOrder:
+      name: sortOrder
+      in: query
+      required: false
+      schema:
+        default: desc
+        type: string
+        enum:
+        - asc
+        - desc
+    ReportView:
+      name: view
+      in: query
+      required: false
+      description: Select the management view with ownerType=organization and ownerId. Omit for pet summaries.
+      schema:
+        type: string
+        enum:
+        - management
+    ReportSex:
+      name: sex
+      in: query
+      required: false
+      description: Exact sex filter.
+      schema:
+        type: string
+        enum:
+        - male
+        - female
+        - unknown
+    ReportSterilized:
+      name: sterilized
+      in: query
+      required: false
+      description: Management only. Unknown includes missing/null sterilization status.
+      schema:
+        type: string
+        enum:
+        - 'true'
+        - 'false'
+        - unknown
+    ReportLifeStateKey:
+      name: lifeStateKey
+      in: query
+      required: false
+      description: 'Intrinsic life state; not adoption, custody or availability status.'
+      schema:
+        type: string
+        enum:
+        - alive
+        - deceased
+        - unknown
+    ReportOrganizationPetNumber:
+      name: organizationPetNumber
+      in: query
+      required: false
+      description: Management only. Literal case-insensitive substring of the selected route-organization number.
+      schema:
+        type: string
+        maxLength: 160
+    ReportBirthdayFrom:
+      name: birthdayFrom
+      in: query
+      required: false
+      description: Management only. Inclusive calendar-date bound. From must not exceed To.
+      schema:
+        type: string
+        format: date
+    ReportBirthdayTo:
+      name: birthdayTo
+      in: query
+      required: false
+      description: Management only. Inclusive calendar-date bound. From must not exceed To.
+      schema:
+        type: string
+        format: date
+    ReportNextDewormDueDateFrom:
+      name: nextDewormDueDateFrom
+      in: query
+      required: false
+      description: Management only. Inclusive calendar-date bound. From must not exceed To.
+      schema:
+        type: string
+        format: date
+    ReportNextDewormDueDateTo:
+      name: nextDewormDueDateTo
+      in: query
+      required: false
+      description: Management only. Inclusive calendar-date bound. From must not exceed To.
+      schema:
+        type: string
+        format: date
+    ReportIncludeMissingBirthday:
+      name: includeMissingBirthday
+      in: query
+      required: false
+      description: >-
+        Management only. Include missing values alongside a requested birthday range. Has no effect without that
+        range.
+      schema:
+        type: string
+        enum:
+        - 'true'
+        - 'false'
+        default: 'false'
+    ReportIncludeMissingNextDewormDue:
+      name: includeMissingNextDewormDue
+      in: query
+      required: false
+      description: >-
+        Management only. Include missing values alongside a requested due-date range. Has no effect without that
+        range.
+      schema:
+        type: string
+        enum:
+        - 'true'
+        - 'false'
+        default: 'false'
     ActingContext:
       name: X-Acting-Context
       in: header
@@ -92670,6 +93053,85 @@ components:
       schema:
         type: string
   schemas:
+    PetReportCountMap:
+      type: object
+      additionalProperties: { type: integer, minimum: 0 }
+    PetReportOptionalCounts:
+      oneOf:
+      - $ref: '#/components/schemas/PetReportCountMap'
+      - type: 'null'
+    PetReportDays:
+      type: object
+      propertyNames: { format: date }
+      additionalProperties: { type: integer, minimum: 0 }
+    PetAnalyticsData:
+      type: object
+      additionalProperties: false
+      required: [generatedAt, analytics, includedDomains, preview]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        includedDomains:
+          type: object
+          required: [identifiers, source, placement, organizationStatus]
+          properties:
+            identifiers: { type: boolean }
+            source: { type: boolean }
+            placement: { type: boolean }
+            organizationStatus: { type: boolean }
+        analytics:
+          type: object
+          required: [total, bySpecies, bySex, byLifeState, bySterilization, byOrganizationStatus, byPlacementSite, bySourceChannel, bySourceCategory, byCauseOfInjury, timeline]
+          properties:
+            total: { type: integer, minimum: 0 }
+            bySpecies: { $ref: '#/components/schemas/PetReportCountMap' }
+            bySex: { $ref: '#/components/schemas/PetReportCountMap' }
+            byLifeState: { $ref: '#/components/schemas/PetReportCountMap' }
+            bySterilization: { $ref: '#/components/schemas/PetReportCountMap' }
+            byOrganizationStatus: { $ref: '#/components/schemas/PetReportOptionalCounts' }
+            byPlacementSite: { $ref: '#/components/schemas/PetReportOptionalCounts' }
+            bySourceChannel: { $ref: '#/components/schemas/PetReportOptionalCounts' }
+            bySourceCategory: { $ref: '#/components/schemas/PetReportOptionalCounts' }
+            byCauseOfInjury: { $ref: '#/components/schemas/PetReportOptionalCounts' }
+            timeline:
+              type: object
+              description: Sparse daily counts on matching pets. Registered uses Asia/Hong_Kong; intake and sterilization use recorded dates. Missing dates are excluded.
+              required: [received, sterilized, registered]
+              properties:
+                registered: { $ref: '#/components/schemas/PetReportDays' }
+                sterilized: { $ref: '#/components/schemas/PetReportDays' }
+                received:
+                  oneOf:
+                  - $ref: '#/components/schemas/PetReportDays'
+                  - type: 'null'
+        preview:
+          description: Null unless the caller can also export this scope. Otherwise the first min(50, total) formatted rows, before CSV quoting.
+          type: [object, 'null']
+          required: [headers, rows]
+          properties:
+            headers:
+              type: array
+              const: [個案編號, 動物名稱, 接收日期, 品種, 性別, 年齡, 絕育, 經本會絕育日期, 來源, 總成本, ' 醫療成本', 善終, 狀況, 領養日期]
+            rows:
+              type: array
+              maxItems: 50
+              items: { type: array, minItems: 14, maxItems: 14, items: { type: string } }
+    PetCsvData:
+      type: object
+      additionalProperties: false
+      required: [report]
+      properties:
+        report:
+          type: object
+          required: [generatedAt, filename, contentType, size, rowCount, truncated, downloadUrl, expiresIn]
+          properties:
+            generatedAt: { type: string, format: date-time }
+            filename: { type: string, example: pet-report-202612171201.csv }
+            contentType: { const: 'text/csv; charset=utf-8' }
+            size: { type: integer, minimum: 1, description: File bytes including UTF-8 BOM. }
+            rowCount: { type: integer, minimum: 0, maximum: 10000, description: Data rows excluding the header. }
+            truncated: { type: boolean, description: True only when another matching pet exists. }
+            downloadUrl: { type: string, format: uri, pattern: '^https://', description: Private presigned S3 GET URL. }
+            expiresIn: { const: 300, description: Link validity in seconds. }
     ManualPaymentView:
       type: object
       required:
@@ -102326,6 +102788,111 @@ components:
       - unitIndex
       - assetId
   responses:
+    PetReport400:
+      description: Invalid filters or body.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [common.invalidQueryParams, common.invalidBodyParams] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            common_invalidQueryParams:
+              description: Invalid filters or body.
+              value: { success: false, errorKey: common.invalidQueryParams, error: "Invalid query parameters" }
+            common_invalidBodyParams:
+              description: Invalid filters or body.
+              value: { success: false, errorKey: common.invalidBodyParams, error: "Invalid request body parameters" }
+    PetReport401:
+      description: Authentication required.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [common.unauthorized] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            common_unauthorized:
+              description: Authentication required.
+              value: { success: false, errorKey: common.unauthorized, error: "Authentication required. Please log in." }
+    PetReport403:
+      description: Standing permission or target access denied.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [common.forbidden, common.passwordChangeRequired] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            common_forbidden:
+              description: Standing permission or target access denied.
+              value: { success: false, errorKey: common.forbidden, error: "Forbidden" }
+            common_passwordChangeRequired:
+              description: Standing permission or target access denied.
+              value: { success: false, errorKey: common.passwordChangeRequired, error: "Change your initial password before accessing this service" }
+    PetReport413:
+      description: Narrow the filters or reduce the request size.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [pet.reportTooLarge, common.requestBodyTooLarge] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            pet_reportTooLarge:
+              description: Narrow the filters or reduce the request size.
+              value: { success: false, errorKey: pet.reportTooLarge, error: "Narrow the pet filters and try again. This report exceeds the size or time limit." }
+            common_requestBodyTooLarge:
+              description: Narrow the filters or reduce the request size.
+              value: { success: false, errorKey: common.requestBodyTooLarge, error: "Request body is too large" }
+    PetReport429:
+      description: Rate limit reached.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [common.rateLimited] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            common_rateLimited:
+              description: Rate limit reached.
+              value: { success: false, errorKey: common.rateLimited, error: "Too many requests. Please try again later." }
+    PetReport503:
+      description: Export storage unavailable.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [common.serviceUnavailable] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            common_serviceUnavailable:
+              description: Export storage unavailable.
+              value: { success: false, errorKey: common.serviceUnavailable, error: "Service temporarily unavailable. Please try again later." }
     Success:
       description: Successful response. Some operations return an empty body.
       content:
