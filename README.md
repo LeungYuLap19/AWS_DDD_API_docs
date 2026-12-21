@@ -10,6 +10,8 @@ Run `python -m http.server 8000 --bind 127.0.0.1` from this directory and open `
 
 Choose an operation and fill in its fields to preview HTTP, Shell, Node, Ruby or PHP requests. **Send request contacts the selected API**, even from a local preview. Check the environment before sending; use approved test data. The response examples below the form do not require a live request.
 
+Snippets mask authorization, API key, checkout token and signature headers. URLs, bodies, other headers and responses can still contain private data. A network or CORS error does not prove a write failed. Check its outcome before retrying.
+
 ## Repository layout
 
 | Entry | Purpose |
