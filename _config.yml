@@ -2,4 +2,5 @@ exclude:
   - tools
   - generated
   - AGENTS.md
+  - ARCHITECTURE.md
   - site.test.cjs
