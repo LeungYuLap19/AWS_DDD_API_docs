@@ -114,7 +114,7 @@ follow its documented `security` and credential requirements.
 
 For frontend error handling, each operation lists the HTTP statuses its handlers return. Open a `4xx` response to see its JSON fields, the allowed `errorKey` values, and an example for each key. Branch on `errorKey`, not the localized `error` message. The `4XX` and `5XX` entries remain as fallbacks for gateway and unexpected responses. SF Express address payloads are passed through as provider-defined JSON because the Lambda does not validate their fields.
 
-The published contract is [openapi.yaml](openapi.yaml). Local generation and audit scripts are excluded from Git.
+The published contract is [openapi.yaml](openapi.yaml). For local checks and review drafts, see [maintenance instructions](https://github.com/LeungYuLap19/AWS_DDD_API_docs/blob/main/AGENTS.md). Generated output is not published.
 
 ## Shop codes and optional adoption documents
 

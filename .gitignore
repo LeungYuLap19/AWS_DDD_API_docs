@@ -6,7 +6,8 @@ _base_openapi.yaml
 _draft_openapi.yaml
 _type_probe.cjs
 
-# Local generators, audits, and tests; the site regression test is versioned
+# Only reviewed maintenance sources belong in Git
+/generated/
 *.py
 *.cjs
 *.mjs
@@ -17,3 +18,7 @@ _type_probe.cjs
 *.js
 !site.js
 !site.test.cjs
+!tools/check/*.cjs
+!tools/extract/*.cjs
+!tools/generate/reference.py
+!tools/check/_audit_response_coverage.py

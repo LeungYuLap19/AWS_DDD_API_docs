@@ -1,0 +1,5 @@
+exclude:
+  - tools
+  - generated
+  - AGENTS.md
+  - site.test.cjs
