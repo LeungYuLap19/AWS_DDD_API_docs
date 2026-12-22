@@ -165,7 +165,7 @@ test('audited domains document every declared error and permission rule', () => 
   const translations = new Map();
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
-    'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 15, 'iam-user': 13,
+    'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 13, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 21, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 7, notifications: 21, support: 6, 'pet-profile': 19,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,
@@ -288,7 +288,12 @@ test('policy lookup documents conditional keys and complete list query schemas',
 test('policy patches document the optional impact report', () => {
   const spec = require('../AWS_DDD_API/node_modules/js-yaml').load(readFileSync('openapi.yaml', 'utf8'));
   const ref = '#/components/schemas/PolicyImpactReport';
-  for (const path of ['/permissions/{permissionId}', '/permissions/role-defaults/{policyId}', '/permissions/organization-defaults/{policyId}']) {
+  for (const path of ['/permissions', '/permissions/{permissionId}']) {
+    assert.ok(spec.paths[path].get);
+    assert.equal(spec.paths[path].post, undefined);
+    assert.equal(spec.paths[path].patch, undefined);
+  }
+  for (const path of ['/permissions/role-defaults/{policyId}', '/permissions/organization-defaults/{policyId}']) {
     const data = spec.paths[path].patch.responses['200'].content['application/json'].schema.properties.data;
     assert.equal(data.properties.impact.$ref, ref, path);
     assert.ok(!data.required?.includes('impact'), path);
