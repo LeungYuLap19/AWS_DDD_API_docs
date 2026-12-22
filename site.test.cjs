@@ -165,7 +165,7 @@ test('audited domains document every declared error and permission rule', () => 
   const translations = new Map();
   const lookup = (dictionary, key) => key.split('.').reduce((value, segment) => value?.[segment], dictionary);
   const expectedCounts = {
-    'iam-auth': 8, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 13, 'iam-user': 13,
+    'iam-auth': 14, 'iam-bootstrap': 4, 'iam-membership': 12, 'iam-organization': 13, 'iam-policy': 13, 'iam-user': 13,
     'commerce-catalog': 10, 'commerce-orders': 21, 'commerce-payments': 4, 'commerce-subscriptions': 17, logistics: 6,
     'device-provisioning': 3, 'device-account': 3, device: 8, camera: 7, notifications: 21, support: 6, 'pet-profile': 19,
     'pet-access': 14, 'pet-ownership': 4, 'pet-placement': 8, 'pet-medical': 26, 'pet-behavior': 2,

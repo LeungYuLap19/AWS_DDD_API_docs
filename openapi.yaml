@@ -5104,6 +5104,887 @@ paths:
             schema:
               $ref: '#/components/schemas/iam_auth_src_zodSchema_sessionBodySchema_ts_revokeTokenBodySchema'
       x-request-schema-source: functions/iam-auth/src/zodSchema/sessionBodySchema.ts#revokeTokenBodySchema
+  /auth/authenticators:
+    get:
+      tags:
+      - iam-auth
+      summary: List own authenticators
+      operationId: R294
+      description: Lists the authenticated caller's bound authenticators without exposing secrets.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      responses:
+        '200':
+          description: Authenticators retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    required: [authenticators]
+                    properties:
+                      authenticators:
+                        type: array
+                        items:
+                          type: object
+                          required: [authenticatorId, kind, status, label, boundAt]
+                          properties:
+                            authenticatorId:
+                              type: string
+                            kind:
+                              type: string
+                              enum: [totp, passkey]
+                            status:
+                              type: string
+                              enum: [active, revoked]
+                            label:
+                              type: string
+                            boundAt:
+                              type: string
+                            lastUsedAt:
+                              type: [string, 'null']
+                            revokedAt:
+                              type: [string, 'null']
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+  /auth/authenticators/{authenticatorId}:
+    delete:
+      tags:
+      - iam-auth
+      summary: Revoke opt-in authenticator
+      operationId: R295
+      x-request-schema-source: functions/iam-auth/src/zodSchema/totpBodySchemas.ts#deleteAuthenticatorBodySchema
+      description: Revokes the caller's own opt-in TOTP authenticator after verifying a current 6-digit code. Blocked for internal_staff.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      parameters:
+      - name: authenticatorId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              additionalProperties: false
+              properties:
+                code:
+                  type: string
+                  pattern: '^\d{6}$'
+            example:
+              code: '123456'
+      responses:
+        '200':
+          description: Authenticator revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [authenticatorId, status]
+                    properties:
+                      authenticatorId:
+                        type: string
+                      status:
+                        type: string
+                        enum: [revoked]
+        '400':
+          description: 'HTTP 400. Possible error keys: auth.mfa.invalidCode, common.invalidBodyParams, common.invalidPathParam.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.invalidCode, common.invalidBodyParams, common.invalidPathParam]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_invalidCode:
+                  summary: auth.mfa.invalidCode
+                  description: Error response for auth.mfa.invalidCode.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidCode
+                    error: That authenticator code is invalid or already used
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Error response for common.invalidPathParam.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: auth.mfa.cannotDeleteMandatoryTotp.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.cannotDeleteMandatoryTotp]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_cannotDeleteMandatoryTotp:
+                  summary: auth.mfa.cannotDeleteMandatoryTotp
+                  description: Error response for auth.mfa.cannotDeleteMandatoryTotp.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.cannotDeleteMandatoryTotp
+                    error: Internal staff cannot remove their required authenticator
+        '404':
+          description: 'HTTP 404. Possible error keys: auth.mfa.authenticatorNotFound.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.authenticatorNotFound]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_authenticatorNotFound:
+                  summary: auth.mfa.authenticatorNotFound
+                  description: Error response for auth.mfa.authenticatorNotFound.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.authenticatorNotFound
+                    error: Authenticator not found
+  /auth/totp/setup:
+    post:
+      tags:
+      - iam-auth
+      summary: Start TOTP setup or replacement
+      operationId: R296
+      x-request-schema-source: functions/iam-auth/src/zodSchema/totpBodySchemas.ts#setupTotpBodySchema
+      description: Stages a KMS-encrypted pending TOTP seed and returns the provisioning URI and continuation. Replacing an active TOTP requires currentCode or recoveryGrant.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                label:
+                  type: string
+                currentCode:
+                  type: string
+                  pattern: '^\d{6}$'
+                recoveryGrant:
+                  type: string
+            example:
+              label: Work Authenticator
+      responses:
+        '200':
+          description: Pending TOTP setup created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [continuation, secretBase32, otpauthUri, expiresAt]
+                    properties:
+                      continuation:
+                        type: string
+                      secretBase32:
+                        type: string
+                      otpauthUri:
+                        type: string
+                      expiresAt:
+                        type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: auth.mfa.alreadyEnrolled.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.alreadyEnrolled]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_alreadyEnrolled:
+                  summary: auth.mfa.alreadyEnrolled
+                  description: Error response for auth.mfa.alreadyEnrolled.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.alreadyEnrolled
+                    error: Current authenticator code or recovery grant is required to replace TOTP
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        '503':
+          description: 'HTTP 503. Possible error keys: auth.mfa.kmsUnavailable.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.kmsUnavailable]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_kmsUnavailable:
+                  summary: auth.mfa.kmsUnavailable
+                  description: Error response for auth.mfa.kmsUnavailable.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.kmsUnavailable
+                    error: Authenticator encryption service is unavailable
+  /auth/totp/confirm:
+    post:
+      tags:
+      - iam-auth
+      summary: Confirm TOTP setup
+      operationId: R297
+      x-request-schema-source: functions/iam-auth/src/zodSchema/totpBodySchemas.ts#confirmTotpBodySchema
+      description: Verifies the first 6-digit code for a pending TOTP setup continuation and activates the authenticator.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [continuation, code]
+              additionalProperties: false
+              properties:
+                continuation:
+                  type: string
+                code:
+                  type: string
+                  pattern: '^\d{6}$'
+            example:
+              continuation: sample-continuation-token
+              code: '123456'
+      responses:
+        '200':
+          description: TOTP authenticator activated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [authenticatorId, label, boundAt]
+                    properties:
+                      authenticatorId:
+                        type: string
+                      label:
+                        type: string
+                      boundAt:
+                        type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: auth.mfa.invalidCode, auth.mfa.invalidContinuation, common.invalidBodyParams.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.invalidCode, auth.mfa.invalidContinuation, common.invalidBodyParams]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_invalidCode:
+                  summary: auth.mfa.invalidCode
+                  description: Error response for auth.mfa.invalidCode.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidCode
+                    error: That authenticator code is invalid or already used
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+  /auth/step-up/verify:
+    post:
+      tags:
+      - iam-auth
+      summary: Verify TOTP for critical action step-up
+      operationId: R298
+      x-request-schema-source: functions/iam-auth/src/zodSchema/totpBodySchemas.ts#verifyStepUpBodySchema
+      description: Verifies a 6-digit TOTP code against a pending step-up continuation and returns a single-use X-Action-Proof token.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [continuation, code]
+              additionalProperties: false
+              properties:
+                continuation:
+                  type: string
+                code:
+                  type: string
+                  pattern: '^\d{6}$'
+            example:
+              continuation: sample-continuation-token
+              code: '123456'
+      responses:
+        '200':
+          description: Step-up proof issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [actionProof, expiresAt]
+                    properties:
+                      actionProof:
+                        type: string
+                      expiresAt:
+                        type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: auth.mfa.invalidCode, auth.mfa.invalidContinuation, common.invalidBodyParams.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.invalidCode, auth.mfa.invalidContinuation, common.invalidBodyParams]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_invalidCode:
+                  summary: auth.mfa.invalidCode
+                  description: Error response for auth.mfa.invalidCode.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidCode
+                    error: That authenticator code is invalid or already used
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: auth.mfa.notEnrolled.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.notEnrolled]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_notEnrolled:
+                  summary: auth.mfa.notEnrolled
+                  description: Error response for auth.mfa.notEnrolled.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.notEnrolled
+                    error: No active authenticator is enrolled on this account
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+  /auth/users/{userId}/totp/recovery-grants:
+    post:
+      tags:
+      - iam-auth
+      summary: Issue TOTP recovery grant
+      operationId: R299
+      x-request-schema-source: functions/iam-auth/src/zodSchema/totpBodySchemas.ts#recoveryGrantBodySchema
+      description: Issues a single-use 15-minute TOTP recovery grant for another user after independent identity verification. Requires iam.authenticator.recover_any and blocks self-issuance.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys:
+      - iam.authenticator.recover_any
+      x-permission-rule: Single internal key.
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+            example:
+              reason: Verified staff identity via video call
+      responses:
+        '201':
+          description: Recovery grant issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [userId, recoveryGrant, expiresAt]
+                    properties:
+                      userId:
+                        type: string
+                      recoveryGrant:
+                        type: string
+                      expiresAt:
+                        type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams, common.invalidPathParam]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Error response for common.invalidPathParam.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: common.forbidden, common.stepUpRequired, common.totpEnrollmentRequired.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.forbidden, common.stepUpRequired, common.totpEnrollmentRequired]
+                  error:
+                    type: string
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: Error response for common.forbidden.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_stepUpRequired:
+                  summary: common.stepUpRequired
+                  description: Error response for common.stepUpRequired.
+                  value:
+                    success: false
+                    errorKey: common.stepUpRequired
+                    error: Authenticator verification required for this critical action
+                common_totpEnrollmentRequired:
+                  summary: common.totpEnrollmentRequired
+                  description: Error response for common.totpEnrollmentRequired.
+                  value:
+                    success: false
+                    errorKey: common.totpEnrollmentRequired
+                    error: Set up an authenticator app before performing critical actions
+        '404':
+          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [iam.user.notFound]
+                  error:
+                    type: string
+              examples:
+                iam_user_notFound:
+                  summary: iam.user.notFound
+                  description: Error response for iam.user.notFound.
+                  value:
+                    success: false
+                    errorKey: iam.user.notFound
+                    error: User not found
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
   /cameras/{cameraId}:
     delete:
       tags:
