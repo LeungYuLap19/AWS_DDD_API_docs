@@ -143,7 +143,9 @@ test('endpoint permission block distinguishes absence from missing documentation
   assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /pet\.profile\.read/);
   assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /TOTP step-up/);
   assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.delete_any', 'pet.profile.delete'], 'x-totp-step-up-keys': ['pet.profile.delete_any'] }), /TOTP step-up/);
-  assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.delete_any'], 'x-totp-step-up-keys': ['pet.profile.delete_any'] }), /X-Action-Proof/);
+  const headersHtml = readFileSync(require('node:path').join(__dirname, 'headers.html'), 'utf8');
+  assert.match(headersHtml, /TOTP step-up/);
+  assert.match(headersHtml, /internal_staff/);
   assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['<script>'] }), /<script>/);
   assert.match(permissionKeysContent({}), /have not been audited/);
   assert.match(permissionKeysContent({ 'x-permission-keys': ['example.read'], 'x-permission-rule': 'Any of: <scoped>' }), /Any of: &lt;scoped&gt;/);

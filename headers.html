@@ -59,7 +59,7 @@
             <tbody>
               <tr><td><code>X-Acting-Context</code></td><td><code>personal</code>, <code>organization</code>, or <code>internal</code></td><td>Selects the requested context. When omitted, the shared selector requests <code>personal</code>.</td></tr>
               <tr><td><code>X-Acting-Organization</code></td><td>Organization document ID</td><td>Supply when selecting <code>organization</code> context and the endpoint requires/accepts this header. The API checks current membership and organization state.</td></tr>
-              <tr><td><code>X-Action-Proof</code></td><td>Opaque one-use step-up proof</td><td>Supply when retrying a <code>critical</code> operation after receiving <code>403 common.stepUpRequired</code> and verifying TOTP via <code>POST /auth/step-up/verify</code>.</td></tr>
+              <tr><td><code>X-Action-Proof</code></td><td>Opaque one-use step-up proof</td><td>Keys marked <strong>TOTP step-up</strong> require <code>X-Action-Proof</code> after receiving <code>403 common.stepUpRequired</code> and verifying TOTP via <code>POST /auth/step-up/verify</code> (mandatory for <code>internal_staff</code>; opt-in for <code>organization_staff</code> and <code>personal</code> with an active TOTP).</td></tr>
             </tbody>
           </table>
         </div>
