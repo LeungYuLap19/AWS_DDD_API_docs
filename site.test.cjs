@@ -141,6 +141,9 @@ test('endpoint permission block distinguishes absence from missing documentation
   assert.match(permissionKeysContent({ 'x-permission-keys': [] }), /No IAM permission key is checked/);
   assert.match(permissionKeysContent({ 'x-permission-keys': [], 'x-permission-rule': 'Optional bearer token for <owner>.' }), /Optional bearer token for &lt;owner&gt;/);
   assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /pet\.profile\.read/);
+  assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['pet.profile.read'] }), /TOTP step-up/);
+  assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.delete_any', 'pet.profile.delete'], 'x-totp-step-up-keys': ['pet.profile.delete_any'] }), /TOTP step-up/);
+  assert.match(permissionKeysContent({ 'x-permission-keys': ['pet.profile.delete_any'], 'x-totp-step-up-keys': ['pet.profile.delete_any'] }), /X-Action-Proof/);
   assert.doesNotMatch(permissionKeysContent({ 'x-permission-keys': ['<script>'] }), /<script>/);
   assert.match(permissionKeysContent({}), /have not been audited/);
   assert.match(permissionKeysContent({ 'x-permission-keys': ['example.read'], 'x-permission-rule': 'Any of: <scoped>' }), /Any of: &lt;scoped&gt;/);
@@ -1219,4 +1222,18 @@ test('Stage 1-4 list query standardization updates parameters, sorts, and projec
   assert.deepEqual(param('/reference-data/adoption-listings', 'sortBy').schema.enum, [
     'sourceCreatedAt', 'ageMonths', 'name',
   ]);
+
+  const permissionsSeed = JSON.parse(readFileSync(require('node:path').join(__dirname, '..', 'AWS_DDD_API', 'bootstrap', 'iam', 'permissions.ejson.json'), 'utf8'));
+  const permissionDocs = (permissionsSeed.batches ?? [])
+    .filter((batch) => batch.collection === 'permissions')
+    .flatMap((batch) => batch.documents ?? []);
+  const criticalKeys = new Set(permissionDocs.filter((entry) => entry.sensitivity === 'critical').map((entry) => entry.key));
+  for (const [routePath, methods] of Object.entries(spec.paths)) {
+    for (const [method, op] of Object.entries(methods)) {
+      if (!op || !Array.isArray(op['x-permission-keys'])) continue;
+      const expected = op['x-permission-keys'].filter((key) => criticalKeys.has(key));
+      const actual = op['x-totp-step-up-keys'] ?? [];
+      assert.deepEqual(actual, expected, `${method.toUpperCase()} ${routePath} x-totp-step-up-keys mismatch`);
+    }
+  }
 });

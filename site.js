@@ -309,7 +309,10 @@
     if (!Array.isArray(keys)) return '<p class="permission-empty">Permission keys have not been audited for this endpoint.</p>';
     const rule = operation['x-permission-rule'];
     if (!keys.length) return `<p class="permission-empty">${escape(rule || 'No IAM permission key is checked. Endpoint credentials and other authorization checks may still apply.')}</p>`;
-    return `${rule ? `<p class="section-help">${escape(rule)}</p>` : ''}<ul class="permission-key-list">${keys.map((key) => `<li><code>${escape(key)}</code></li>`).join('')}</ul>`;
+    const totpKeys = new Set(Array.isArray(operation['x-totp-step-up-keys']) ? operation['x-totp-step-up-keys'] : []);
+    const listHtml = `<ul class="permission-key-list">${keys.map((key) => `<li><code>${escape(key)}</code>${totpKeys.has(key) ? '<span class="totp-badge">TOTP step-up</span>' : ''}</li>`).join('')}</ul>`;
+    const totpNote = totpKeys.size ? '<p class="section-help">Keys marked <strong>TOTP step-up</strong> require <code>X-Action-Proof</code> via <code>POST /auth/step-up/verify</code> (mandatory for <code>internal_staff</code>; opt-in for <code>organization_staff</code> and <code>personal</code> with an active TOTP). See the <a href="./headers.html">request-header guide</a>.</p>' : '';
+    return `${rule ? `<p class="section-help">${escape(rule)}</p>` : ''}${listHtml}${totpNote}`;
   };
   const renderOperation = () => {
     const item = state.active;

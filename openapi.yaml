@@ -2434,6 +2434,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - device.session.issue
+      x-totp-step-up-keys:
+        - device.session.issue
       requestBody:
         required: true
         content:
@@ -2671,6 +2673,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - device.provisioning.register
+      x-totp-step-up-keys:
+        - device.provisioning.register
       requestBody:
         required: true
         content:
@@ -3182,6 +3186,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - iam.internal_membership.create
+      x-totp-step-up-keys:
+        - iam.internal_membership.create
       requestBody:
         required: true
         content:
@@ -3895,6 +3901,9 @@ paths:
       x-permission-keys:
       - iam.organization_membership.create_any
       - iam.organization_membership.create
+      x-totp-step-up-keys:
+        - iam.organization_membership.create_any
+        - iam.organization_membership.create
       requestBody:
         required: true
         content:
@@ -4191,6 +4200,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - iam.organization.verify_any
+      x-totp-step-up-keys:
+        - iam.organization.verify_any
       requestBody:
         required: false
         content:
@@ -5808,6 +5819,8 @@ paths:
       x-source-router: functions/iam-auth/src/router.ts
       x-permission-keys:
       - iam.authenticator.recover_any
+      x-totp-step-up-keys:
+        - iam.authenticator.recover_any
       x-permission-rule: Single internal key.
       parameters:
       - name: userId
@@ -11596,6 +11609,8 @@ paths:
       x-permission-keys:
         - commerce.order_status.update_any
         - commerce.order_status.update
+      x-totp-step-up-keys:
+        - commerce.order_status.update_any
       x-permission-rule: >-
         Internal commerce.order_status.update_any approves or completes production. commerce.order_status.update
         only completes ready_for_production orders assigned to the verified acting supplier. Permission
@@ -13450,6 +13465,8 @@ paths:
         orders; IAM still validates the acting context.
       x-permission-keys:
       - commerce.refund.approve_any
+      x-totp-step-up-keys:
+        - commerce.refund.approve_any
       requestBody:
         required: true
         content:
@@ -14544,6 +14561,8 @@ paths:
       x-permission-rule: Requires commerce.payment_event.replay in the verified acting context. Event IDs do not grant replay authority.
       x-permission-keys:
       - commerce.payment_event.replay
+      x-totp-step-up-keys:
+        - commerce.payment_event.replay
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -21463,6 +21482,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - iam.internal_membership.update_any
+      x-totp-step-up-keys:
+        - iam.internal_membership.update_any
       requestBody:
         required: true
         content:
@@ -21940,6 +21961,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - iam.internal_membership.update_permissions_any
+      x-totp-step-up-keys:
+        - iam.internal_membership.update_permissions_any
       requestBody:
         required: true
         content:
@@ -22410,6 +22433,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - iam.internal_membership.remove_any
+      x-totp-step-up-keys:
+        - iam.internal_membership.remove_any
       requestBody:
         required: false
         content:
@@ -22878,6 +22903,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - iam.internal_membership.suspend_any
+      x-totp-step-up-keys:
+        - iam.internal_membership.suspend_any
       requestBody:
         required: false
         content:
@@ -27504,6 +27531,9 @@ paths:
       x-permission-keys:
       - iam.organization_membership.update_any
       - iam.organization_membership.update
+      x-totp-step-up-keys:
+        - iam.organization_membership.update_any
+        - iam.organization_membership.update
       requestBody:
         required: true
         content:
@@ -27982,6 +28012,9 @@ paths:
       x-permission-keys:
       - iam.organization_membership.update_permissions_any
       - iam.organization_membership.update_permissions
+      x-totp-step-up-keys:
+        - iam.organization_membership.update_permissions_any
+        - iam.organization_membership.update_permissions
       requestBody:
         required: true
         content:
@@ -28453,6 +28486,9 @@ paths:
       x-permission-keys:
       - iam.organization_membership.remove_any
       - iam.organization_membership.remove
+      x-totp-step-up-keys:
+        - iam.organization_membership.remove_any
+        - iam.organization_membership.remove
       requestBody:
         required: false
         content:
@@ -28922,6 +28958,9 @@ paths:
       x-permission-keys:
       - iam.organization_membership.suspend_any
       - iam.organization_membership.suspend
+      x-totp-step-up-keys:
+        - iam.organization_membership.suspend_any
+        - iam.organization_membership.suspend
       requestBody:
         required: false
         content:
@@ -30830,6 +30869,8 @@ paths:
       x-permission-rule: "Requires the listed key with any-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization.close_any
+      x-totp-step-up-keys:
+        - iam.organization.close_any
       requestBody:
         required: false
         content:
@@ -40087,6 +40128,8 @@ paths:
       x-permission-rule: "Requires the listed key with any-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization_permission.update_any
+      x-totp-step-up-keys:
+        - iam.organization_permission.update_any
       requestBody:
         required: true
         content:
@@ -41783,6 +41826,8 @@ paths:
       x-permission-rule: "Requires the listed key with any-organization reach. Acting-context headers do not grant access."
       x-permission-keys:
       - iam.organization.suspend_any
+      x-totp-step-up-keys:
+        - iam.organization.suspend_any
       requestBody:
         required: false
         content:
@@ -43253,6 +43298,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.organization_default.create
+      x-totp-step-up-keys:
+        - iam.organization_default.create
       requestBody:
         required: true
         content:
@@ -44063,6 +44110,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access."
       x-permission-keys:
       - iam.organization_default.update
+      x-totp-step-up-keys:
+        - iam.organization_default.update
       requestBody:
         required: true
         content:
@@ -44924,6 +44973,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access. Protected internal administrator roles require the internal_developer actor. Creating code internal_developer is always forbidden."
       x-permission-keys:
       - iam.role_default.create
+      x-totp-step-up-keys:
+        - iam.role_default.create
       requestBody:
         required: true
         content:
@@ -45787,6 +45838,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Acting-context headers select an existing authorized context; they do not grant access. Changing an internal administrator or internal_developer policy requires the internal_developer actor."
       x-permission-keys:
       - iam.role_default.update
+      x-totp-step-up-keys:
+        - iam.role_default.update
       requestBody:
         required: true
         content:
@@ -49989,6 +50042,9 @@ paths:
       x-permission-keys:
       - pet.profile.delete_any
       - pet.profile.delete
+      x-totp-step-up-keys:
+        - pet.profile.delete_any
+        - pet.profile.delete
       parameters:
       - name: petId
         in: path
@@ -53362,6 +53418,10 @@ paths:
       - pet.ownership.reassign
       - pet.ownership.transfer_any
       - pet.ownership.transfer
+      x-totp-step-up-keys:
+        - pet.ownership.reassign
+        - pet.ownership.transfer_any
+        - pet.ownership.transfer
       requestBody:
         required: true
         content:
@@ -63508,6 +63568,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - commerce.ptag.retire_any
+      x-totp-step-up-keys:
+        - commerce.ptag.retire_any
       requestBody:
         required: true
         content:
@@ -70632,6 +70694,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - subscription.plan.create
+      x-totp-step-up-keys:
+        - subscription.plan.create
       requestBody:
         required: true
         content:
@@ -71278,6 +71342,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - subscription.plan.delete
+      x-totp-step-up-keys:
+        - subscription.plan.delete
       parameters:
       - name: planId
         in: path
@@ -71623,6 +71689,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - subscription.plan.update
+      x-totp-step-up-keys:
+        - subscription.plan.update
       parameters:
       - name: planId
         in: path
@@ -73193,6 +73261,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
+      x-totp-step-up-keys:
+        - iam.user.identifier_manage
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -73541,6 +73611,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
+      x-totp-step-up-keys:
+        - iam.user.identifier_manage
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -73884,6 +73956,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
+      x-totp-step-up-keys:
+        - iam.user.identifier_manage
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -74234,6 +74308,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Self-only, with an active account and live refresh session. No administrator bypass."
       x-permission-keys:
       - iam.user.identifier_manage
+      x-totp-step-up-keys:
+        - iam.user.identifier_manage
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -74888,6 +74964,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Self-only, with an active account; broader permissions do not bypass this boundary."
       x-permission-keys:
       - iam.user.identifier_verify
+      x-totp-step-up-keys:
+        - iam.user.identifier_verify
       requestBody:
         required: true
         content:
@@ -75202,6 +75280,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. Self-only, with an active account; broader permissions do not bypass this boundary."
       x-permission-keys:
       - iam.user.identifier_verify
+      x-totp-step-up-keys:
+        - iam.user.identifier_verify
       requestBody:
         required: true
         content:
@@ -75958,6 +76038,8 @@ paths:
       x-permission-keys:
       - iam.user.close_any
       - iam.user.close
+      x-totp-step-up-keys:
+        - iam.user.close_any
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -81314,6 +81396,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - subscription.promo_code.create
+      x-totp-step-up-keys:
+        - subscription.promo_code.create
       requestBody:
         required: true
         content:
@@ -81651,6 +81735,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - subscription.promo_code.update
+      x-totp-step-up-keys:
+        - subscription.promo_code.update
       parameters:
       - name: promoCodeId
         in: path
@@ -83148,6 +83234,8 @@ paths:
           $ref: '#/components/responses/ServerError'
       x-permission-keys:
       - subscription.subscription.purchase
+      x-totp-step-up-keys:
+        - subscription.subscription.purchase
       parameters:
       - name: userId
         in: path
@@ -83450,6 +83538,8 @@ paths:
       x-permission-rule: "Requires the listed permission key. The target must differ from the authenticated user."
       x-permission-keys:
       - iam.user.suspend_any
+      x-totp-step-up-keys:
+        - iam.user.suspend_any
       parameters:
       - $ref: '#/components/parameters/ActingContext'
       - $ref: '#/components/parameters/ActingOrganization'
@@ -91880,6 +91970,8 @@ paths:
           apiKeyAuth: []
       x-source-router: functions/commerce-orders/src/router.ts
       x-permission-keys:
+        - commerce.manual_payment.update_any
+      x-totp-step-up-keys:
         - commerce.manual_payment.update_any
       x-permission-rule: >-
         Internal update_any only. Confirm independently verified money or reject the current submission.

@@ -78,7 +78,9 @@ a { color: inherit; text-decoration: none; }
 .header-guide-main a { color: #a8d9f4; text-decoration: underline; text-underline-offset: 3px; }
 .permission-empty { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .permission-key-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.permission-key-list li { display: inline-flex; align-items: center; gap: 6px; }
 .permission-key-list code { padding: 5px 8px; border: 1px solid #43545e; border-radius: 5px; color: #c7e9ff; background: #17232b; font: 12px Consolas, monospace; overflow-wrap: anywhere; }
+.totp-badge { padding: 3px 6px; border: 1px solid #6b4f1d; border-radius: 4px; color: #fcd38d; background: #2b2112; font: 600 11px/1.2 sans-serif; white-space: nowrap; }
 .response-example-description { margin: -2px 0 10px; color: var(--muted); font-size: 12px; line-height: 1.55; }
 .response-description { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 

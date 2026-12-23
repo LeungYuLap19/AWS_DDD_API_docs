@@ -1,6 +1,15 @@
 const fs = require('node:fs');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 const spec = require('../../../AWS_DDD_API/node_modules/js-yaml').load(fs.readFileSync('openapi.yaml','utf8'));
+const permissionsSeed = JSON.parse(fs.readFileSync(path.resolve('..', 'AWS_DDD_API', 'bootstrap', 'iam', 'permissions.ejson.json'), 'utf8'));
+const criticalKeys = new Set(
+  (permissionsSeed.batches || [])
+    .filter(batch => batch.collection === 'permissions')
+    .flatMap(batch => batch.documents || [])
+    .filter(entry => entry.sensitivity === 'critical')
+    .map(entry => entry.key)
+);
 const resolve = raw => raw?.$ref ? resolve(raw.$ref.slice(2).split('/').reduce((part,key) => part[key.replace(/~1/g,'/').replace(/~0/g,'~')],spec)) : raw;
 function matches(raw,value) {
   const schema=resolve(raw);
@@ -54,12 +63,22 @@ function refs(value) {
   if (value.required!==undefined && typeof value.required!=='boolean') assert.ok(Array.isArray(value.required),'required must be an array');
 }
 refs(spec);
-let bodies=0, examples=0;
-for (const [path,methods] of Object.entries(spec.paths)) for (const [method,operation] of Object.entries(methods)) {
+let bodies=0, examples=0, totpOperations=0;
+for (const [routePath,methods] of Object.entries(spec.paths)) for (const [method,operation] of Object.entries(methods)) {
   if (!['get','post','put','patch','delete','head','options'].includes(method)) continue;
   operations.push(operation.operationId);
+  assert.ok(Array.isArray(operation['x-permission-keys']) && operation['x-permission-keys'].every(key => typeof key === 'string'), operation.operationId);
+  if ('x-totp-step-up-keys' in operation) {
+    const rawTotp = operation['x-totp-step-up-keys'];
+    assert.ok(Array.isArray(rawTotp) && rawTotp.length > 0 && rawTotp.every(key => typeof key === 'string'), `${operation.operationId} invalid x-totp-step-up-keys`);
+    assert.equal(new Set(rawTotp).size, rawTotp.length, `${operation.operationId} duplicate x-totp-step-up-keys`);
+  }
+  const expectedTotp = operation['x-permission-keys'].filter(key => criticalKeys.has(key));
+  const actualTotp = operation['x-totp-step-up-keys'] ?? [];
+  assert.deepEqual(actualTotp, expectedTotp, `${method.toUpperCase()} ${routePath} (${operation.operationId}) x-totp-step-up-keys mismatch`);
+  if (actualTotp.length) totpOperations++;
   const declared=(operation.parameters||[]).map(resolve).filter(item=>item.in==='path').map(item=>item.name).sort();
-  assert.deepEqual(declared,[...path.matchAll(/\{([^}]+)\}/g)].map(match=>match[1]).sort(),operation.operationId);
+  assert.deepEqual(declared,[...routePath.matchAll(/\{([^}]+)\}/g)].map(match=>match[1]).sort(),operation.operationId);
   const media=operation.requestBody?.content?.['application/json'];
   if (!media) continue;
   bodies++;
@@ -72,4 +91,4 @@ for (const [path,methods] of Object.entries(spec.paths)) for (const [method,oper
 assert.equal(new Set(operations).size,operations.length);
 assert.ok(operations.length && operations.every(Boolean) && bodies);
 assert.ok(examples>=bodies);
-console.log(JSON.stringify({operations:operations.length,paths:Object.keys(spec.paths).length,bodies,examples,references:references.size}));
+console.log(JSON.stringify({operations:operations.length,paths:Object.keys(spec.paths).length,bodies,examples,references:references.size,totpOperations}));
