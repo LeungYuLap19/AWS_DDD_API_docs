@@ -5839,9 +5839,6 @@ paths:
               properties:
                 reason:
                   type: string
-                targetKind:
-                  type: string
-                  enum: [totp, passkey]
             example:
               reason: Verified staff identity via video call
       responses:
@@ -6470,12 +6467,12 @@ paths:
       summary: Redeem passkey recovery grant
       operationId: R304
       x-request-schema-source: functions/iam-auth/src/zodSchema/passkeyBodySchemas.ts#passkeyRecoveryRedeemBodySchema
-      description: Redeems a single-use administrator recovery grant alongside a verified-OTP continuation to unlock replacement passkey registration.
+      description: Redeems a single-use administrator recovery grant (revoking active sessions) or self-service device enrollment code (preserving active sessions) alongside a verified-OTP continuation to unlock passkey registration.
       security:
       - api_key: []
       x-source-router: functions/iam-auth/src/router.ts
       x-permission-keys: []
-      x-permission-rule: Public recovery endpoint; requires verified-OTP continuation and valid administrator recovery grant.
+      x-permission-rule: Public recovery endpoint; requires verified-OTP continuation and valid administrator recovery grant or self-service device enrollment code.
       requestBody:
         required: true
         content:
@@ -6562,6 +6559,367 @@ paths:
                     success: false
                     errorKey: auth.mfa.invalidContinuation
                     error: This verification session is invalid or expired
+  /auth/users/{userId}/passkeys/recovery-grants:
+    post:
+      tags:
+      - iam-auth
+      summary: Issue Passkey recovery grant
+      operationId: R305
+      x-request-schema-source: functions/iam-auth/src/zodSchema/totpBodySchemas.ts#recoveryGrantBodySchema
+      description: Issues a single-use 15-minute Passkey recovery grant for another user after independent identity verification. Requires iam.authenticator.recover_any and blocks self-issuance.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys:
+      - iam.authenticator.recover_any
+      x-totp-step-up-keys:
+        - iam.authenticator.recover_any
+      x-permission-rule: Single internal key.
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+            example:
+              reason: Verified staff identity via video call
+      responses:
+        '201':
+          description: Passkey recovery grant issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [userId, recoveryGrant, expiresAt]
+                    properties:
+                      userId:
+                        type: string
+                      recoveryGrant:
+                        type: string
+                      expiresAt:
+                        type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, common.invalidPathParam.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams, common.invalidPathParam]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Error response for common.invalidPathParam.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: common.forbidden, common.stepUpRequired, common.totpEnrollmentRequired.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.forbidden, common.stepUpRequired, common.totpEnrollmentRequired]
+                  error:
+                    type: string
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: Error response for common.forbidden.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_stepUpRequired:
+                  summary: common.stepUpRequired
+                  description: Error response for common.stepUpRequired.
+                  value:
+                    success: false
+                    errorKey: common.stepUpRequired
+                    error: Authenticator verification required for this critical action
+                common_totpEnrollmentRequired:
+                  summary: common.totpEnrollmentRequired
+                  description: Error response for common.totpEnrollmentRequired.
+                  value:
+                    success: false
+                    errorKey: common.totpEnrollmentRequired
+                    error: Set up an authenticator app before performing critical actions
+        '404':
+          description: 'HTTP 404. Possible error keys: iam.user.notFound.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [iam.user.notFound]
+                  error:
+                    type: string
+              examples:
+                iam_user_notFound:
+                  summary: iam.user.notFound
+                  description: Error response for iam.user.notFound.
+                  value:
+                    success: false
+                    errorKey: iam.user.notFound
+                    error: User not found
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+  /auth/users/{userId}/passkeys/device-enrollment-codes:
+    post:
+      tags:
+      - iam-auth
+      summary: Issue self-service passkey device enrollment code
+      operationId: R306
+      description: Mints a 5-minute single-use enrollment code for the caller's own userId after TOTP step-up verification, allowing native passkey registration on another browser or device without revoking existing sessions.
+      security:
+      - DddTokenAuthorizer: []
+        api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys:
+      - iam.authenticator.device_enroll
+      x-totp-step-up-keys:
+        - iam.authenticator.device_enroll
+      x-permission-rule: Single internal key; Reach restricts userId to caller's own identity.
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Self-service passkey device enrollment code issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, userId, enrollmentCode, expiresAt]
+                properties:
+                  success:
+                    const: true
+                  userId:
+                    type: string
+                  enrollmentCode:
+                    type: string
+                  expiresAt:
+                    type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidPathParam.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidPathParam]
+                  error:
+                    type: string
+              examples:
+                common_invalidPathParam:
+                  summary: common.invalidPathParam
+                  description: Error response for common.invalidPathParam.
+                  value:
+                    success: false
+                    errorKey: common.invalidPathParam
+                    error: Invalid path parameter
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: common.forbidden, common.stepUpRequired, common.totpEnrollmentRequired.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.forbidden, common.stepUpRequired, common.totpEnrollmentRequired]
+                  error:
+                    type: string
+              examples:
+                common_forbidden:
+                  summary: common.forbidden
+                  description: Error response for common.forbidden.
+                  value:
+                    success: false
+                    errorKey: common.forbidden
+                    error: Forbidden
+                common_stepUpRequired:
+                  summary: common.stepUpRequired
+                  description: Error response for common.stepUpRequired.
+                  value:
+                    success: false
+                    errorKey: common.stepUpRequired
+                    error: Authenticator verification required for this critical action
+                common_totpEnrollmentRequired:
+                  summary: common.totpEnrollmentRequired
+                  description: Error response for common.totpEnrollmentRequired.
+                  value:
+                    success: false
+                    errorKey: common.totpEnrollmentRequired
+                    error: Set up an authenticator app before performing critical actions
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+        '503':
+          description: 'HTTP 503. Possible error keys: auth.mfa.kmsUnavailable.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.kmsUnavailable]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_kmsUnavailable:
+                  summary: auth.mfa.kmsUnavailable
+                  description: Error response for auth.mfa.kmsUnavailable.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.kmsUnavailable
+                    error: Authenticator encryption service is unavailable
   /cameras/{cameraId}:
     delete:
       tags:
