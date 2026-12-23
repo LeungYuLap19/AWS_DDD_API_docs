@@ -5839,6 +5839,9 @@ paths:
               properties:
                 reason:
                   type: string
+                targetKind:
+                  type: string
+                  enum: [totp, passkey]
             example:
               reason: Verified staff identity via video call
       responses:
@@ -5998,6 +6001,567 @@ paths:
                     success: false
                     errorKey: common.rateLimited
                     error: Too many requests. Please try again later.
+  /auth/passkeys/login/options:
+    post:
+      tags:
+      - iam-auth
+      summary: Start passkey sign-in
+      operationId: R300
+      x-request-schema-source: functions/iam-auth/src/zodSchema/passkeyBodySchemas.ts#passkeyLoginOptionsBodySchema
+      description: Generates discoverable WebAuthn authentication options and a short-lived continuation for an allowlisted origin.
+      security:
+      - api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      x-permission-rule: Public pre-session WebAuthn endpoint; validated against WEBAUTHN_ALLOWED_ORIGINS.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                origin:
+                  type: string
+            example:
+              origin: https://ppcmanagementportal.dpdns.org
+      responses:
+        '200':
+          description: Passkey login options created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, continuation, expiresAt, publicKey]
+                properties:
+                  success:
+                    const: true
+                  continuation:
+                    type: string
+                  expiresAt:
+                    type: string
+                  publicKey:
+                    type: object
+                    required: [challenge]
+                    properties:
+                      challenge:
+                        type: string
+                      rpId:
+                        type: string
+                      userVerification:
+                        type: string
+        '403':
+          description: 'HTTP 403. Possible error keys: auth.mfa.invalidOrigin.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.invalidOrigin]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_invalidOrigin:
+                  summary: auth.mfa.invalidOrigin
+                  description: Error response for auth.mfa.invalidOrigin.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidOrigin
+                    error: Passkey origin is not allowed
+        '429':
+          description: 'HTTP 429. Possible error keys: common.rateLimited.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.rateLimited]
+                  error:
+                    type: string
+              examples:
+                common_rateLimited:
+                  summary: common.rateLimited
+                  description: Error response for common.rateLimited.
+                  value:
+                    success: false
+                    errorKey: common.rateLimited
+                    error: Too many requests. Please try again later.
+  /auth/passkeys/login/verify:
+    post:
+      tags:
+      - iam-auth
+      summary: Verify passkey sign-in
+      operationId: R301
+      x-request-schema-source: functions/iam-auth/src/zodSchema/passkeyBodySchemas.ts#passkeyLoginVerifyBodySchema
+      description: Verifies a UV WebAuthn assertion against the pending login continuation and issues a v2 passkey session.
+      security:
+      - api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      x-permission-rule: Public pre-session WebAuthn endpoint; requires valid login continuation and UV assertion.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [continuation, credential]
+              additionalProperties: false
+              properties:
+                continuation:
+                  type: string
+                credential:
+                  type: object
+            example:
+              continuation: example-passkey-login-continuation
+              credential:
+                id: example-credential-id
+      responses:
+        '200':
+          description: Passkey verified and session issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    const: true
+                  data:
+                    type: object
+                    required: [accessToken, expiresAt, id]
+                    properties:
+                      accessToken:
+                        type: string
+                      expiresAt:
+                        type: string
+                      id:
+                        type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, auth.mfa.invalidContinuation.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams, auth.mfa.invalidContinuation]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
+        '401':
+          description: 'HTTP 401. Possible error keys: auth.mfa.passkeyVerifyFailed.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.passkeyVerifyFailed]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_passkeyVerifyFailed:
+                  summary: auth.mfa.passkeyVerifyFailed
+                  description: Error response for auth.mfa.passkeyVerifyFailed.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.passkeyVerifyFailed
+                    error: Passkey verification failed
+  /auth/passkeys/registration/options:
+    post:
+      tags:
+      - iam-auth
+      summary: Start passkey registration
+      operationId: R302
+      x-request-schema-source: functions/iam-auth/src/zodSchema/passkeyBodySchemas.ts#passkeyRegisterOptionsBodySchema
+      description: Generates WebAuthn registration options for an authenticated user or a restricted passkey enrollment/recovery continuation.
+      security:
+      - api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      x-permission-rule: Self-only via authenticated session bearer token or restricted enrollment/recovery continuation.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                continuation:
+                  type: string
+                origin:
+                  type: string
+            example:
+              origin: https://ppcmanagementportal.dpdns.org
+      responses:
+        '200':
+          description: Passkey registration options created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, continuation, expiresAt, publicKey]
+                properties:
+                  success:
+                    const: true
+                  continuation:
+                    type: string
+                  expiresAt:
+                    type: string
+                  publicKey:
+                    type: object
+                    required: [challenge, rp, user]
+                    properties:
+                      challenge:
+                        type: string
+                      rp:
+                        type: object
+                        required: [id, name]
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+                      user:
+                        type: object
+                        required: [id, name, displayName]
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+                          displayName:
+                            type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, auth.mfa.invalidContinuation.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams, auth.mfa.invalidContinuation]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+        '403':
+          description: 'HTTP 403. Possible error keys: auth.mfa.invalidOrigin.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.invalidOrigin]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_invalidOrigin:
+                  summary: auth.mfa.invalidOrigin
+                  description: Error response for auth.mfa.invalidOrigin.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidOrigin
+                    error: Passkey origin is not allowed
+  /auth/passkeys/registration/verify:
+    post:
+      tags:
+      - iam-auth
+      summary: Confirm passkey registration
+      operationId: R303
+      x-request-schema-source: functions/iam-auth/src/zodSchema/passkeyBodySchemas.ts#passkeyRegisterVerifyBodySchema
+      description: Verifies WebAuthn attestation, stores the active passkey authenticator, revokes legacy OTP tokens for internal staff, and issues a v2 session when completing enrollment or recovery.
+      security:
+      - api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      x-permission-rule: Self-only via matching registration continuation and live session or authContinuation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [continuation, credential]
+              additionalProperties: false
+              properties:
+                continuation:
+                  type: string
+                label:
+                  type: string
+                credential:
+                  type: object
+                authContinuation:
+                  type: string
+            example:
+              continuation: example-passkey-registration-continuation
+              label: MacBook Touch ID
+              credential:
+                id: example-credential-id
+      responses:
+        '201':
+          description: Passkey registered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, authenticatorId, kind, status, label]
+                properties:
+                  success:
+                    const: true
+                  authenticatorId:
+                    type: string
+                  kind:
+                    const: passkey
+                  status:
+                    const: active
+                  label:
+                    type: string
+                  accessToken:
+                    type: string
+                  expiresAt:
+                    type: string
+                  id:
+                    type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, auth.mfa.invalidContinuation, auth.mfa.passkeyVerifyFailed.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams, auth.mfa.invalidContinuation, auth.mfa.passkeyVerifyFailed]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
+                auth_mfa_passkeyVerifyFailed:
+                  summary: auth.mfa.passkeyVerifyFailed
+                  description: Error response for auth.mfa.passkeyVerifyFailed.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.passkeyVerifyFailed
+                    error: Passkey verification failed
+        '401':
+          description: 'HTTP 401. Possible error keys: common.unauthorized.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.unauthorized]
+                  error:
+                    type: string
+              examples:
+                common_unauthorized:
+                  summary: common.unauthorized
+                  description: Error response for common.unauthorized.
+                  value:
+                    success: false
+                    errorKey: common.unauthorized
+                    error: Authentication required. Please log in.
+  /auth/passkeys/recovery/redeem:
+    post:
+      tags:
+      - iam-auth
+      summary: Redeem passkey recovery grant
+      operationId: R304
+      x-request-schema-source: functions/iam-auth/src/zodSchema/passkeyBodySchemas.ts#passkeyRecoveryRedeemBodySchema
+      description: Redeems a single-use administrator recovery grant alongside a verified-OTP continuation to unlock replacement passkey registration.
+      security:
+      - api_key: []
+      x-source-router: functions/iam-auth/src/router.ts
+      x-permission-keys: []
+      x-permission-rule: Public recovery endpoint; requires verified-OTP continuation and valid administrator recovery grant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [continuation, recoveryGrant]
+              additionalProperties: false
+              properties:
+                continuation:
+                  type: string
+                recoveryGrant:
+                  type: string
+            example:
+              continuation: example-passkey-recovery-continuation
+              recoveryGrant: example-admin-recovery-grant-token
+      responses:
+        '200':
+          description: Recovery grant redeemed; registration allowed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, nextStep, continuation, expiresAt]
+                properties:
+                  success:
+                    const: true
+                  nextStep:
+                    const: passkey_registration_allowed
+                  continuation:
+                    type: string
+                  expiresAt:
+                    type: string
+        '400':
+          description: 'HTTP 400. Possible error keys: common.invalidBodyParams, auth.mfa.invalidContinuation.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [common.invalidBodyParams, auth.mfa.invalidContinuation]
+                  error:
+                    type: string
+              examples:
+                common_invalidBodyParams:
+                  summary: common.invalidBodyParams
+                  description: Error response for common.invalidBodyParams.
+                  value:
+                    success: false
+                    errorKey: common.invalidBodyParams
+                    error: Invalid request body parameters
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
+        '403':
+          description: 'HTTP 403. Possible error keys: auth.mfa.invalidContinuation.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, errorKey, error]
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum: [auth.mfa.invalidContinuation]
+                  error:
+                    type: string
+              examples:
+                auth_mfa_invalidContinuation:
+                  summary: auth.mfa.invalidContinuation
+                  description: Error response for auth.mfa.invalidContinuation.
+                  value:
+                    success: false
+                    errorKey: auth.mfa.invalidContinuation
+                    error: This verification session is invalid or expired
   /cameras/{cameraId}:
     delete:
       tags:
