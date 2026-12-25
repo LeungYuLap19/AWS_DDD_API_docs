@@ -26,6 +26,7 @@ servers:
     stage:
       default: your-stage
 tags:
+- name: analytics
 - name: camera
 - name: commerce-catalog
 - name: commerce-orders
@@ -88023,6 +88024,422 @@ paths:
         Without a selector, requires pet.access_agreement.list_all. With a selector, pet.access_agreement.list
         reaches the acting owner or provider. Organization scope combines both. pet.access_agreement.list_all also
         supports scoped lists. Internal pet.access_agreement.list_any supports scoped lists in development.
+  /analytics/commerce:
+    get:
+      tags: [analytics]
+      summary: View commerce analytics
+      operationId: GetCommerceAnalytics
+      description: >-
+        Read-only commerce operational analytics across orders and subscriptions. Requires standing
+        permissions only. Denied slices are returned as null alongside includedDomains flags.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/analytics/src/router.ts
+      x-permission-keys:
+      - commerce.order.list
+      - commerce.order.list_any
+      - commerce.order.list_all
+      - subscription.payment.list_all
+      x-permission-rule: >-
+        Requires standing commerce.order.list (organization context), commerce.order.list_any or
+        commerce.order.list_all (internal context), or subscription.payment.list_all (global internal only).
+      parameters:
+      - name: window
+        in: query
+        schema: { type: string, enum: [7d, 30d, 90d], default: 30d }
+      - name: organizationId
+        in: query
+        schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      responses:
+        '200':
+          description: View commerce analytics.
+          headers:
+            Cache-Control:
+              schema: { type: string, example: 'private, no-store' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [generatedAt, window, scope, includedDomains, orders, subscriptions]
+                    properties:
+                      generatedAt: { type: string, format: date-time }
+                      window: { type: string, enum: [7d, 30d, 90d] }
+                      scope:
+                        type: object
+                        required: [context, organizationId]
+                        properties:
+                          context: { type: string, enum: [internal, organization] }
+                          organizationId: { type: [string, 'null'] }
+                      includedDomains:
+                        type: object
+                        required: [orders, subscriptions]
+                        properties:
+                          orders: { type: boolean }
+                          subscriptions: { type: boolean }
+                      orders:
+                        type: [object, 'null']
+                        properties:
+                          currency: { type: string, example: HKD }
+                          gmvHkd: { type: number }
+                          previousGmvHkd: { type: number }
+                          deltaPercent: { type: [number, 'null'] }
+                          orderCount: { type: integer }
+                          previousOrderCount: { type: integer }
+                          dailyTrend:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                date: { type: string }
+                                gmvHkd: { type: number }
+                                orders: { type: integer }
+                          fulfillmentFunnel:
+                            type: object
+                            properties:
+                              ready_for_production: { type: integer }
+                              ready_to_ship: { type: integer }
+                              shipped: { type: integer }
+                              delivered: { type: integer }
+                              fulfilled: { type: integer }
+                          awaitingDispatch:
+                            type: object
+                            properties:
+                              count: { type: integer }
+                              pendingHkd: { type: number }
+                              oldestAgeHours: { type: [number, 'null'] }
+                      subscriptions:
+                        type: [object, 'null']
+                        properties:
+                          active: { type: integer }
+                          pastDue: { type: integer }
+                          cancelled: { type: integer }
+                          expired: { type: integer }
+                          total: { type: integer }
+              examples:
+                internalGlobal:
+                  summary: Internal global scope
+                  value:
+                    success: true
+                    message: Retrieved
+                    data:
+                      generatedAt: '2026-12-25T00:00:00.000Z'
+                      window: 30d
+                      scope: { context: internal, organizationId: null }
+                      includedDomains: { orders: true, subscriptions: true }
+                      orders:
+                        currency: HKD
+                        gmvHkd: 12450
+                        previousGmvHkd: 10000
+                        deltaPercent: 24.5
+                        orderCount: 18
+                        previousOrderCount: 15
+                        dailyTrend: [{ date: '2026-12-24', gmvHkd: 1200, orders: 2 }]
+                        fulfillmentFunnel: { ready_for_production: 2, ready_to_ship: 3, shipped: 5, delivered: 4, fulfilled: 4 }
+                        awaitingDispatch: { count: 5, pendingHkd: 2400, oldestAgeHours: 14.5 }
+                      subscriptions: { active: 42, pastDue: 2, cancelled: 4, expired: 8, total: 56 }
+                organizationScoped:
+                  summary: Organization scope (subscriptions null)
+                  value:
+                    success: true
+                    message: Retrieved
+                    data:
+                      generatedAt: '2026-12-25T00:00:00.000Z'
+                      window: 30d
+                      scope: { context: organization, organizationId: '650000000000000000000010' }
+                      includedDomains: { orders: true, subscriptions: false }
+                      orders:
+                        currency: HKD
+                        gmvHkd: 3200
+                        previousGmvHkd: 3200
+                        deltaPercent: 0
+                        orderCount: 4
+                        previousOrderCount: 4
+                        dailyTrend: []
+                        fulfillmentFunnel: { ready_for_production: 1, ready_to_ship: 1, shipped: 1, delivered: 1, fulfilled: 0 }
+                        awaitingDispatch: { count: 2, pendingHkd: 1100, oldestAgeHours: 6.0 }
+                      subscriptions: null
+        '400':
+          $ref: '#/components/responses/PetReport400'
+        '401':
+          $ref: '#/components/responses/PetReport401'
+        '403':
+          $ref: '#/components/responses/PetReport403'
+        '413':
+          $ref: '#/components/responses/Analytics413'
+        '429':
+          $ref: '#/components/responses/PetReport429'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /analytics/pets:
+    get:
+      tags: [analytics]
+      summary: View pet welfare analytics
+      operationId: GetPetWelfareAnalytics
+      description: >-
+        Read-only pet population, deworming medical schedule, and recovery case analytics. Requires standing
+        permissions only. Medical slice requires population permission. Denied slices are null.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/analytics/src/router.ts
+      x-permission-keys:
+      - pet.profile.list
+      - pet.deworm_record.list
+      - pet.recovery_case.list
+      - pet.profile.list_any
+      - pet.profile.list_all
+      - pet.deworm_record.list_any
+      - pet.recovery_case.list_any
+      x-permission-rule: >-
+        Requires standing pet.profile.list* for population, plus pet.deworm_record.list* for medical, and/or
+        pet.recovery_case.list* for recovery.
+      parameters:
+      - name: window
+        in: query
+        schema: { type: string, enum: [7d, 30d, 90d], default: 30d }
+      - name: organizationId
+        in: query
+        schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      responses:
+        '200':
+          description: View pet welfare analytics.
+          headers:
+            Cache-Control:
+              schema: { type: string, example: 'private, no-store' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [generatedAt, window, scope, includedDomains, population, medical, recovery]
+                    properties:
+                      generatedAt: { type: string, format: date-time }
+                      window: { type: string, enum: [7d, 30d, 90d] }
+                      scope:
+                        type: object
+                        required: [context, organizationId]
+                        properties:
+                          context: { type: string, enum: [internal, organization] }
+                          organizationId: { type: [string, 'null'] }
+                      includedDomains:
+                        type: object
+                        required: [population, medical, recovery]
+                        properties:
+                          population: { type: boolean }
+                          medical: { type: boolean }
+                          recovery: { type: boolean }
+                      population:
+                        type: [object, 'null']
+                        properties:
+                          total: { type: integer }
+                          sterilizedCount: { type: integer }
+                          sterilizationRatePercent: { type: number }
+                          bySpecies:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                species: { type: string }
+                                count: { type: integer }
+                      medical:
+                        type: [object, 'null']
+                        properties:
+                          overdueCount: { type: integer }
+                          dueNext14DaysCount: { type: integer }
+                      recovery:
+                        type: [object, 'null']
+                        properties:
+                          activeCount: { type: integer }
+                          activeLostCount: { type: integer }
+                          activeFoundCount: { type: integer }
+                          resolvedInWindowCount: { type: integer }
+                          medianResolutionHours: { type: [number, 'null'] }
+              examples:
+                internalGlobal:
+                  summary: Internal global scope
+                  value:
+                    success: true
+                    message: Retrieved
+                    data:
+                      generatedAt: '2026-12-25T00:00:00.000Z'
+                      window: 30d
+                      scope: { context: internal, organizationId: null }
+                      includedDomains: { population: true, medical: true, recovery: true }
+                      population:
+                        total: 120
+                        sterilizedCount: 90
+                        sterilizationRatePercent: 75
+                        bySpecies: [{ species: dog, count: 70 }, { species: cat, count: 50 }]
+                      medical: { overdueCount: 4, dueNext14DaysCount: 11 }
+                      recovery: { activeCount: 5, activeLostCount: 3, activeFoundCount: 2, resolvedInWindowCount: 7, medianResolutionHours: 18.5 }
+        '400':
+          $ref: '#/components/responses/PetReport400'
+        '401':
+          $ref: '#/components/responses/PetReport401'
+        '403':
+          $ref: '#/components/responses/PetReport403'
+        '413':
+          $ref: '#/components/responses/Analytics413'
+        '429':
+          $ref: '#/components/responses/PetReport429'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /analytics/platform:
+    get:
+      tags: [analytics]
+      summary: View platform security and operations analytics
+      operationId: GetPlatformAnalytics
+      description: >-
+        Read-only platform analytics covering users, organizations, organization members, 24h security audits,
+        and bug report backlog. Requires standing permissions only. Denied slices are null.
+      security:
+      - bearerAuth: []
+        apiKeyAuth: []
+      x-source-router: functions/analytics/src/router.ts
+      x-permission-keys:
+      - iam.organization_membership.list
+      - iam.organization.list_all
+      - iam.organization_membership.list_any
+      - iam.user.list_all
+      - iam.audit.list_all
+      - support.bug_report.list_all
+      x-permission-rule: >-
+        Internal global scope unlocks users, organizations, audits, and bugReports when held. Organization scope
+        or internal organizationId filter unlocks members when membership list permission is held.
+      parameters:
+      - name: window
+        in: query
+        schema: { type: string, enum: [7d, 30d, 90d], default: 30d }
+      - name: organizationId
+        in: query
+        schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+      - $ref: '#/components/parameters/ActingContext'
+      - $ref: '#/components/parameters/ActingOrganization'
+      responses:
+        '200':
+          description: View platform analytics.
+          headers:
+            Cache-Control:
+              schema: { type: string, example: 'private, no-store' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { const: true }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [generatedAt, window, scope, includedDomains, users, organizations, members, audits, bugReports]
+                    properties:
+                      generatedAt: { type: string, format: date-time }
+                      window: { type: string, enum: [7d, 30d, 90d] }
+                      scope:
+                        type: object
+                        required: [context, organizationId]
+                        properties:
+                          context: { type: string, enum: [internal, organization] }
+                          organizationId: { type: [string, 'null'] }
+                      includedDomains:
+                        type: object
+                        required: [users, organizations, members, audits, bugReports]
+                        properties:
+                          users: { type: boolean }
+                          organizations: { type: boolean }
+                          members: { type: boolean }
+                          audits: { type: boolean }
+                          bugReports: { type: boolean }
+                      users:
+                        type: [object, 'null']
+                        properties:
+                          totalActive: { type: integer }
+                          newInWindow: { type: integer }
+                          staffTotal: { type: integer }
+                          mfaEnrolledCount: { type: integer }
+                          mfaEnrollmentRatePercent: { type: number }
+                          passkeyEnrolledCount: { type: integer }
+                          totpEnrolledCount: { type: integer }
+                      organizations:
+                        type: [object, 'null']
+                        properties:
+                          total: { type: integer }
+                          newInWindow: { type: integer }
+                          byType:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                type: { type: string }
+                                count: { type: integer }
+                      members:
+                        type: [object, 'null']
+                        properties:
+                          totalActive: { type: integer }
+                          newInWindow: { type: integer }
+                          mfaEnrolledCount: { type: integer }
+                          mfaEnrollmentRatePercent: { type: number }
+                      audits:
+                        type: [object, 'null']
+                        properties:
+                          windowHours: { type: integer }
+                          failedLoginCount: { type: integer }
+                          sensitiveAccessCount: { type: integer }
+                          totalEvents: { type: integer }
+                      bugReports:
+                        type: [object, 'null']
+                        properties:
+                          openNewCount: { type: integer }
+                          seenCount: { type: integer }
+                          resolvedInWindowCount: { type: integer }
+                          oldestUnreviewedAgeHours: { type: [number, 'null'] }
+              examples:
+                internalGlobal:
+                  summary: Internal global scope
+                  value:
+                    success: true
+                    message: Retrieved
+                    data:
+                      generatedAt: '2026-12-25T00:00:00.000Z'
+                      window: 30d
+                      scope: { context: internal, organizationId: null }
+                      includedDomains: { users: true, organizations: true, members: false, audits: true, bugReports: true }
+                      users: { totalActive: 150, newInWindow: 12, staffTotal: 25, mfaEnrolledCount: 22, mfaEnrollmentRatePercent: 88, passkeyEnrolledCount: 16, totpEnrolledCount: 10 }
+                      organizations: { total: 14, newInWindow: 2, byType: [{ type: rescue_shelter, count: 8 }] }
+                      members: null
+                      audits: { windowHours: 24, failedLoginCount: 3, sensitiveAccessCount: 19, totalEvents: 140 }
+                      bugReports: { openNewCount: 2, seenCount: 4, resolvedInWindowCount: 9, oldestUnreviewedAgeHours: 11.2 }
+        '400':
+          $ref: '#/components/responses/PetReport400'
+        '401':
+          $ref: '#/components/responses/PetReport401'
+        '403':
+          $ref: '#/components/responses/PetReport403'
+        '413':
+          $ref: '#/components/responses/Analytics413'
+        '429':
+          $ref: '#/components/responses/PetReport429'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /pets/analytics:
     get:
       tags: [pet-profile]
@@ -103694,6 +104111,26 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     ServerError:
       description: Unexpected server or upstream failure. API Gateway may return its own response format.
+    Analytics413:
+      description: Analytics response exceeds the allowed size or time limit.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, errorKey, error]
+            properties:
+              success: { const: false }
+              errorKey: { type: string, enum: [analytics.errors.payloadTooLarge] }
+              error: { type: string }
+              requestId: { type: string }
+          examples:
+            analytics_errors_payloadTooLarge:
+              summary: analytics.errors.payloadTooLarge
+              description: The MongoDB aggregation exceeded the 17s time limit or 6MB payload cap.
+              value:
+                success: false
+                errorKey: analytics.errors.payloadTooLarge
+                error: The analytics response exceeds the allowed size or time limit
     InternalError:
       description: Internal server error.
       content:
