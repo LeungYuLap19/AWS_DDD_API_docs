@@ -14736,6 +14736,100 @@ paths:
         schema:
           type: string
           pattern: '^[0-9a-fA-F]{24}$'
+  /commerce/payments/kpay/notify:
+    post:
+      tags:
+      - commerce-payments
+      summary: KPay Notify
+      operationId: KpayNotify
+      description: >-
+        Accepts signed KPay v4 All Hosted Checkout and refund SALES webhooks. Verifies SHA256withRSA K-Signature
+        against the raw request body before state changes. Returns 400 on missing/invalid signature, 200 after
+        durable persistence (or duplicate), and 500 on persistence failure so KPay retries.
+      security: []
+      x-permission-keys: []
+      x-source-router: functions/commerce-payments/src/router.ts
+      responses:
+        '200':
+          description: KPay notification acknowledged; no response body.
+        '400':
+          description: Invalid request or signature.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - payments.errors.invalidCallback
+                    - payments.errors.invalidCallbackSignature
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                payments_errors_invalidCallback:
+                  summary: payments.errors.invalidCallback
+                  description: The JSON webhook payload is malformed or fails KPay schema validation.
+                  value:
+                    success: false
+                    errorKey: payments.errors.invalidCallback
+                    error: Invalid payment provider callback.
+                payments_errors_invalidCallbackSignature:
+                  summary: payments.errors.invalidCallbackSignature
+                  description: The K-Signature header is missing or fails SHA256withRSA verification.
+                  value:
+                    success: false
+                    errorKey: payments.errors.invalidCallbackSignature
+                    error: The payment callback signature is invalid.
+        '500':
+          description: Internal failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - errorKey
+                - error
+                properties:
+                  success:
+                    const: false
+                  errorKey:
+                    type: string
+                    enum:
+                    - common.internalError
+                    description: Stable key for frontend handling; error text is localized.
+                  error:
+                    type: string
+                    description: Localized human-readable message.
+                  requestId:
+                    type: string
+                  details:
+                    type: object
+                    additionalProperties: true
+                additionalProperties: false
+              examples:
+                common_internalError:
+                  summary: common.internalError
+                  description: A database or persistence failure prevented recording the webhook.
+                  value:
+                    success: false
+                    errorKey: common.internalError
+                    error: 'Something went wrong. Please try again later.'
   /commerce/payments/notify:
     post:
       tags:
@@ -14743,7 +14837,7 @@ paths:
       summary: Payment Notify
       operationId: R193
       description: >-
-        Accepts signed PA-SYS form callbacks for hosted payments, tokenization and recurring charges. Verifies the
+        Accepts signed PA-SYS form callbacks for recurring tokenization and recurring charges. Verifies the
         signature over the received fields before state changes. Repeated results are idempotent. Stored-token
         charge callbacks trigger provider-query reconciliation. A 200 acknowledgement may also mean duplicate,
         unknown reference or ignored unscheduled charge; it does not prove payment success. Recurring card_token is
@@ -83148,27 +83242,16 @@ paths:
                               action:
                                 type: string
                                 minLength: 1
-                                maxLength: 2048
+                                maxLength: 4096
                                 format: uri
                               method:
                                 type: string
-                                const: POST
-                              fields:
-                                type: object
-                                propertyNames:
-                                  type: string
-                                  minLength: 1
-                                  maxLength: 64
-                                  pattern: '^[A-Za-z0-9_]+$'
-                                additionalProperties:
-                                  type: string
-                                  maxLength: 4096
+                                const: GET
                             required:
                             - merchantReference
                             - status
                             - action
                             - method
-                            - fields
                             additionalProperties: false
                           - type: object
                             properties:
@@ -102424,27 +102507,16 @@ components:
             action:
               type: string
               minLength: 1
-              maxLength: 2048
+              maxLength: 4096
               format: uri
             method:
               type: string
-              const: POST
-            fields:
-              type: object
-              propertyNames:
-                type: string
-                minLength: 1
-                maxLength: 64
-                pattern: ^[A-Za-z0-9_]+$
-              additionalProperties:
-                type: string
-                maxLength: 4096
+              const: GET
           required:
           - merchantReference
           - status
           - action
           - method
-          - fields
           additionalProperties: false
       required:
       - checkoutId
@@ -102583,27 +102655,16 @@ components:
                 action:
                   type: string
                   minLength: 1
-                  maxLength: 2048
+                  maxLength: 4096
                   format: uri
                 method:
                   type: string
-                  const: POST
-                fields:
-                  type: object
-                  propertyNames:
-                    type: string
-                    minLength: 1
-                    maxLength: 64
-                    pattern: ^[A-Za-z0-9_]+$
-                  additionalProperties:
-                    type: string
-                    maxLength: 4096
+                  const: GET
               required:
               - merchantReference
               - status
               - action
               - method
-              - fields
               additionalProperties: false
             - type: object
               properties:
