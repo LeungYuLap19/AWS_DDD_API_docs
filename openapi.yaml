@@ -23947,8 +23947,8 @@ paths:
       summary: '[PUBLIC] Get Area'
       operationId: R196
       description: >-
-        Public SF area lookup. Results are returned in data.areaList. Omit the body or token to use a
-        server-obtained token. Limit is 30 requests per IP per five minutes.
+        Public SF area lookup. Results are returned in data.areaList. Omit the body or send {}. Limit is 30
+        requests per IP per five minutes.
       security: []
       x-source-router: functions/logistics/src/router.ts
       responses:
@@ -23995,7 +23995,6 @@ paths:
                     enum:
                     - common.invalidBodyParams
                     - common.invalidQueryParams
-                    - logistics.validation.tokenRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -24021,13 +24020,6 @@ paths:
                     success: false
                     errorKey: common.invalidQueryParams
                     error: Invalid query parameters
-                logistics_validation_tokenRequired:
-                  summary: logistics.validation.tokenRequired
-                  description: 'If supplied, token must be a nonempty SF address token of at most 2048 characters.'
-                  value:
-                    success: false
-                    errorKey: logistics.validation.tokenRequired
-                    error: Token is required
         '429':
           description: Rate limit exceeded.
           content:
@@ -24114,8 +24106,7 @@ paths:
         required: false
         content:
           application/json:
-            example:
-              token: example
+            example: {}
             schema:
               $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getAreaSchema'
       x-public: true
@@ -24127,8 +24118,8 @@ paths:
       summary: '[PUBLIC] Get Net Code'
       operationId: R197
       description: >-
-        Public SF network-code lookup by typeId and areaId. Results are returned in data.netCode. Omitting token
-        uses a server-obtained token. Limit is 30 requests per IP per five minutes.
+        Public SF network-code lookup by typeId and areaId. Results are returned in data.netCode. Limit is 30
+        requests per IP per five minutes.
       security: []
       x-source-router: functions/logistics/src/router.ts
       responses:
@@ -24177,7 +24168,6 @@ paths:
                     - common.invalidQueryParams
                     - common.missingBodyParams
                     - logistics.validation.areaIdRequired
-                    - logistics.validation.tokenRequired
                     - logistics.validation.typeIdRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
@@ -24218,13 +24208,6 @@ paths:
                     success: false
                     errorKey: logistics.validation.areaIdRequired
                     error: Area ID is required
-                logistics_validation_tokenRequired:
-                  summary: logistics.validation.tokenRequired
-                  description: 'If supplied, token must be a nonempty SF address token of at most 2048 characters.'
-                  value:
-                    success: false
-                    errorKey: logistics.validation.tokenRequired
-                    error: Token is required
                 logistics_validation_typeIdRequired:
                   summary: logistics.validation.typeIdRequired
                   description: Use a typeId from the SF areas response.
@@ -24333,8 +24316,7 @@ paths:
       operationId: R198
       description: >-
         Public SF pickup-address lookup. data.addresses follows the requested netCode array order; an item with no
-        provider data can be null. Omitting token uses a server-obtained token. Limit is 30 requests per IP per
-        five minutes.
+        provider data can be null. Limit is 30 requests per IP per five minutes.
       security: []
       x-source-router: functions/logistics/src/router.ts
       responses:
@@ -24383,7 +24365,6 @@ paths:
                     - common.invalidQueryParams
                     - common.missingBodyParams
                     - logistics.validation.netCodeListRequired
-                    - logistics.validation.tokenRequired
                     description: Stable key for frontend handling; error text is localized.
                   error:
                     type: string
@@ -24423,13 +24404,6 @@ paths:
                     success: false
                     errorKey: logistics.validation.netCodeListRequired
                     error: netCode must be a non-empty array
-                logistics_validation_tokenRequired:
-                  summary: logistics.validation.tokenRequired
-                  description: 'If supplied, token must be a nonempty SF address token of at most 2048 characters.'
-                  value:
-                    success: false
-                    errorKey: logistics.validation.tokenRequired
-                    error: Token is required
         '429':
           description: Rate limit exceeded.
           content:
@@ -25405,261 +25379,6 @@ paths:
         - $ref: '#/components/parameters/ActingContext'
         - $ref: '#/components/parameters/ActingOrganization'
       x-permission-rule: 'Requires logistics.shipment.ship_any; Reach allows any physical order, including guest orders.'
-  /logistics/tokens:
-    post:
-      tags:
-      - logistics
-      summary: Get Token
-      operationId: R195
-      description: >-
-        Issues an SF address-lookup bearer token in data.bearerToken. Omit the body or send {}. Public lookups can
-        obtain a token server-side.
-      security:
-      - bearerAuth: []
-        apiKeyAuth: []
-      x-source-router: functions/logistics/src/router.ts
-      responses:
-        '200':
-          description: Get Token succeeded.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - data
-                properties:
-                  success:
-                    const: true
-                  message:
-                    type: string
-                  requestId:
-                    type: string
-                  data:
-                    type: object
-                    properties:
-                      bearerToken:
-                        description: >-
-                          Provider-defined JSON value returned by SF Express; this API does not validate its
-                          fields.
-                    additionalProperties: true
-                additionalProperties: true
-        '400':
-          description: Invalid request.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.invalidBodyParams
-                    - common.invalidQueryParams
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_invalidBodyParams:
-                  summary: common.invalidBodyParams
-                  description: 'The body contains unknown fields, invalid values, or an invalid field combination.'
-                  value:
-                    success: false
-                    errorKey: common.invalidBodyParams
-                    error: Invalid request body parameters
-                common_invalidQueryParams:
-                  summary: common.invalidQueryParams
-                  description: Query parameters are unsupported or fail validation.
-                  value:
-                    success: false
-                    errorKey: common.invalidQueryParams
-                    error: Invalid query parameters
-        '401':
-          description: Authentication required.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.unauthorized
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_unauthorized:
-                  summary: common.unauthorized
-                  description: 'Authentication is missing, expired, or invalid.'
-                  value:
-                    success: false
-                    errorKey: common.unauthorized
-                    error: Authentication required. Please log in.
-        '403':
-          description: Access denied.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.forbidden
-                    - common.passwordChangeRequired
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_forbidden:
-                  summary: common.forbidden
-                  description: The acting identity lacks the required permission or cannot reach this user.
-                  value:
-                    success: false
-                    errorKey: common.forbidden
-                    error: Forbidden
-                common_passwordChangeRequired:
-                  summary: common.passwordChangeRequired
-                  description: Change the temporary password before using this operation.
-                  value:
-                    success: false
-                    errorKey: common.passwordChangeRequired
-                    error: 'Change your initial password before accessing this service'
-        '429':
-          description: Rate limit exceeded.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - common.rateLimited
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                common_rateLimited:
-                  summary: common.rateLimited
-                  description: The request rate limit was exceeded; retry later.
-                  value:
-                    success: false
-                    errorKey: common.rateLimited
-                    error: Too many requests. Please try again later.
-        '502':
-          description: Upstream outcome unavailable.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - success
-                - errorKey
-                - error
-                properties:
-                  success:
-                    const: false
-                  errorKey:
-                    type: string
-                    enum:
-                    - logistics.invalidSfResponse
-                    - logistics.sfApiError
-                    description: Stable key for frontend handling; error text is localized.
-                  error:
-                    type: string
-                    description: Localized human-readable message.
-                  requestId:
-                    type: string
-                  details:
-                    type: object
-                    additionalProperties: true
-                additionalProperties: false
-              examples:
-                logistics_invalidSfResponse:
-                  summary: logistics.invalidSfResponse
-                  description: SF returned no lookup data.
-                  value:
-                    success: false
-                    errorKey: logistics.invalidSfResponse
-                    error: Invalid response from SF API
-                logistics_sfApiError:
-                  summary: logistics.sfApiError
-                  description: 'The SF address request failed, including token acquisition or rejection.'
-                  value:
-                    success: false
-                    errorKey: logistics.sfApiError
-                    error: SF API request failed
-        4XX:
-          $ref: '#/components/responses/ClientError'
-        5XX:
-          $ref: '#/components/responses/ServerError'
-      x-permission-keys:
-      - logistics.provider_token.issue
-      requestBody:
-        required: false
-        content:
-          application/json:
-            example: {}
-            schema:
-              $ref: '#/components/schemas/logistics_src_zodSchema_logisticsSchema_ts_getTokenSchema'
-      x-permission-rule: Requires logistics.provider_token.issue in the acting context.
-      parameters:
-      - $ref: '#/components/parameters/ActingContext'
-      - $ref: '#/components/parameters/ActingOrganization'
   /notifications/system/outbox/{outboxId}/trigger:
     post:
       tags:
@@ -99136,27 +98855,13 @@ components:
       required:
       - value
       additionalProperties: false
-    logistics_src_zodSchema_logisticsSchema_ts_getTokenSchema:
-      type: object
-      properties: {}
-      additionalProperties: false
     logistics_src_zodSchema_logisticsSchema_ts_getAreaSchema:
       type: object
-      properties:
-        token:
-          type: string
-          minLength: 1
-          maxLength: 2048
-          description: Optional existing provider token. Omit to let the server obtain one.
+      properties: {}
       additionalProperties: false
     logistics_src_zodSchema_logisticsSchema_ts_getNetCodeSchema:
       type: object
       properties:
-        token:
-          type: string
-          minLength: 1
-          maxLength: 2048
-          description: Optional existing provider token. Omit to let the server obtain one.
         typeId:
           anyOf:
           - type: string
@@ -99176,11 +98881,6 @@ components:
     logistics_src_zodSchema_logisticsSchema_ts_getPickupLocationsSchema:
       type: object
       properties:
-        token:
-          type: string
-          minLength: 1
-          maxLength: 2048
-          description: Optional existing provider token. Omit to let the server obtain one.
         netCode:
           minItems: 1
           maxItems: 100
