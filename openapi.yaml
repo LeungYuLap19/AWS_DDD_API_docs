@@ -13523,10 +13523,11 @@ paths:
       summary: Create Order Payment
       operationId: R189
       description: >-
-        Starts or resumes PA-SYS payment for an unpaid gateway order using its checkout capability.
-        CreditCard requires complete saved billing. Reuse the idempotencyKey for the same attempt; a
-        failed attempt needs a new key. Manual orders return 409 and cannot switch source. No query
-        parameters.
+        Starts or resumes a KPay v4 All Hosted (GET) payment for an unpaid gateway order using its
+        checkout capability. CreditCard requires complete saved billing. Reuse the idempotencyKey
+        for the same attempt; a failed attempt sets payment.status to failed while keeping order
+        status at awaiting_payment so the caller can retry immediately with a new idempotencyKey or
+        cancel. Manual orders return 409 and cannot switch source. No query parameters.
       security:
       - checkoutToken: []
       x-source-router: functions/commerce-orders/src/router.ts
@@ -13977,7 +13978,7 @@ paths:
       summary: Approve Order Refund
       operationId: R192
       description: >-
-        Gateway orders execute PA-SYS refunds and return refund_pending. Manual orders require
+        Gateway orders execute KPay refunds and return refund_pending. Manual orders require
         manualRefund to record completed offline repayment atomically with revision, audit and receipt
         guards. To approve a recorded purchaser refund request (status refund_pending), omit reason and
         amount and pass data.refundRequest.idempotencyKey from GET /commerce/orders/{orderId}. Latest
@@ -14744,7 +14745,8 @@ paths:
       operationId: KpayNotify
       description: >-
         Accepts signed KPay v4 All Hosted Checkout and refund SALES webhooks. Verifies SHA256withRSA K-Signature
-        against the raw request body before state changes. Returns 400 on missing/invalid signature, 200 after
+        against the raw request body before payload schema validation. Returns 400 on missing/invalid
+        signature (invalidCallbackSignature) or invalid schema, 413 on oversized payloads, 200 after
         durable persistence (or duplicate), and 500 on persistence failure so KPay retries.
       security: []
       x-permission-keys: []
